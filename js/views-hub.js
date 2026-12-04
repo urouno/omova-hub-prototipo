@@ -207,8 +207,11 @@
               <h3>Cabecera</h3>
               <ul class="detail-list">
                 <li><strong>ID Omova:</strong> ${esc(selectedRow.idOmova || '—')}</li>
+                ${selectedRow.description ? `<li><strong>Descripción:</strong> ${esc(selectedRow.description)}</li>` : ''}
                 <li><strong>Publicación ML:</strong> ${esc(selectedRow.pubMl || '—')}</li>
                 <li><strong>ASIN:</strong> ${esc(selectedRow.asin || '—')}</li>
+                ${selectedRow.idWeb ? `<li><strong>ID Web AFZ:</strong> ${esc(selectedRow.idWeb)}</li>` : ''}
+                ${selectedRow.directo ? `<li><strong>Ref Directo:</strong> ${esc(selectedRow.directo)}</li>` : ''}
                 <li><strong>Clasificación:</strong> ${esc(selectedRow.classification || '—')}</li>
                 <li><strong>Transmisión:</strong> ${esc(selectedRow.transmission || '—')}</li>
                 <li><strong>Marca:</strong> ${esc(selectedRow.brand || '—')}</li>
@@ -487,8 +490,8 @@
             `<strong>${esc(r.ID_Omova)}</strong>`,
             esc(r['#_Publicación_ML'] || '—'),
             esc(r['#_ASIN_AMZ'] || '—'),
-            esc(r.ID_Web_AFZ || '—'),
-            esc(r.Directo || '—'),
+            esc(r.ID_Web_AFZ || r['#_UPC_Web_AFZ'] || '—'),
+            esc(r.Directo || r['#_Ref_Directo'] || '—'),
             esc(r.Clasificación_Producto || '—'),
             esc(r.Transmisión || '—'),
             esc(r.Marca_Auto || '—'),
@@ -734,11 +737,12 @@
       fields.push(
         ['ID', raw.id],
         ['ID Omova', raw.ID_Omova],
+        ['Descripción', raw.Descripción || '—'],
         ['Publicación ML', raw['#_Publicación_ML'] || '—'],
         ['ASIN Amazon', raw['#_ASIN_AMZ'] || '—'],
-        ['ID Web Afinazone', raw.ID_Web_AFZ || '—'],
-        ['Directo', raw.Directo || '—'],
-        ['URL OCF', raw.URL_OCF || '—'],
+        ['ID Web Afinazone', raw.ID_Web_AFZ || raw['#_UPC_Web_AFZ'] || '—'],
+        ['Directo', raw.Directo || raw['#_Ref_Directo'] || '—'],
+        ['URL OCF', raw.URL_OCF || raw.URL_Web_OCF || '—'],
         ['Clasificación', raw.Clasificación_Producto || '—'],
         ['Transmisión', raw.Transmisión || '—'],
         ['Marca Auto', raw.Marca_Auto || '—'],
@@ -746,9 +750,9 @@
         ['Año Inicio', raw.Año_Inicio || '—'],
         ['Año Final', raw.Año_Final || '—'],
         ['Final Producción', raw.Final_Producción || '—'],
-        ['Volumen Cilindros', raw.Volumen_Cilindros || '—'],
-        ['Cantidad Cilindros', raw.Cantidad_Cilindros || '—'],
-        ['Detalle Cilindros', raw.Detalle_Cilindros || '—'],
+        ['Volumen Cilindros', raw.Volumen_Cilindros || raw.Motor_Litros || '—'],
+        ['Cantidad Cilindros', raw.Cantidad_Cilindros || raw.Cilindros || '—'],
+        ['Detalle Cilindros', raw.Detalle_Cilindros || raw.Conf_Motor || '—'],
         ['Marca Aceite', raw.Marca_Aceite || '—'],
         ['Especificación Aceite', raw.Especificación_Aceite || '—'],
         ['Precio Lista', money(HubDB.num(raw.Precio_lista))]

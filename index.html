@@ -8,8 +8,8 @@
   <!-- Tipografía y hojas de estilo reales de Laravel Nova + Omova HUB -->
   <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/84d36df2-e079-42ef-9794-e0ae9e4ba4c1/vendor/nova/app.css?id=64677f827b92240de3a7">
-  <link rel="stylesheet" href="css/hub-real.css">
-  <link rel="stylesheet" href="css/prototype-tweaks.css">
+  <link rel="stylesheet" href="css/hub-real.css?v=20261204-3">
+  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261204-3">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -304,12 +304,12 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js"></script>
-  <script src="js/part-picker.js"></script>
-  <script src="js/views-hub.js"></script>
-  <script src="js/views-inventario.js"></script>
-  <script src="js/views-ventas.js"></script>
-  <script src="js/views.js"></script>
+  <script src="js/sheets-db.js?v=20261204-3"></script>
+  <script src="js/part-picker.js?v=20261204-3"></script>
+  <script src="js/views-hub.js?v=20261204-3"></script>
+  <script src="js/views-inventario.js?v=20261204-3"></script>
+  <script src="js/views-ventas.js?v=20261204-3"></script>
+  <script src="js/views.js?v=20261204-3"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -476,13 +476,35 @@
         },
         openSheetsConfig() {
           const sid = HubDB.getSheetId();
+          const st = HubDB.state;
+          const d = st.derived || {};
+          const syncTxt = st.status === 'connected'
+            ? `Conectado en vivo (${st.lastSync ? st.lastSync.toLocaleTimeString('es-MX') : 'reciente'})`
+            : st.status === 'loading'
+            ? 'Sincronizando…'
+            : `Base local (${st.error || 'sin conexión'})`;
           HubViews.showModal(
             'Base de datos en Google Sheets',
-            `<p style="margin-top:0;color:#334155;font-size:0.9rem;">El prototipo sincroniza en vivo con Google Sheets cuando la hoja es accesible, y conserva tus cambios operativos localmente en el navegador.</p>
+            `<p style="margin-top:0;color:#334155;font-size:0.9rem;">El prototipo sincroniza en vivo con Google Sheets cuando la hoja es accesible y refleja automáticamente números de parte, releases, órdenes, entradas, recetas y ventas.</p>
+             <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px;">
+               <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+                 <div style="font-size:11px;color:#64748b;font-weight:700;">NÚMEROS DE PARTE</div>
+                 <strong style="font-size:18px;color:#0f172a;">${(d.numerosDeParte || []).length}</strong>
+               </div>
+               <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+                 <div style="font-size:11px;color:#64748b;font-weight:700;">RELEASES / ÓRDENES</div>
+                 <strong style="font-size:18px;color:#0f172a;">${(d.releases || []).length} / ${(d.ordenes || []).length}</strong>
+               </div>
+               <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+                 <div style="font-size:11px;color:#64748b;font-weight:700;">RECETAS HUB</div>
+                 <strong style="font-size:18px;color:#0f172a;">${(d.recetas || []).length}</strong>
+               </div>
+             </div>
+             <div style="font-size:12px;color:#475569;margin-bottom:10px;">Estado: <strong>${HubViews.esc(syncTxt)}</strong></div>
              <label style="display:block;font-size:0.78rem;font-weight:800;color:#475569;margin-bottom:0.35rem;">ID o enlace de Google Sheets</label>
              <input id="sheet-id-input" type="text" value="${HubViews.esc(sid)}" style="width:100%;padding:0.55rem 0.75rem;border:1px solid #cbd5e1;border-radius:0.45rem;margin-bottom:0.75rem;font-family:monospace;">
              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-               <button type="button" class="hub-btn-sm primary" onclick="const v=document.getElementById('sheet-id-input').value;HubDB.sync(v);document.getElementById('hub-modal-root').remove();">Guardar y sincronizar</button>
+               <button type="button" class="hub-btn-sm primary" onclick="const v=document.getElementById('sheet-id-input').value;HubDB.sync(v);document.getElementById('hub-modal-root').remove();">Guardar y sincronizar ahora</button>
                <a class="hub-btn-sm" href="${HubViews.esc(HubDB.getSheetUrl())}" target="_blank" rel="noopener">Abrir hoja actual ↗</a>
              </div>`
           );

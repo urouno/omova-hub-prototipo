@@ -635,7 +635,7 @@
               </td>
               <td>${esc(o.supplier)}</td>
               <td>${esc(o.owner)}</td>
-              <td>${o.lines.map((l) => `<div>${esc(l.np)}</div>`).join('')}</td>
+              <td>${o.lines.slice(0, 5).map((l) => `<div>${esc(l.np)}</div>`).join('')}${o.lines.length > 5 ? `<small style="color:#64748b;font-weight:700;">+${o.lines.length - 5} partidas más</small>` : ''}</td>
               <td class="numeric">${auth}</td>
               <td class="numeric">${ped}</td>
               <td class="numeric">${ing}</td>
@@ -729,6 +729,26 @@
                         ${r.closedWithShortage ? '<span class="amended-tag">Cerrado con faltante</span>' : ''}
                       </td>
                     </tr>`
+                  : `<tr class="entry-row">
+                      <td colspan="9">
+                        <strong>Release por recibir</strong> · Orden ${esc(r.oc)} · ${r.importNumber ? `Importación ${esc(r.importNumber)}` : 'Compra nacional'} ${r.pedimento ? `· Pedimento ${esc(r.pedimento)}` : ''} · Fecha confirmada ${esc(r.confirmedAt || '—')}
+                      </td>
+                    </tr>`}
+                ${!relEntries.length && r.lines.length
+                  ? `<tr class="entry-row"><td colspan="9" style="padding:10px 24px;">
+                      <table class="nested-table">
+                        <thead><tr><th>Partida</th><th>Pedidas</th><th>Ingresadas</th><th>Pendientes</th><th>Costo neto MXN</th></tr></thead>
+                        <tbody>
+                          ${r.lines.map((l) => `<tr>
+                            <td><strong>${esc(l.np)}</strong></td>
+                            <td class="numeric">${l.ordered}</td>
+                            <td class="numeric">${l.ingressed}</td>
+                            <td class="numeric">${Math.max(0, l.ordered - l.ingressed)}</td>
+                            <td class="numeric">${money(l.costMxn)}</td>
+                          </tr>`).join('')}
+                        </tbody>
+                      </table>
+                    </td></tr>`
                   : ''}
                 ${relEntries
                   .map(
@@ -754,14 +774,14 @@
 
             return `<tr class="release-row ${isExp ? 'is-expanded' : ''}">
               <td>
-                <button type="button" class="release-toggle ${!r.arrivedAt && !relEntries.length ? 'is-empty' : ''}" onclick="HubViewsInv.toggleRelease(${r.id})">
+                <button type="button" class="release-toggle ${!r.arrivedAt && !relEntries.length && !r.lines.length ? 'is-empty' : ''}" onclick="HubViewsInv.toggleRelease(${r.id})">
                   ${chevronSvg}
                   <span>${esc(r.number)}</span>
                 </button>
               </td>
               <td><strong>${esc(r.oc)}</strong><small>${esc(r.owner)}</small></td>
               <td>${esc(r.supplier)}</td>
-              <td>${r.lines.map((l) => `<div>${esc(l.np)}</div>`).join('')}</td>
+              <td>${r.lines.slice(0, 5).map((l) => `<div>${esc(l.np)}</div>`).join('')}${r.lines.length > 5 ? `<small style="color:#64748b;font-weight:700;">+${r.lines.length - 5} partidas más</small>` : ''}</td>
               <td class="numeric">${ped}</td>
               <td class="numeric">${ing}</td>
               <td class="numeric">${pend}</td>

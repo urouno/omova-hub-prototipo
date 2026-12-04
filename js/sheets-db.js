@@ -4,7 +4,7 @@
 
   const DEFAULT_SHEET_ID = '1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY';
   const STORAGE_KEY = 'omova_hub_sheet_id';
-  const OPS_STORAGE_KEY = 'omova_hub_ops_v3';
+  const OPS_STORAGE_KEY = 'omova_hub_ops_v4';
   const REQ_CHANGES_KEY = 'omova_hub_req_changes';
 
   const TABS = [
@@ -663,23 +663,36 @@
   }
 
   function parseRecipeComponents(recetaStr) {
-    return String(recetaStr || '')
-      .split(/\||\n/)
+    const str = String(recetaStr || '').trim();
+    if (!str) return [];
+    // Soporta tanto "OMF-001, 1\nOMF-003, 1" / "OMF-001, 1 | ..." como "OMST-001 x1, OMF-006 x1"
+    const hasCommaQty = /,\s*\d+(?:\.\d+)?(?:\s*(?:\||\n|$))/.test(str);
+    const chunks = (hasCommaQty ? str.split(/\||\n/) : str.split(/\||\n|,/))
       .map((s) => s.trim())
-      .filter(Boolean)
-      .map((chunk, idx) => {
-        const [codigoRaw, cantRaw] = chunk.split(',').map((x) => x.trim());
-        const codigo = codigoRaw || '';
-        const clave = codigo.split('-')[0] || 'COMP';
-        return {
-          slot: `Slot ${idx + 1}`,
-          indice: idx + 1,
-          clave,
-          codigo,
-          cantidad: cantRaw || '1',
-          orden: idx + 1
-        };
-      });
+      .filter(Boolean);
+
+    return chunks.map((chunk, idx) => {
+      let codigo = '';
+      let cantRaw = '1';
+      const xMatch = chunk.match(/^([A-Za-z0-9._-]+)\s*[x×]\s*(\d+(?:\.\d+)?)$/i);
+      if (xMatch) {
+        codigo = xMatch[1].trim();
+        cantRaw = xMatch[2].trim();
+      } else {
+        const [codigoRaw, cRaw] = chunk.split(',').map((x) => x.trim());
+        codigo = codigoRaw || '';
+        cantRaw = cRaw || '1';
+      }
+      const clave = codigo.split('-')[0] || 'COMP';
+      return {
+        slot: `Slot ${idx + 1}`,
+        indice: idx + 1,
+        clave,
+        codigo,
+        cantidad: cantRaw || '1',
+        orden: idx + 1
+      };
+    });
   }
 
   function buildHubRowsFromRecipes(recipes) {
@@ -688,12 +701,18 @@
     recipes.forEach((r, idx) => {
       const rowNum = idx + 2;
       const comps = parseRecipeComponents(r.RECETA);
+      const idWeb = r.ID_Web_AFZ || r['#_UPC_Web_AFZ'] || '';
+      const urlOcf = r.URL_OCF || r.URL_Web_OCF || '';
+      const directo = r.Directo || r['#_Ref_Directo'] || '';
+      const vol = r.Volumen_Cilindros || r.Motor_Litros || '';
+      const cyls = r.Cantidad_Cilindros || r.Cilindros || '';
+      const cylDet = r.Detalle_Cilindros || r.Conf_Motor || '';
       const rowIssues = [];
       if (!r['#_ASIN_AMZ']) {
         rowIssues.push({ row: rowNum, severity: 'warning', rule: 'AMZ_OPTIONAL_EMPTY', field: '#_ASIN_AMZ', message: 'ASIN de Amazon vacío; publicación quedará solo en ML/Web.', raw: '' });
       }
-      if (!r.URL_OCF) {
-        rowIssues.push({ row: rowNum, severity: 'warning', rule: 'URL_OCF_EMPTY', field: 'URL_OCF', message: 'Sin URL de Omova Carbon Fiber asignada.', raw: '' });
+      if (!urlOcf) {
+        rowIssues.push({ row: rowNum, severity: 'warning', rule: 'URL_OCF_EMPTY', field: 'URL_Web_OCF', message: 'Sin URL de Omova Carbon Fiber asignada.', raw: '' });
       }
       if (!r.ID_Omova) {
         rowIssues.push({ row: rowNum, severity: 'error', rule: 'ID_OMOVA_REQUIRED', field: 'ID_Omova', message: 'Falta clave ID_Omova.', raw: '' });
@@ -704,15 +723,19 @@
         idOmova: r.ID_Omova || '',
         pubMl: r['#_Publicación_ML'] || '',
         asin: r['#_ASIN_AMZ'] || '',
+        idWeb,
+        directo,
+        urlOcf,
+        description: r.Descripción || '',
         classification: r.Clasificación_Producto || '',
         transmission: r.Transmisión || '',
         brand: r.Marca_Auto || '',
         model: r.Modelo_Auto || '',
         years: [r.Año_Inicio, r.Año_Final].filter(Boolean).join('–'),
         endProduction: r.Final_Producción || '',
-        volume: r.Volumen_Cilindros || '',
-        cylinders: r.Cantidad_Cilindros || '',
-        cylDetail: r.Detalle_Cilindros || '',
+        volume: vol,
+        cylinders: cyls,
+        cylDetail: cylDet,
         price: num(r.Precio_lista),
         recipeRaw: r.RECETA || '',
         components: comps,
@@ -947,7 +970,110 @@
     };
   }
 
-  // ---------- Sincronización JSONP con Google Sheets ----------
+  // ---------- Sincronización CSV + JSONP con Google Sheets ----------
+  function parseCsvMatrix(text) {
+    const rows = [];
+    let row = [];
+    let cur = '';
+    let inQuotes = false;
+    const s = String(text || '').replace(/^\uFEFF/, '');
+
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (s[i + 1] === '"') {
+            cur += '"';
+            i += 1;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cur.trim());
+        cur = '';
+      } else if (ch === '\r') {
+        if (s[i + 1] === '\n') i += 1;
+        row.push(cur.trim());
+        rows.push(row);
+        row = [];
+        cur = '';
+      } else if (ch === '\n') {
+        row.push(cur.trim());
+        rows.push(row);
+        row = [];
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.length > 0 || row.length > 0) {
+      row.push(cur.trim());
+      rows.push(row);
+    }
+    return rows.filter((r) => r.some((c) => c !== ''));
+  }
+
+  function matrixToRows(matrix) {
+    if (!matrix || !matrix.length) return [];
+    let headerIdx = 0;
+    if (matrix.length > 1) {
+      const nonEmpty0 = matrix[0].filter(Boolean);
+      const row0Numeric = nonEmpty0.length >= 5 && nonEmpty0.every((c) => /^\$?\d+(?:[.,]\d+)?$/.test(c));
+      if (row0Numeric) headerIdx = 1;
+    }
+
+    const rawHeaders = matrix[headerIdx] || [];
+    const maxCols = matrix.reduce((m, r) => Math.max(m, r.length), rawHeaders.length);
+    const headers = [];
+    const used = {};
+    for (let c = 0; c < maxCols; c++) {
+      const base = String(rawHeaders[c] || '').trim() || `Col_${c}`;
+      if (!used[base]) {
+        used[base] = 1;
+        headers.push(base);
+      } else {
+        used[base] += 1;
+        headers.push(`${base}_${used[base]}`);
+      }
+    }
+
+    const out = [];
+    for (let i = headerIdx + 1; i < matrix.length; i++) {
+      const cells = matrix[i];
+      if (!cells || !cells.some((c) => c !== '')) continue;
+      const obj = {};
+      Object.defineProperty(obj, '__cells', { value: cells, enumerable: false });
+      for (let c = 0; c < headers.length; c++) {
+        obj[headers[c]] = cells[c] !== undefined ? cells[c] : '';
+      }
+      out.push(obj);
+    }
+    return out;
+  }
+
+  async function fetchTabCsv(sheetId, tabName) {
+    if (typeof fetch !== 'function') throw new Error('fetch no disponible');
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
+    try {
+      const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+      const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} en ${tabName}`);
+      const text = await resp.text();
+      if (/^\s*<!doctype html/i.test(text) || /accounts\.google\.com/i.test(text)) {
+        throw new Error(`Sin acceso público en ${tabName}`);
+      }
+      return matrixToRows(parseCsvMatrix(text));
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   function fetchTabJsonp(sheetId, tabName) {
     return new Promise((resolve, reject) => {
       const cbName = '__gviz_cb_' + tabName.replace(/[^a-zA-Z0-9]/g, '_') + '_' + Math.random().toString(36).slice(2, 8);
@@ -992,96 +1118,769 @@
     });
   }
 
+  async function fetchTabRows(sheetId, tabName) {
+    try {
+      return await fetchTabCsv(sheetId, tabName);
+    } catch (e) {
+      return await fetchTabJsonp(sheetId, tabName);
+    }
+  }
+
   function parseGvizTable(table) {
     if (!table || !table.cols) return [];
-    const cols = table.cols.map((c, idx) => (c.label || c.id || `Col_${idx}`).trim());
-    const rows = table.rows || [];
-    let headers = cols;
-    let startIdx = 0;
-    const hasLabels = cols.some((h) => h && !/^Col_\d+$/.test(h) && !/^[A-Z]+$/.test(h));
-    if (!hasLabels && rows.length > 0) {
-      headers = rows[0].c.map((cell, idx) => (cell && cell.v != null ? String(cell.v).trim() : `Col_${idx}`));
-      startIdx = 1;
+    const colLabels = table.cols.map((c) => (c.label || '').trim());
+    const labeledCount = colLabels.filter((h) => h && !/^[A-Z]+$/.test(h)).length;
+    const matrix = [];
+    if (labeledCount >= 2) {
+      matrix.push(colLabels);
     }
-    const out = [];
-    for (let i = startIdx; i < rows.length; i++) {
+    const rows = table.rows || [];
+    for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       if (!r || !r.c) continue;
-      const obj = {};
-      let nonEmpty = false;
-      headers.forEach((h, idx) => {
-        const cell = r.c[idx];
-        const val = cell ? (cell.f != null ? String(cell.f) : (cell.v != null ? String(cell.v) : '')) : '';
-        if (val !== '') nonEmpty = true;
-        obj[h] = val.trim();
-      });
-      if (nonEmpty) out.push(obj);
+      const cells = r.c.map((cell) => (cell ? (cell.f != null ? String(cell.f) : (cell.v != null ? String(cell.v) : '')) : '').trim());
+      if (cells.some((x) => x !== '')) matrix.push(cells);
     }
-    return out;
+    return matrixToRows(matrix);
+  }
+
+  function cleanSheetVal(val) {
+    const s = String(val == null ? '' : val).trim();
+    if (!s || /^n\/a$/i.test(s) || s === '—') return '';
+    return s;
+  }
+
+  function parseSheetDateToIso(val, fallback) {
+    const s = cleanSheetVal(val);
+    if (!s) return fallback || '2026-01-01';
+    const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (isoMatch) return `${isoMatch[1]}-${pad(isoMatch[2], 2)}-${pad(isoMatch[3], 2)}`;
+    const dmyMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (dmyMatch) {
+      const yyyy = dmyMatch[3].length === 2 ? `20${dmyMatch[3]}` : dmyMatch[3];
+      return `${yyyy}-${pad(dmyMatch[2], 2)}-${pad(dmyMatch[1], 2)}`;
+    }
+    return fallback || '2026-01-01';
+  }
+
+  function normalizeRecipeRow(r, idx) {
+    const cells = Array.isArray(r.__cells) ? r.__cells : null;
+    const isBool = (v) => /^(true|false|verdadero|falso)$/i.test(String(v || '').trim());
+    const isWide26 = Boolean(
+      cells &&
+      cells.length >= 25 &&
+      (isBool(cells[3]) || isBool(cells[5]) || isBool(cells[7]) || isBool(cells[9]) || isBool(cells[18]))
+    );
+
+    let recObj;
+    if (isWide26) {
+      let recetaStr = cleanSheetVal(cells[25]);
+      if (!recetaStr && cells.length > 26) {
+        const slotPairs = [];
+        for (let k = 32; k + 1 < cells.length; k += 2) {
+          const code = cleanSheetVal(cells[k]);
+          const q = cleanSheetVal(cells[k + 1]) || '1';
+          if (code) slotPairs.push(`${code}, ${q}`);
+        }
+        recetaStr = slotPairs.join('\n');
+      }
+      recObj = {
+        id: idx + 1,
+        ID_Omova: cleanSheetVal(cells[0]),
+        Entidad_Fiscal: cleanSheetVal(cells[1]) || 'MOVO9710209P9',
+        '#_Publicación_ML': cleanSheetVal(cells[2]),
+        '#_ASIN_AMZ': cleanSheetVal(cells[4]),
+        ID_Web_AFZ: cleanSheetVal(cells[6]),
+        '#_UPC_Web_AFZ': cleanSheetVal(cells[6]),
+        URL_OCF: cleanSheetVal(cells[8]),
+        URL_Web_OCF: cleanSheetVal(cells[8]),
+        Directo: cleanSheetVal(cells[10]),
+        '#_Ref_Directo': cleanSheetVal(cells[10]),
+        Descripción: cleanSheetVal(cells[11]),
+        Transmisión: cleanSheetVal(cells[12]),
+        Clasificación_Producto: cleanSheetVal(cells[13]),
+        Marca_Auto: cleanSheetVal(cells[14]),
+        Modelo_Auto: cleanSheetVal(cells[15]),
+        Año_Inicio: cleanSheetVal(cells[16]),
+        Año_Final: cleanSheetVal(cells[17]),
+        Final_Producción: cleanSheetVal(cells[18]),
+        Volumen_Cilindros: cleanSheetVal(cells[19]),
+        Motor_Litros: cleanSheetVal(cells[19]),
+        Cantidad_Cilindros: cleanSheetVal(cells[20]),
+        Detalle_Cilindros: cleanSheetVal(cells[21]),
+        Marca_Aceite: cleanSheetVal(cells[22]),
+        Especificación_Aceite: cleanSheetVal(cells[23]),
+        Precio_lista: cleanSheetVal(cells[24]),
+        RECETA: recetaStr
+      };
+    } else {
+      const idWeb = cleanSheetVal(pick(r, ['ID_Web_AFZ', '#_UPC_Web_AFZ', 'UPC_Web_AFZ']));
+      const urlOcf = cleanSheetVal(pick(r, ['URL_OCF', 'URL_Web_OCF']));
+      const directo = cleanSheetVal(pick(r, ['Directo', '#_Ref_Directo', 'Ref_Directo']));
+      const vol = cleanSheetVal(pick(r, ['Volumen_Cilindros', 'Motor_Litros']));
+      recObj = {
+        id: idx + 1,
+        ID_Omova: cleanSheetVal(pick(r, ['ID_Omova'])),
+        Entidad_Fiscal: cleanSheetVal(pick(r, ['Entidad_Fiscal'])) || 'MOVO9710209P9',
+        '#_Publicación_ML': cleanSheetVal(pick(r, ['#_Publicación_ML', 'Publicación_ML'])),
+        '#_ASIN_AMZ': cleanSheetVal(pick(r, ['#_ASIN_AMZ', 'ASIN_AMZ'])),
+        ID_Web_AFZ: idWeb,
+        '#_UPC_Web_AFZ': idWeb,
+        URL_OCF: urlOcf,
+        URL_Web_OCF: urlOcf,
+        Directo: directo,
+        '#_Ref_Directo': directo,
+        Descripción: cleanSheetVal(pick(r, ['Descripción', 'Descripcion'])),
+        Transmisión: cleanSheetVal(pick(r, ['Transmisión', 'Transmision'])),
+        Clasificación_Producto: cleanSheetVal(pick(r, ['Clasificación_Producto', 'Clasificacion_Producto'])),
+        Marca_Auto: cleanSheetVal(pick(r, ['Marca_Auto'])),
+        Modelo_Auto: cleanSheetVal(pick(r, ['Modelo_Auto'])),
+        Año_Inicio: cleanSheetVal(pick(r, ['Año_Inicio'])),
+        Año_Final: cleanSheetVal(pick(r, ['Año_Final'])),
+        Final_Producción: cleanSheetVal(pick(r, ['Final_Producción', 'Final_Produccion'])),
+        Volumen_Cilindros: vol,
+        Motor_Litros: vol,
+        Cantidad_Cilindros: cleanSheetVal(pick(r, ['Cantidad_Cilindros', 'Cilindros'])),
+        Detalle_Cilindros: cleanSheetVal(pick(r, ['Detalle_Cilindros', 'Conf_Motor'])),
+        Marca_Aceite: cleanSheetVal(pick(r, ['Marca_Aceite'])),
+        Especificación_Aceite: cleanSheetVal(pick(r, ['Especificación_Aceite', 'Especificacion_Aceite'])),
+        Precio_lista: cleanSheetVal(pick(r, ['Precio_lista'])),
+        RECETA: cleanSheetVal(pick(r, ['RECETA']))
+      };
+    }
+
+    if (!recObj.ID_Omova || recObj.ID_Omova === 'ID_Omova' || /^\d+$/.test(recObj.ID_Omova)) return null;
+    return recObj;
   }
 
   function hydrateFromSheetsIfAvailable() {
     const raw = state.raw;
     const ops = state.ops;
-    if (raw.Numeros_de_parte && raw.Numeros_de_parte.length > 0) {
-      const sheetParts = raw.Numeros_de_parte.map((p) => ({
-        np: pick(p, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']),
-        oem: pick(p, ['OEM NUMBER', 'OEM']) || 'N/A',
-        desc: pick(p, ['Descripción *', 'Descripción']),
-        cat: pick(p, ['Categoria *', 'Categoría', 'Categoria']),
-        unit: pick(p, ['Unidad *', 'Unidad']) || 'PZA',
-        r1: pick(p, ['Ritmo 1M']) || '0',
-        r3: pick(p, ['Ritmo 3M']) || '0',
-        r6: pick(p, ['Ritmo 6M']) || '0',
-        r12: pick(p, ['Ritmo 12M']) || '0'
-      })).filter((p) => p.np);
-      if (sheetParts.length) ops.parts = sheetParts;
+    const syncStamp = nowIsoFull().slice(0, 16);
+
+    // 1. Listados_base
+    if (raw.Listados_base && raw.Listados_base.length > 0) {
+      const fEntities = [];
+      const supps = [];
+      const whs = [];
+      const imps = [];
+
+      raw.Listados_base.forEach((row, idx) => {
+        const tipo = cleanSheetVal(pick(row, ['Tipo'])).toLowerCase();
+        const key = cleanSheetVal(pick(row, ['Clave_RFC', 'Clave', 'RFC']));
+        const name = cleanSheetVal(pick(row, ['Nombre_Razon_Social', 'Nombre']));
+        const rel = cleanSheetVal(pick(row, ['Relacion_Tipo', 'Relacion']));
+        const est = cleanSheetVal(pick(row, ['Estado'])).toLowerCase();
+        const notas = cleanSheetVal(pick(row, ['Notas']));
+        if (!key) return;
+        const active = !est || est.startsWith('activ') || est.includes('curso') || est.includes('cerrad');
+
+        if (tipo.includes('entidad')) {
+          const relLow = rel.toLowerCase();
+          const relationship = relLow.includes('client') ? 'customer' : relLow.includes('proveed') ? 'supplier' : 'own';
+          fEntities.push({ id: idx + 1, rfc: key.toUpperCase(), name: name || key, relationship, active: !est.startsWith('inactiv') });
+        } else if (tipo.includes('proveed')) {
+          supps.push({
+            id: idx + 1,
+            taxId: key.toUpperCase(),
+            name: name || key,
+            origin: rel.toLowerCase().includes('intern') ? 'Internacional' : 'Nacional',
+            terms: notas || 'Contado',
+            active: !est.startsWith('inactiv')
+          });
+        } else if (tipo.includes('almac')) {
+          whs.push({ id: idx + 1, code: key.toUpperCase(), name: name || key, active: !est.startsWith('inactiv') });
+        } else if (tipo.includes('import')) {
+          const pedMatch = (name + ' ' + notas).match(/\b(\d{10,18})\b/);
+          imps.push({
+            id: idx + 1,
+            number: key.toUpperCase(),
+            pedimento: pedMatch ? pedMatch[1] : 'N/A',
+            description: name || notas || `Importación ${key}`,
+            active: !est.startsWith('inactiv')
+          });
+        }
+      });
+
+      if (fEntities.length) ops.fiscalEntities = fEntities;
+      if (supps.length) ops.suppliers = supps;
+      if (whs.length) ops.warehouses = whs;
+      if (imps.length) ops.importNumbers = imps;
     }
+
+    // 2. Recetario_OMOVA_HUB
     if (raw.Recetario_OMOVA_HUB && raw.Recetario_OMOVA_HUB.length > 0) {
-      const sheetRecipes = raw.Recetario_OMOVA_HUB.map((r, i) => ({
-        id: i + 1,
-        ...r
-      }));
+      const sheetRecipes = raw.Recetario_OMOVA_HUB
+        .map((r, i) => normalizeRecipeRow(r, i))
+        .filter(Boolean)
+        .map((r, i) => ({ ...r, id: i + 1 }));
       if (sheetRecipes.length) {
         ops.recipes = sheetRecipes;
         ops.hubImports = buildHubImportsFromRecipes(sheetRecipes);
       }
     }
-    if (raw.Base_inicial_HUB && raw.Base_inicial_HUB.length > 0) {
-      const sheetEntries = [];
-      raw.Base_inicial_HUB.forEach((b, idx) => {
-        const np = pick(b, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']);
-        if (!np) return;
-        const wh = (pick(b, ['ALMACEN']) || 'AZ').toUpperCase();
-        const avail = num(pick(b, ['CANTIDAD DISPONIBLE *', 'CANTIDAD DISPONIBLE']));
-        const cost = num(pick(b, ['COSTO NETO MXN (POR PIEZA)', 'PRECIO']));
-        const rec = num(pick(b, ['CANTIDAD RECIBIDA'])) || avail;
-        sheetEntries.push({
-          id: idx + 1,
-          entryNumber: `ENT-${pad(idx + 1, 6)}`,
+
+    // 3. Numeros_de_parte (se enriquece con Base_inicial_HUB y componentes del Recetario)
+    const partsMap = new Map();
+    if (raw.Numeros_de_parte && raw.Numeros_de_parte.length > 0) {
+      raw.Numeros_de_parte.forEach((p) => {
+        const np = cleanSheetVal(pick(p, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']));
+        if (!np || np === 'Número de parte (clave Omova) *') return;
+        partsMap.set(np.toUpperCase(), {
           np,
-          owner: pick(b, ['PROPIETARIO']) || 'MOVO9710209P9',
-          oc: pick(b, ['ORDEN DE COMPRA']) || 'OC-000001',
-          releaseNumber: `REL-${pad(idx + 1, 6)}`,
-          supplier: pick(b, ['PROVEEDOR']) || 'LIYUN TRANSMISSION PARTS',
-          pedimento: pick(b, ['PEDIMENTO']) || 'N/A',
-          receivedAt: pick(b, ['FECHA RECEPCIÓN FISICA *', 'FECHA RECEPCIÓN FISICA']) || '2026-11-24',
-          condition: pick(b, ['CONDICION']) || 'Nuevo',
-          costMxn: cost,
-          costUsd: +(cost / 20).toFixed(2),
-          qtyInitial: rec,
-          stock: {
-            AZ: wh === 'AZ' ? avail : 0,
-            FULL: wh === 'FULL' ? avail : 0,
-            DEV: wh === 'DEV' ? avail : 0
-          }
+          oem: cleanSheetVal(pick(p, ['OEM NUMBER', 'OEM'])) || 'N/A',
+          desc: cleanSheetVal(pick(p, ['Descripción *', 'Descripción', 'Descripcion'])) || np,
+          cat: cleanSheetVal(pick(p, ['Categoria *', 'Categoría', 'Categoria'])) || 'GENERAL',
+          unit: cleanSheetVal(pick(p, ['Unidad *', 'Unidad'])) || 'PZ',
+          r1: cleanSheetVal(pick(p, ['Ritmo 1M'])) || '0',
+          r3: cleanSheetVal(pick(p, ['Ritmo 3M'])) || '0',
+          r6: cleanSheetVal(pick(p, ['Ritmo 6M'])) || '0',
+          r12: cleanSheetVal(pick(p, ['Ritmo 12M'])) || '0'
         });
       });
+    }
+
+    // 4. Base_inicial_HUB -> Órdenes, Releases, Entradas, Movimientos, Proveedores e Importaciones
+    if (raw.Base_inicial_HUB && raw.Base_inicial_HUB.length > 0) {
+      const supLookup = new Map();
+      ops.suppliers.forEach((s) => {
+        supLookup.set(s.taxId.toUpperCase(), s);
+        supLookup.set(s.name.toUpperCase(), s);
+      });
+      const impLookup = new Map();
+      ops.importNumbers.forEach((im) => {
+        impLookup.set(im.number.toUpperCase(), im);
+      });
+
+      const resolveSupplier = (rawProv, rawType) => {
+        const key = cleanSheetVal(rawProv) || 'SIN PROVEEDOR';
+        const up = key.toUpperCase();
+        if (supLookup.has(up)) return supLookup.get(up);
+        const supObj = {
+          id: Date.now() + ops.suppliers.length + 10,
+          taxId: up,
+          name: key,
+          origin: String(rawType || '').toUpperCase().includes('INTER') ? 'Internacional' : 'Nacional',
+          terms: 'Estándar HUB',
+          active: true
+        };
+        ops.suppliers.push(supObj);
+        supLookup.set(up, supObj);
+        return supObj;
+      };
+
+      const ensureImportNumber = (rawImp, rawPed) => {
+        const impNum = cleanSheetVal(rawImp).toUpperCase();
+        if (!impNum) return null;
+        const pedClean = cleanSheetVal(rawPed);
+        if (impLookup.has(impNum)) {
+          const existing = impLookup.get(impNum);
+          if ((!existing.pedimento || existing.pedimento === 'N/A') && pedClean) {
+            existing.pedimento = pedClean;
+          }
+          return existing;
+        }
+        const imObj = {
+          id: Date.now() + ops.importNumbers.length + 100,
+          number: impNum,
+          pedimento: pedClean || 'N/A',
+          description: `Importación ${impNum}`,
+          active: true
+        };
+        ops.importNumbers.push(imObj);
+        impLookup.set(impNum, imObj);
+        return imObj;
+      };
+
+      const orderMap = new Map();
+      const releaseMap = new Map();
+      const sheetEntries = [];
+      const sheetMovements = [];
+      let rowCounter = 0;
+
+      raw.Base_inicial_HUB.forEach((b) => {
+        const np = cleanSheetVal(pick(b, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']));
+        if (!np || np === 'Número de parte (clave Omova) *') return;
+        rowCounter += 1;
+
+        const oem = cleanSheetVal(pick(b, ['OEM NUMBER', 'OEM'])) || 'N/A';
+        const desc = cleanSheetVal(pick(b, ['Descripción *', 'Descripción', 'Descripcion'])) || np;
+        const cat = cleanSheetVal(pick(b, ['Categoria *', 'Categoría', 'Categoria'])) || 'SIN CATEGORÍA';
+        const unit = cleanSheetVal(pick(b, ['Unidad *', 'Unidad'])) || 'PZ';
+
+        if (!partsMap.has(np.toUpperCase())) {
+          partsMap.set(np.toUpperCase(), { np, oem, desc, cat, unit, r1: '0', r3: '0', r6: '0', r12: '0' });
+        }
+
+        const rawEtapa = cleanSheetVal(pick(b, ['ETAPA', 'Etapa'])).toLowerCase();
+        let stage = 'complete';
+        if (rawEtapa.includes('recepci') || rawEtapa.includes('recibir')) {
+          stage = 'to_receive';
+        } else if (rawEtapa.includes('por ingresar') || rawEtapa.includes('pendiente')) {
+          stage = 'to_ingress';
+        }
+
+        const supRaw = pick(b, ['PROVEEDOR']);
+        const supTypeRaw = pick(b, ['TIPO PROVEEDOR']);
+        const supObj = resolveSupplier(supRaw, supTypeRaw);
+
+        const impNum = cleanSheetVal(pick(b, ['IMPORTACION'])).toUpperCase();
+        const pedRaw = cleanSheetVal(pick(b, ['PEDIMENTO']));
+        if (impNum) ensureImportNumber(impNum, pedRaw);
+
+        const ocRaw = cleanSheetVal(pick(b, ['ORDEN DE COMPRA']));
+        const opRaw = cleanSheetVal(pick(b, ['ORDEN DE PAGO']));
+        const owner = cleanSheetVal(pick(b, ['PROPIETARIO'])) || (ops.fiscalEntities[0] && ops.fiscalEntities[0].rfc) || 'MOVO9710209P9';
+        const wh = (cleanSheetVal(pick(b, ['ALMACEN'])) || 'AZ').toUpperCase();
+        const condition = cleanSheetVal(pick(b, ['Condición', 'CONDICION'])) || 'NUEVO';
+
+        const availQty = num(pick(b, ['CANTIDAD DISPONIBLE *', 'CANTIDAD DISPONIBLE']));
+        const recRaw = cleanSheetVal(pick(b, ['CANTIDAD RECIBIDA']));
+        const pedQtyRaw = cleanSheetVal(pick(b, ['CANTIDAD DE PEDIDO']));
+        const orderedQty = num(pedQtyRaw) || num(recRaw) || availQty || 1;
+        const recQty = stage === 'complete' ? (num(recRaw) || availQty) : 0;
+
+        const costMxn = num(pick(b, ['COSTO NETO MXN (POR PIEZA)', 'PRECIO']));
+        const usdRaw = cleanSheetVal(pick(b, ['COSTO EN DOLARES USD (POR PIEZA)']));
+        const costUsd = usdRaw ? num(usdRaw) : +(costMxn / 20).toFixed(2);
+        const dateIso = parseSheetDateToIso(pick(b, ['FECHA RECEPCIÓN FISICA *', 'FECHA RECEPCIÓN FISICA']), '2026-01-01');
+
+        const ocKey = ocRaw || (impNum ? `IMP-${impNum}-${supObj.taxId}` : `BASE-${supObj.taxId}`);
+
+        // Acumular Orden
+        if (!orderMap.has(ocKey)) {
+          orderMap.set(ocKey, {
+            id: orderMap.size + 1,
+            oc: ocKey,
+            op: opRaw,
+            supplier: supObj.name,
+            supplierOrigin: supObj.origin,
+            owner,
+            status: 'ABIERTA',
+            notes: ocRaw ? 'Sincronizada desde Base_inicial_HUB' : `Importación ${impNum || 'Histórica'}`,
+            closedReason: '',
+            linesMap: new Map(),
+            hasActiveStage: false,
+            ingressedTotal: 0,
+            latestDate: dateIso
+          });
+        }
+        const ord = orderMap.get(ocKey);
+        if (dateIso > ord.latestDate) ord.latestDate = dateIso;
+        if (stage !== 'complete') ord.hasActiveStage = true;
+        ord.ingressedTotal += recQty;
+
+        if (!ord.linesMap.has(np)) {
+          ord.linesMap.set(np, { np, authorized: 0, costMxn, ordered: 0, closedShort: 0 });
+        }
+        const oLine = ord.linesMap.get(np);
+        oLine.authorized += orderedQty;
+        oLine.ordered += orderedQty;
+        if (!oLine.costMxn && costMxn) oLine.costMxn = costMxn;
+
+        // Agrupar Release por etapa + orden + importación + pedimento + proveedor + fecha + propietario
+        const relKey = [stage, ocKey, impNum || 'NAC', pedRaw || 'SIN-PED', supObj.name, dateIso, owner].join('||');
+        if (!releaseMap.has(relKey)) {
+          releaseMap.set(relKey, {
+            id: releaseMap.size + 1,
+            number: '',
+            oc: ocKey,
+            owner,
+            supplier: supObj.name,
+            supplierOrigin: supObj.origin,
+            importNumber: impNum,
+            pedimento: pedRaw,
+            invoiceFolio: pedRaw || (ocRaw ? ocRaw : ''),
+            confirmedAt: dateIso,
+            arrivedAt: stage === 'to_receive' ? '' : dateIso,
+            warehouse: wh,
+            stage,
+            closedWithShortage: false,
+            linesMap: new Map(),
+            pendingEntries: []
+          });
+        }
+        const rel = releaseMap.get(relKey);
+        if (!rel.linesMap.has(np)) {
+          rel.linesMap.set(np, { np, ordered: 0, ingressed: 0, costMxn });
+        }
+        const rLine = rel.linesMap.get(np);
+        rLine.ordered += orderedQty;
+        rLine.ingressed += recQty;
+        if (!rLine.costMxn && costMxn) rLine.costMxn = costMxn;
+
+        if (stage === 'complete') {
+          rel.pendingEntries.push({
+            np,
+            owner,
+            oc: ocKey,
+            supplier: supObj.name,
+            pedimento: pedRaw || impNum || 'N/A',
+            receivedAt: dateIso,
+            condition,
+            costMxn,
+            costUsd,
+            qtyInitial: num(recRaw) || availQty,
+            wh,
+            availQty,
+            impNum
+          });
+        }
+      });
+
+      const stagePriority = { to_receive: 0, to_ingress: 1, complete: 2 };
+      const sortedReleases = Array.from(releaseMap.values()).sort((a, b) => {
+        const pa = stagePriority[a.stage] ?? 2;
+        const pb = stagePriority[b.stage] ?? 2;
+        if (pa !== pb) return pa - pb;
+        return String(b.confirmedAt).localeCompare(String(a.confirmedAt));
+      });
+
+      const sheetReleases = sortedReleases.map((rel, idx) => {
+        const number = `REL-${pad(idx + 1, 6)}`;
+        rel.number = number;
+        rel.pendingEntries.forEach((pe) => {
+          const entryId = sheetEntries.length + 1;
+          const entryNumber = `ENT-${pad(entryId, 6)}`;
+          const stock = { AZ: 0, FULL: 0, DEV: 0 };
+          stock[pe.wh] = pe.availQty;
+          sheetEntries.push({
+            id: entryId,
+            entryNumber,
+            np: pe.np,
+            owner: pe.owner,
+            oc: pe.oc,
+            releaseNumber: number,
+            supplier: pe.supplier,
+            pedimento: pe.pedimento,
+            receivedAt: pe.receivedAt,
+            condition: pe.condition,
+            costMxn: pe.costMxn,
+            costUsd: pe.costUsd,
+            qtyInitial: pe.qtyInitial,
+            stock
+          });
+          if (pe.availQty > 0 || pe.qtyInitial > 0) {
+            sheetMovements.push({
+              id: `MOV-${pad(sheetMovements.length + 1, 4)}`,
+              date: `${pe.receivedAt} 09:00`,
+              type: 'CARGA INICIAL',
+              np: pe.np,
+              entryNumber,
+              owner: pe.owner,
+              wh: pe.wh,
+              qty: pe.qtyInitial || pe.availQty,
+              balanceBefore: 0,
+              balanceAfter: pe.availQty,
+              origin: number,
+              condition: pe.condition,
+              supplier: pe.supplier,
+              reason: pe.impNum ? `Carga inicial importación ${pe.impNum}` : `Carga inicial orden ${pe.oc}`,
+              user: 'GOD'
+            });
+          }
+        });
+        return {
+          id: idx + 1,
+          number,
+          oc: rel.oc,
+          owner: rel.owner,
+          supplier: rel.supplier,
+          supplierOrigin: rel.supplierOrigin,
+          importNumber: rel.importNumber,
+          pedimento: rel.pedimento,
+          invoiceFolio: rel.invoiceFolio,
+          confirmedAt: rel.confirmedAt,
+          arrivedAt: rel.arrivedAt,
+          warehouse: rel.warehouse,
+          stage: rel.stage,
+          closedWithShortage: false,
+          lines: Array.from(rel.linesMap.values())
+        };
+      });
+
+      const sheetOrders = Array.from(orderMap.values())
+        .map((o) => ({
+          id: o.id,
+          oc: o.oc,
+          op: o.op,
+          supplier: o.supplier,
+          supplierOrigin: o.supplierOrigin,
+          owner: o.owner,
+          status: o.hasActiveStage ? (o.ingressedTotal > 0 ? 'PARCIAL' : 'ABIERTA') : 'CONSUMIDA',
+          notes: o.notes,
+          closedReason: '',
+          latestDate: o.latestDate,
+          lines: Array.from(o.linesMap.values())
+        }))
+        .sort((a, b) => {
+          const sa = a.status === 'CONSUMIDA' ? 1 : 0;
+          const sb = b.status === 'CONSUMIDA' ? 1 : 0;
+          if (sa !== sb) return sa - sb;
+          return String(b.latestDate).localeCompare(String(a.latestDate));
+        });
+
+      if (sheetOrders.length) ops.orders = sheetOrders;
+      if (sheetReleases.length) {
+        ops.releases = sheetReleases;
+        ops.seq.rel = sheetReleases.length;
+      }
       if (sheetEntries.length) {
         ops.entries = sheetEntries;
         ops.seq.ent = sheetEntries.length;
       }
+      if (sheetMovements.length) {
+        ops.movements = sheetMovements.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        ops.seq.mov = ops.movements.length;
+      }
+      ops.seq.oc = Math.max(ops.seq.oc, sheetOrders.length);
     }
+
+    // Completar catálogo de partes con componentes mencionados en Recetario_OMOVA_HUB
+    ops.recipes.forEach((r) => {
+      parseRecipeComponents(r.RECETA).forEach((c) => {
+        const key = String(c.codigo || '').toUpperCase();
+        if (key && !partsMap.has(key)) {
+          partsMap.set(key, {
+            np: c.codigo,
+            oem: 'N/A',
+            desc: 'Componente referenciado en Recetario Omova HUB',
+            cat: 'POR COMPLETAR',
+            unit: 'PZ',
+            r1: '0',
+            r3: '0',
+            r6: '0',
+            r12: '0'
+          });
+        }
+      });
+    });
+
+    if (partsMap.size > 0) {
+      ops.parts = Array.from(partsMap.values());
+    }
+
+    // 5. Traslados
+    if (raw.Traslados && raw.Traslados.length > 0) {
+      const sheetTransfers = [];
+      raw.Traslados.forEach((t, idx) => {
+        const code = cleanSheetVal(pick(t, ['Traslado']));
+        if (!code) return;
+        const date = cleanSheetVal(pick(t, ['Fecha'])) || syncStamp;
+        const np = cleanSheetVal(pick(t, ['Numero_de_parte']));
+        const from = cleanSheetVal(pick(t, ['De'])).toUpperCase() || 'AZ';
+        const to = cleanSheetVal(pick(t, ['A'])).toUpperCase() || 'FULL';
+        const qty = num(pick(t, ['Piezas']));
+        const entriesText = cleanSheetVal(pick(t, ['Entradas']));
+        const reason = cleanSheetVal(pick(t, ['Motivo']));
+        const user = cleanSheetVal(pick(t, ['Usuario'])) || 'GOD';
+        const owner = (ops.fiscalEntities[0] && ops.fiscalEntities[0].rfc) || 'MOVO9710209P9';
+        sheetTransfers.push({
+          id: idx + 1,
+          code,
+          date,
+          np,
+          owner,
+          from,
+          to,
+          qty,
+          entriesText,
+          allocations: entriesText ? [{ entryNumber: entriesText, qty }] : [],
+          reason,
+          user,
+          cancelled: false
+        });
+      });
+      if (sheetTransfers.length) {
+        ops.transfers = sheetTransfers;
+        ops.seq.tr = sheetTransfers.length;
+      }
+    }
+
+    // 6. Ventas
+    if (raw.Ventas && raw.Ventas.length > 0) {
+      const defaultOwnerObj = ops.fiscalEntities[0] || { id: 1, rfc: 'MOVO9710209P9' };
+      const sheetSales = [];
+      raw.Ventas.forEach((v, idx) => {
+        const rawNo = cleanSheetVal(pick(v, ['No_Venta']));
+        const idOmovaPre = cleanSheetVal(pick(v, ['ID_Omova']));
+        const titlePre = cleanSheetVal(pick(v, ['Titulo', 'Título']));
+        if (!rawNo && !idOmovaPre && !titlePre) return;
+        const number = rawNo || `VTA-${pad(idx + 1, 4)}`;
+        const chRaw = cleanSheetVal(pick(v, ['Canal'])).toLowerCase();
+        const channel = chRaw.includes('amazon')
+          ? 'amazon'
+          : chRaw.includes('web')
+          ? 'pagina_web'
+          : chRaw.includes('omova')
+          ? 'omova_url'
+          : chRaw.includes('direct')
+          ? 'directo'
+          : 'mercado_libre';
+        const formato = cleanSheetVal(pick(v, ['Formato']));
+        const isFull = formato.toLowerCase().includes('full');
+        const idOmova = cleanSheetVal(pick(v, ['ID_Omova'])) || 'KFT-0001';
+        const title = cleanSheetVal(pick(v, ['Titulo', 'Título'])) || idOmova;
+        const recetaStr = cleanSheetVal(pick(v, ['Receta', 'RECETA']));
+        const price = num(pick(v, ['Precio']));
+        const estadoRaw = cleanSheetVal(pick(v, ['Estado_Surtido'])).toLowerCase();
+        const detalleRaw = cleanSheetVal(pick(v, ['Surtido_Detalle']));
+        const revRaw = cleanSheetVal(pick(v, ['Revision', 'Revisión'])).toLowerCase();
+        const fechaCarga = cleanSheetVal(pick(v, ['Fecha_Carga'])) || syncStamp;
+        const fechaEntrega = cleanSheetVal(pick(v, ['Fecha_Entrega'])) || syncStamp;
+
+        let status = 'loaded';
+        let pendingStock = false;
+        let requiresReschedule = false;
+        let returnedToLoad = false;
+        let reportType = '';
+        let reportNote = '';
+        let reviewStatus = revRaw.includes('aprob') || revRaw.includes('autoriz') ? 'authorized' : 'pending';
+        let exited = revRaw.includes('aprob');
+
+        if (estadoRaw.includes('en surtido')) {
+          status = 'in_fulfillment';
+        } else if (estadoRaw === 'surtido' || estadoRaw.includes('surtida')) {
+          status = 'fulfilled';
+        } else if (estadoRaw.includes('sin stock')) {
+          status = 'out_of_stock';
+          pendingStock = true;
+          requiresReschedule = true;
+          returnedToLoad = true;
+          reportType = 'out_of_stock';
+          reportNote = detalleRaw || 'Sin stock físico';
+        } else if (estadoRaw.includes('cancel')) {
+          status = 'cancelled';
+          returnedToLoad = true;
+          reportType = 'cancelled';
+          reportNote = detalleRaw || 'Cancelada';
+        }
+
+        const comps = parseRecipeComponents(recetaStr).map((c) => ({
+          np: c.codigo,
+          qty: num(c.cantidad) || 1,
+          scanned: status === 'fulfilled' ? (num(c.cantidad) || 1) : 0,
+          pickedNp: status === 'fulfilled' ? c.codigo : undefined,
+          pickedQty: status === 'fulfilled' ? (num(c.cantidad) || 1) : undefined
+        }));
+
+        sheetSales.push({
+          id: idx + 101,
+          number,
+          channel,
+          channelLabel: cleanSheetVal(pick(v, ['Canal'])) || 'Mercado Libre',
+          ownerId: defaultOwnerObj.id,
+          owner: defaultOwnerObj.rfc,
+          full: channel === 'mercado_libre' && isFull,
+          loadedAt: fechaCarga,
+          deliveryAt: fechaEntrega,
+          deliveryRaw: parseSheetDateToIso(fechaEntrega, todayIso()),
+          status,
+          printed: status === 'in_fulfillment' || status === 'fulfilled',
+          pendingStock,
+          requiresReschedule,
+          returnedToLoad,
+          reportType,
+          reportNote,
+          reviewStatus,
+          exited,
+          exitedAt: exited ? fechaCarga : '',
+          exitedWarehouse: exited ? (isFull ? 'FULL' : 'AZ') : '',
+          returned: false,
+          returnReason: '',
+          allocations: [],
+          items: [
+            {
+              pubCode: idOmova,
+              idOmova,
+              classification: idOmova.slice(0, 3) || 'KF',
+              title,
+              price,
+              components: comps
+            }
+          ]
+        });
+      });
+      if (sheetSales.length) {
+        ops.sales = sheetSales;
+        ops.seq.sale = sheetSales.length + 101;
+      }
+    }
+
+    // 7. Usuarios y Roles_Permisos
+    if (raw.Usuarios && raw.Usuarios.length > 0) {
+      const sheetUsers = [];
+      raw.Usuarios.forEach((u, idx) => {
+        const email = cleanSheetVal(pick(u, ['Email']));
+        const alias = cleanSheetVal(pick(u, ['Alias']));
+        if (!email && !alias) return;
+        sheetUsers.push({
+          id: num(pick(u, ['ID'])) || idx + 1,
+          alias: alias || email,
+          email: email || '—',
+          nombre: cleanSheetVal(pick(u, ['Nombre'])) || '—',
+          primerApellido: cleanSheetVal(pick(u, ['Primer_Apellido'])) || '—',
+          segundoApellido: cleanSheetVal(pick(u, ['Segundo_Apellido'])) || '—',
+          telefono: cleanSheetVal(pick(u, ['Telefono'])) || '—',
+          whatsapp: cleanSheetVal(pick(u, ['Telefono'])) || '—',
+          fechaRegistro: '2026-09-01',
+          descuento: '0%',
+          nivel: 'Sin nivel',
+          rfc: '—',
+          curp: '—',
+          cp: '38000',
+          calle: '—',
+          colonia: '—',
+          ciudad: 'Celaya',
+          localidad: 'Celaya',
+          estado: 'Guanajuato',
+          numExt: '—',
+          numInt: '—',
+          regimen: '—',
+          usoCfdi: '—',
+          formaPago: '—',
+          sector: 'OMOVA',
+          agente: 'Omar Montoya',
+          metodoPago: '—',
+          credito: '—',
+          rol: cleanSheetVal(pick(u, ['Rol'])) || 'Operador',
+          activo: cleanSheetVal(pick(u, ['Estado'])) || 'Activo'
+        });
+      });
+      if (sheetUsers.length) ops.users = sheetUsers;
+    }
+
+    if (raw.Roles_Permisos && raw.Roles_Permisos.length > 0) {
+      const sheetRoles = [];
+      const sheetPerms = [];
+      raw.Roles_Permisos.forEach((rp, idx) => {
+        const tipo = cleanSheetVal(pick(rp, ['Tipo'])).toLowerCase();
+        const nombre = cleanSheetVal(pick(rp, ['Nombre']));
+        if (!nombre) return;
+        const base = {
+          id: num(pick(rp, ['ID'])) || idx + 1,
+          name: nombre,
+          guard: cleanSheetVal(pick(rp, ['Guardia'])) || 'web',
+          createdAt: cleanSheetVal(pick(rp, ['Fecha_Creacion'])) || '2026-09-01',
+          updatedAt: cleanSheetVal(pick(rp, ['Fecha_Actualizacion'])) || '2026-11-12'
+        };
+        if (tipo.includes('rol')) {
+          sheetRoles.push({ ...base, permissionsCount: 25, description: cleanSheetVal(pick(rp, ['Asignaciones'])) });
+        } else {
+          sheetPerms.push({ ...base, roles: cleanSheetVal(pick(rp, ['Asignaciones'])) });
+        }
+      });
+      if (sheetRoles.length) ops.roles = sheetRoles;
+      if (sheetPerms.length) ops.permissions = sheetPerms;
+    }
+
+    // 8. Resumen real en Carga inicial
+    ops.initialImports = [
+      { id: 1, fileName: 'Numeros_de_parte (Google Sheets)', type: 'Números de parte', status: 'SINCRONIZADO', rows: ops.parts.length, date: syncStamp },
+      { id: 2, fileName: 'Base_inicial_HUB (Google Sheets)', type: 'Releases · Hoja 6 (Base inicial)', status: 'SINCRONIZADO', rows: (raw.Base_inicial_HUB || []).length, date: syncStamp },
+      { id: 3, fileName: 'Recetario_OMOVA_HUB (Google Sheets)', type: 'Recetario', status: 'SINCRONIZADO', rows: ops.recipes.length, date: syncStamp }
+    ];
+
     saveOps();
   }
 
@@ -1094,16 +1893,27 @@
     notify();
 
     try {
-      const results = await Promise.all(
-        TABS.map((tab) => fetchTabJsonp(sheetId, tab).then((rows) => ({ tab, rows })))
+      const settled = await Promise.allSettled(
+        TABS.map((tab) => fetchTabRows(sheetId, tab).then((rows) => ({ tab, rows })))
       );
-      results.forEach(({ tab, rows }) => {
-        state.raw[tab] = rows;
+      let okCount = 0;
+      const errors = [];
+      settled.forEach((res, idx) => {
+        const tab = TABS[idx];
+        if (res.status === 'fulfilled') {
+          state.raw[tab] = res.value.rows;
+          okCount += 1;
+        } else {
+          errors.push(`${tab}: ${res.reason && res.reason.message ? res.reason.message : 'Error'}`);
+        }
       });
+      if (okCount === 0) {
+        throw new Error(errors[0] || 'No se pudo conectar con Google Sheets');
+      }
       hydrateFromSheetsIfAvailable();
       state.status = 'connected';
       state.lastSync = new Date();
-      state.error = null;
+      state.error = errors.length ? `Sincronización parcial (${okCount}/${TABS.length})` : null;
     } catch (err) {
       state.status = 'local';
       state.error = err.message || String(err);
@@ -1162,9 +1972,9 @@
     return state.ops.recipes.find((r) =>
       String(r['#_Publicación_ML'] || '').trim().toLowerCase() === clean ||
       String(r['#_ASIN_AMZ'] || '').trim().toLowerCase() === clean ||
-      String(r.ID_Web_AFZ || '').trim().toLowerCase() === clean ||
-      String(r.URL_OCF || '').trim().toLowerCase() === clean ||
-      String(r.Directo || '').trim().toLowerCase() === clean ||
+      String(r.ID_Web_AFZ || r['#_UPC_Web_AFZ'] || '').trim().toLowerCase() === clean ||
+      String(r.URL_OCF || r.URL_Web_OCF || '').trim().toLowerCase() === clean ||
+      String(r.Directo || r['#_Ref_Directo'] || '').trim().toLowerCase() === clean ||
       String(r.ID_Omova || '').trim().toLowerCase() === clean
     ) || null;
   }
@@ -1201,9 +2011,13 @@
     if (entityType === 'suppliers') {
       const it = ops.suppliers.find((x) => x.id === idOrKey);
       if (!it) return { canDelete: false, label: '', reason: 'Registro no encontrado.' };
-      const ocCount = ops.orders.filter((o) => o.supplier === it.name).length;
-      const relCount = ops.releases.filter((r) => r.supplier === it.name).length;
-      const entCount = ops.entries.filter((e) => e.supplier === it.name).length;
+      const matchSup = (val) => {
+        const u = String(val || '').trim().toUpperCase();
+        return u && (u === String(it.name || '').trim().toUpperCase() || u === String(it.taxId || '').trim().toUpperCase());
+      };
+      const ocCount = ops.orders.filter((o) => matchSup(o.supplier)).length;
+      const relCount = ops.releases.filter((r) => matchSup(r.supplier)).length;
+      const entCount = ops.entries.filter((e) => matchSup(e.supplier)).length;
       const uses = fmtUses([
         ocCount ? `${ocCount} orden(es) de compra` : '',
         relCount ? `${relCount} release(s)` : '',
@@ -1925,7 +2739,7 @@
           pubCode: cleanPub,
           idOmova: match.ID_Omova,
           classification: match.Clasificación_Producto || 'KF',
-          title: `${match.Clasificación_Producto || ''} ${match.Marca_Auto || ''} ${match.Modelo_Auto || ''} (${match.Transmisión || ''})`.trim(),
+          title: match.Descripción || `${match.Clasificación_Producto || ''} ${match.Marca_Auto || ''} ${match.Modelo_Auto || ''} (${match.Transmisión || ''})`.trim(),
           price: num(match.Precio_lista),
           recipeModified: useCustom,
           originalComponents: baseComps.map((c) => ({ ...c })),

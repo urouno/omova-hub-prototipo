@@ -45,13 +45,13 @@
 
   const salesState = {
     // Cargar ventas
-    channel: 'pagina_web',
+    channel: 'mercado_libre',
     ownerId: '1',
     saleNumber: '',
     full: false,
     deliveryDate: today,
     deliveryTime: '16:00',
-    pubs: ['AFZ-487'],
+    pubs: [''],
     customComponentsByIdx: {},
     fiscalEntityError: '',
     saleNumberError: '',
@@ -75,7 +75,7 @@
     // Ver ventas
     reviewChannel: 'all',
     reviewFilter: 'all',
-    reviewPeriod: 'today',
+    reviewPeriod: 'all',
     selectedReviews: {},
     drawerSaleId: null,
     // Modales
@@ -319,12 +319,19 @@
                 ${(() => {
                   const recs = d.recetas || [];
                   const r0 = recs[0] || {};
-                  const exMl = r0['#_Publicación_ML'] || '1842905512';
-                  const exId = r0.ID_Omova || 'KFT-0001';
-                  const exWeb = r0.ID_Web_AFZ || 'AFZ-487';
-                  return `Ejemplos válidos de tu base actual: <strong>${esc(exMl)}</strong> (ML), <strong>${esc(exWeb)}</strong> (Web), o <strong>${esc(exId)}</strong>.`;
+                  const exMl = r0['#_Publicación_ML'] || '794719192';
+                  const exId = r0.ID_Omova || 'KFT00000-00000';
+                  const exAmz = r0['#_ASIN_AMZ'] || (recs.find((x) => x['#_ASIN_AMZ']) || {})['#_ASIN_AMZ'] || '';
+                  const exWeb = r0.ID_Web_AFZ || r0['#_UPC_Web_AFZ'] || '';
+                  const partsTxt = [
+                    `<strong>${esc(exMl)}</strong> (ML)`,
+                    exAmz ? `<strong>${esc(exAmz)}</strong> (Amazon)` : '',
+                    exWeb ? `<strong>${esc(exWeb)}</strong> (Web)` : '',
+                    `<strong>${esc(exId)}</strong> (ID Omova)`
+                  ].filter(Boolean).join(', ');
+                  const cancelledExample = allSales.find((x) => x.status === 'cancelled' && /^\d+$/.test(String(x.number || '')));
+                  return `Ejemplos válidos de tu base actual: ${partsTxt}.${reqEnabled && cancelledExample ? ` Nº cancelado de prueba: <strong>${esc(cancelledExample.number)}</strong>.` : ''}`;
                 })()}
-                ${reqEnabled ? ' Nº cancelado de prueba: <strong>2000016422348969</strong>.' : ''}
               </div>
 
               <div class="form-actions" style="margin-top:auto;">
@@ -527,7 +534,7 @@
     const d = db.derived || {};
     const allSales = (d.sales || []).filter((s) => s.status === 'fulfilled' || (s.status === 'cancelled' && !db.requestedChangesEnabled));
 
-    const periodLabels = { today: 'hoy', days: 'días anteriores', months: 'meses anteriores', years: 'años anteriores' };
+    const periodLabels = { all: 'la base actual', today: 'hoy', days: 'días anteriores', months: 'meses anteriores', years: 'años anteriores' };
 
     const porRevisar = allSales.filter((s) => s.status === 'fulfilled' && !s.exited && s.reviewStatus === 'pending').length;
     const discrepancia = allSales.filter((s) => s.reviewStatus === 'rejected').length;
@@ -649,6 +656,7 @@
             </select>
             <div class="review-periods">
               ${[
+                ['all', 'Todas'],
                 ['today', 'Hoy'],
                 ['days', 'Días anteriores'],
                 ['months', 'Meses anteriores'],

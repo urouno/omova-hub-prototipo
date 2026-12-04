@@ -1,4 +1,5 @@
 // Vistas de las 3 pantallas de Ventas — 1:1 con Omova HUB en línea (data-v-7fbad023)
+// Soporta modo actual en línea vs. modo "Cambios solicitados" mediante HubDB.state.requestedChangesEnabled
 (function (global) {
   'use strict';
 
@@ -16,12 +17,21 @@
       maximumFractionDigits: 2
     });
 
+  const formatPriceInt = (n) =>
+    n == null || n === ''
+      ? '—'
+      : new Intl.NumberFormat('es-MX', {
+          style: 'currency',
+          currency: 'MXN',
+          maximumFractionDigits: 0
+        }).format(Number(n));
+
   const CHANNELS = [
-    { id: 'mercado_libre', label: 'Mercado Libre', pubPh: '# Publicación ML', inputMode: 'numeric' },
-    { id: 'amazon', label: 'Amazon', pubPh: 'ASIN Amazon', inputMode: 'text' },
-    { id: 'pagina_web', label: 'Web Afinazone', pubPh: 'ID web Afinazone', inputMode: 'text' },
-    { id: 'omova_url', label: 'Omova URL', pubPh: 'URL Omova', inputMode: 'text' },
-    { id: 'directo', label: 'Directo', pubPh: 'ID de venta directa', inputMode: 'numeric' }
+    { id: 'mercado_libre', label: 'Mercado Libre', shortLabel: 'ML', pubPh: '# Publicación ML', inputMode: 'numeric' },
+    { id: 'amazon', label: 'Amazon', shortLabel: 'Amazon', pubPh: 'ASIN Amazon', inputMode: 'text' },
+    { id: 'pagina_web', label: 'Web Afinazone', shortLabel: 'Web Afinazone', pubPh: 'ID web Afinazone', inputMode: 'text' },
+    { id: 'omova_url', label: 'Omova URL', shortLabel: 'Omova URL', pubPh: 'URL Omova', inputMode: 'text' },
+    { id: 'directo', label: 'Directo', shortLabel: 'Directo', pubPh: 'ID de venta directa', inputMode: 'numeric' }
   ];
 
   const PRODUCT_TYPES = [
@@ -42,12 +52,17 @@
     deliveryDate: today,
     deliveryTime: '16:00',
     pubs: ['AFZ-487'],
-    formError: '',
+    customComponentsByIdx: {},
+    fiscalEntityError: '',
+    saleNumberError: '',
+    pubErrors: {},
     selectedLoaded: {},
     expandedProducts: {},
     toast: null,
+    // Editor temporal de receta
+    recipeEditor: null, // { mode: 'draft'|'sale', idxOrSaleId, itemIdx, title, idOmova, comps: [{np, qty}] }
     // Panel de surtido
-    surtidoPill: 'all', // all | urgent | soon | ontime | unprinted
+    surtidoPill: 'all',
     surtidoChannel: '',
     surtidoType: '',
     printerFormat: 'tspl',
@@ -60,11 +75,11 @@
     // Ver ventas
     reviewChannel: 'all',
     reviewFilter: 'all',
-    reviewPeriod: 'today', // today | days | months | years
+    reviewPeriod: 'today',
     selectedReviews: {},
     drawerSaleId: null,
-    // Modales compartidos
-    modal: null // { type, payload }
+    // Modales
+    modal: null
   };
 
   function showToast(title, subtitle, isError) {
@@ -73,11 +88,16 @@
     setTimeout(() => {
       salesState.toast = null;
       HubApp.render();
-    }, 3200);
+    }, 3400);
   }
 
   function channelBadgeClass(channel) {
     return `channel-${channel || 'mercado_libre'}`;
+  }
+
+  function loadChannelLabel(channel) {
+    const c = CHANNELS.find((x) => x.id === channel);
+    return c ? c.shortLabel : channel;
   }
 
   function channelDisplayName(channel) {
@@ -88,70 +108,115 @@
     return 'Directo';
   }
 
+  function renderRecipeCell(item, sale, itemIdx, reqEnabled) {
+    if (!reqEnabled) {
+      return esc(item.idOmova);
+    }
+    const canEdit = !sale.exited && sale.status === 'loaded';
+    return `
+      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong>${esc(item.idOmova)}</strong>
+          ${item.recipeModified ? '<span class="req-change-badge modified">Ajustada en venta · Base intacta</span>' : ''}
+        </div>
+        <small style="color:#475569;">${item.components.map((c) => `${esc(c.np)} × ${c.qty}`).join(', ')}</small>
+        ${canEdit
+          ? `<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openEditSaleRecipe(${sale.id}, ${itemIdx})">✎ Editar receta</button>`
+          : ''}
+      </div>`;
+  }
+
   // =========================================================================
   // 1. CARGAR VENTAS (/ventas/cargar)
   // =========================================================================
   function renderCargarVentas(db) {
     const d = db.derived || {};
-    const owners = d.fiscalEntities || [];
-    const sales = (d.sales || []).filter((s) => s.status === 'loaded' || s.status === 'cancelled');
+    const reqEnabled = !!db.requestedChangesEnabled;
+    const owners = (d.fiscalEntities || []).filter((o) => o.active && o.relationship === 'own');
+    const allSales = d.sales || [];
+
+    const sales = allSales.filter((s) => {
+      if (s.status === 'loaded' || s.status === 'cancelled' || s.requiresReschedule) return true;
+      if (reqEnabled && (s.status === 'out_of_stock' || s.returnedToLoad)) return true;
+      return false;
+    });
+
     const chObj = CHANNELS.find((c) => c.id === salesState.channel) || CHANNELS[2];
     const selectedIds = Object.keys(salesState.selectedLoaded).filter((k) => salesState.selectedLoaded[k]).map(Number);
+
+    const canSubmit =
+      Boolean(salesState.ownerId) &&
+      /^\d+$/.test(salesState.saleNumber.trim()) &&
+      Boolean(salesState.deliveryDate) &&
+      Boolean(salesState.deliveryTime) &&
+      salesState.pubs.some((p) => String(p || '').trim().length > 0);
 
     const rowsHtml = sales.length
       ? sales
           .map((s) => {
             const isSel = !!salesState.selectedLoaded[s.id];
             const isExp = !!salesState.expandedProducts[s.id];
-            const totalPrice = s.items.reduce((a, it) => a + HubDB.num(it.price), 0);
             const first = s.items[0] || {};
-            const formatLabel = s.status === 'cancelled'
+            const isCancelled = s.reportType === 'cancelled' || s.status === 'cancelled';
+            const isOutOfStock = s.status === 'out_of_stock' || s.requiresReschedule;
+            const isJoint = s.items.length > 1;
+
+            const formatLabel = isCancelled
               ? 'CANCELADA'
-              : s.items.length > 1
+              : reqEnabled && isOutOfStock
+              ? 'SIN STOCK'
+              : isJoint
               ? 'CONJUNTA'
               : s.full
               ? 'INDIVIDUAL + FULL'
               : 'INDIVIDUAL';
 
-            const pubRows = isExp && s.items.length > 1
+            const pubRows = isExp && isJoint
               ? s.items
                   .map(
-                    (it) => `<tr class="product-row">
-                      <td></td><td></td><td></td><td></td><td></td><td></td>
+                    (it, idx) => `<tr class="product-row">
+                      <td></td>
+                      <td colspan="5">Producto ${idx + 1} de ${s.items.length}</td>
                       <td><small>#Publicación: ${esc(it.pubCode)}</small><strong>${esc(it.title)}</strong></td>
-                      <td>${it.components.map((c) => `<div>${esc(c.np)} × ${c.qty}</div>`).join('')}</td>
-                      <td>${money(it.price)}</td>
+                      <td>${renderRecipeCell(it, s, idx, reqEnabled)}</td>
+                      <td>${formatPriceInt(it.price)}</td>
                       <td></td>
                     </tr>`
                   )
                   .join('')
               : '';
 
-            return `<tr class="${isSel ? 'is-selected' : ''} ${s.status === 'cancelled' ? 'is-cancelled' : ''}">
-              <td><input type="checkbox" ${isSel ? 'checked' : ''} ${s.status === 'cancelled' ? 'disabled' : ''} onchange="HubViewsVentas.toggleLoaded(${s.id}, this.checked)"></td>
+            return `<tr class="${isSel ? 'is-selected' : ''} ${isCancelled ? 'is-cancelled' : ''}">
+              <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || isOutOfStock ? 'disabled' : ''} onchange="HubViewsVentas.toggleLoaded(${s.id}, this.checked)"></td>
               <td>${esc(s.loadedAt)}</td>
-              <td><strong>${esc(s.number)}</strong></td>
-              <td><span class="badge">${esc(channelDisplayName(s.channel))}</span></td>
-              <td>${esc(s.deliveryAt)}</td>
+              <td>
+                <strong>${esc(s.number)}</strong>
+                ${reqEnabled && s.replacedCancelled ? '<span class="req-change-badge">Reemplaza cancelada</span>' : ''}
+              </td>
+              <td>${esc(loadChannelLabel(s.channel))}</td>
+              <td>${isOutOfStock ? 'Entrega por reprogramar' : esc(s.deliveryAt)}</td>
               <td>
                 <span class="badge">${formatLabel}</span>
-                ${s.reportNote ? `<small class="report-tag">${esc(s.reportNote)}</small>` : ''}
+                ${isCancelled && s.reportNote ? `<small class="report-tag">${esc(s.reportNote)}</small>` : isOutOfStock ? `<small class="report-tag">${esc(s.reportNote || 'Sin stock físico')}</small>` : ''}
               </td>
               <td>
-                ${s.items.length > 1
-                  ? `<button type="button" class="products-button" onclick="HubViewsVentas.toggleExpandPubs(${s.id})">${isExp ? '⌃ Ocultar productos' : `⌄ Ver productos ${s.items.length}`}</button>`
+                ${isJoint
+                  ? `<button type="button" class="products-button" onclick="HubViewsVentas.toggleExpandPubs(${s.id})">${isExp ? '⌃ Ocultar productos' : '⌄ Ver productos'} <span class="count">${s.items.length}</span></button>`
                   : `<small>#Publicación: ${esc(first.pubCode)}</small><strong>${esc(first.title)}</strong>`}
               </td>
+              <td>${isJoint ? '—' : renderRecipeCell(first, s, 0, reqEnabled)}</td>
+              <td>${isJoint ? '—' : formatPriceInt(first.price)}</td>
               <td>
-                ${first.components ? first.components.map((c) => `<small>${esc(c.np)} × ${c.qty}</small>`).join('') : '—'}
-              </td>
-              <td><strong>${money(totalPrice)}</strong></td>
-              <td>
-                ${s.status === 'loaded'
-                  ? `<button type="button" class="delete-sale" title="Eliminar venta" onclick="HubViewsVentas.openDeleteSale(${s.id})">
-                      <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0v14h10V6"></path></svg>
-                    </button>`
-                  : ''}
+                <div style="display:flex;gap:6px;align-items:center;">
+                  ${s.status === 'loaded'
+                    ? `<button type="button" class="delete-sale" title="Eliminar venta" onclick="HubViewsVentas.openDeleteSale(${s.id})">
+                        <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0v14h10V6"></path></svg>
+                      </button>`
+                    : ''}
+                  ${reqEnabled && (isCancelled || isOutOfStock) && !s.exited
+                    ? `<button type="button" class="sale-status-btn" onclick="HubViewsVentas.openEnableSaleModal(${s.id})">↺ Habilitar / Estatus</button>`
+                    : ''}
+                </div>
               </td>
             </tr>${pubRows}`;
           })
@@ -162,9 +227,14 @@
       scope: 'data-v-7fbad023',
       html: `
         <div class="sales-page">
-          <header>
-            <h1>Carga de ventas diarias</h1>
-            <p>Carga, valida, corrobora y confirma ventas de cualquier canal.</p>
+          <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+            <div>
+              <h1>Carga de ventas diarias</h1>
+              <p>Carga, valida, corrobora y confirma ventas de cualquier canal.</p>
+            </div>
+            ${reqEnabled
+              ? `<span class="req-change-badge" style="padding:6px 12px;font-size:11px;">Modo con cambios solicitados activo</span>`
+              : `<span class="badge" style="padding:6px 12px;font-size:11px;">Modo actual en línea</span>`}
           </header>
 
           <section class="card load-form">
@@ -177,15 +247,17 @@
               </div>
 
               <label>ENTIDAD FISCAL <b>*</b></label>
-              <select class="fiscal-entity-select" onchange="HubViewsVentas.setField('ownerId', this.value)">
+              <select class="fiscal-entity-select ${salesState.fiscalEntityError ? 'has-error' : ''}" onchange="HubViewsVentas.setOwner(this.value)">
                 <option value="">Selecciona la entidad…</option>
                 ${owners.map((o) => `<option value="${o.id}" ${String(salesState.ownerId) === String(o.id) ? 'selected' : ''}>${esc(o.rfc)} · ${esc(o.name)}</option>`).join('')}
               </select>
+              ${owners.length === 0 ? '<small class="field-error">No hay entidades fiscales activas. Crea una en Listados base.</small>' : ''}
+              ${salesState.fiscalEntityError ? `<small class="field-error">${esc(salesState.fiscalEntityError)}</small>` : ''}
               <small>ⓘ Define a qué RFC pertenece la venta y de qué inventario se descuenta.</small>
 
               <label># VENTA <b>*</b></label>
               <div class="sale-number-row">
-                <input id="sale-number-input" inputmode="numeric" placeholder="Número de venta" value="${esc(salesState.saleNumber)}" oninput="HubViewsVentas.setField('saleNumber', this.value, true)">
+                <input id="sale-number-input" inputmode="numeric" placeholder="Número de venta" class="${salesState.saleNumberError ? 'has-error' : ''}" value="${esc(salesState.saleNumber)}" oninput="HubViewsVentas.setSaleNumber(this.value)">
                 <div class="full-field">
                   <label class="switch ${salesState.channel !== 'mercado_libre' ? 'disabled' : ''}">
                     <input type="checkbox" ${salesState.full ? 'checked' : ''} ${salesState.channel !== 'mercado_libre' ? 'disabled' : ''} onchange="HubViewsVentas.setField('full', this.checked)">
@@ -195,41 +267,69 @@
                   <small>ⓘ Solo Mercado Libre.</small>
                 </div>
               </div>
-              <small>ⓘ Solo números, tal como aparece en el canal.</small>
+              ${salesState.saleNumberError ? `<small class="field-error">${esc(salesState.saleNumberError)}</small>` : ''}
+              <small>ⓘ Solo números, tal como aparece en el canal.${reqEnabled ? ' Se permite repetir si la venta previa está cancelada.' : ''}</small>
 
               <label>FECHA Y HORA DE ENTREGA <b>*</b></label>
               <div class="date-fields">
-                <input type="date" value="${esc(salesState.deliveryDate)}" onchange="HubViewsVentas.setField('deliveryDate', this.value, true)">
-                <input type="time" value="${esc(salesState.deliveryTime)}" onchange="HubViewsVentas.setField('deliveryTime', this.value, true)">
+                <input type="date" value="${esc(salesState.deliveryDate)}" onchange="HubViewsVentas.setField('deliveryDate', this.value)">
+                <input type="time" value="${esc(salesState.deliveryTime)}" onchange="HubViewsVentas.setField('deliveryTime', this.value)">
               </div>
             </div>
 
             <div class="form-column">
               <label>PUBLICACIONES RELACIONADAS <b>*</b></label>
               ${salesState.pubs
-                .map(
-                  (pub, idx) => `<div class="publication">
-                    <div class="publication-field" style="flex:1;">
-                      <input id="sale-pub-${idx}" inputmode="${chObj.inputMode}" placeholder="${esc(chObj.pubPh)}" value="${esc(pub)}" oninput="HubViewsVentas.setPub(${idx}, this.value)">
-                    </div>
-                    ${salesState.pubs.length > 1
-                      ? `<button type="button" class="icon-button" title="Quitar publicación" onclick="HubViewsVentas.removePub(${idx})">
-                          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></svg>
-                        </button>`
-                      : ''}
-                  </div>`
-                )
+                .map((pub, idx) => {
+                  const err = salesState.pubErrors[idx];
+                  const matched = pub ? HubDB.findRecipeByPub(pub) : null;
+                  const customComps = salesState.customComponentsByIdx[idx];
+                  const shownComps = matched
+                    ? customComps || HubDB.parseRecipeComponents(matched.RECETA).map((c) => ({ np: c.codigo, qty: HubDB.num(c.cantidad) || 1 }))
+                    : [];
+
+                  return `
+                    <div class="publication">
+                      <div class="publication-field" style="flex:1;">
+                        <input id="sale-pub-${idx}" class="${err ? 'has-error' : ''}" inputmode="${chObj.inputMode}" placeholder="${esc(chObj.pubPh)}" value="${esc(pub)}" oninput="HubViewsVentas.setPub(${idx}, this.value)">
+                        ${err ? `<small class="field-error">${esc(err)}</small>` : ''}
+                        ${reqEnabled && matched
+                          ? `<div class="sale-recipe-preview">
+                              <div class="sale-recipe-preview-head">
+                                <span><strong>${esc(matched.ID_Omova)}</strong> · ${esc(matched.Marca_Auto || '')} ${esc(matched.Modelo_Auto || '')}</span>
+                                <div style="display:flex;gap:6px;align-items:center;">
+                                  ${customComps ? '<span class="req-change-badge modified">Personalizada</span>' : ''}
+                                  <button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openDraftRecipeEditor(${idx})">✎ Personalizar receta</button>
+                                </div>
+                              </div>
+                              <small>${shownComps.map((c) => `${esc(c.np)} × ${c.qty}`).join(' · ')}</small>
+                            </div>`
+                          : ''}
+                      </div>
+                      ${salesState.pubs.length > 1
+                        ? `<button type="button" class="icon-button" title="Quitar publicación" onclick="HubViewsVentas.removePub(${idx})">
+                            <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+                          </button>`
+                        : ''}
+                    </div>`;
+                })
                 .join('')}
 
               <div class="recipes-note">
-                Puedes probar con claves de tu recetario: <strong>1842905512</strong> (ML), <strong>B09X1FLT14</strong> (Amazon), <strong>AFZ-486</strong> (Web), o <strong>KFT-0001</strong>.
+                ${(() => {
+                  const recs = d.recetas || [];
+                  const r0 = recs[0] || {};
+                  const exMl = r0['#_Publicación_ML'] || '1842905512';
+                  const exId = r0.ID_Omova || 'KFT-0001';
+                  const exWeb = r0.ID_Web_AFZ || 'AFZ-487';
+                  return `Ejemplos válidos de tu base actual: <strong>${esc(exMl)}</strong> (ML), <strong>${esc(exWeb)}</strong> (Web), o <strong>${esc(exId)}</strong>.`;
+                })()}
+                ${reqEnabled ? ' Nº cancelado de prueba: <strong>2000016422348969</strong>.' : ''}
               </div>
-
-              ${salesState.formError ? `<p class="field-error">${esc(salesState.formError)}</p>` : ''}
 
               <div class="form-actions" style="margin-top:auto;">
                 <button type="button" class="secondary" onclick="HubViewsVentas.addPub()">＋ Agregar publicación</button>
-                <button type="button" class="primary" onclick="HubViewsVentas.submitSale()">↑ Cargar venta</button>
+                <button type="button" class="primary" ${canSubmit ? '' : 'disabled'} onclick="HubViewsVentas.submitSale()">↑ Cargar venta</button>
               </div>
             </div>
           </section>
@@ -266,6 +366,7 @@
             </table>
           </section>
 
+          ${renderRecipeEditorModal(db)}
           ${renderSalesModal(db)}
           ${renderToast()}
         </div>`
@@ -317,6 +418,7 @@
                     ? `<strong>VENTA CONJUNTA · ${s.items.length} PRODUCTOS</strong>`
                     : `<strong>${esc(first.title)}</strong>`}
                   <b class="product-tag">${esc(first.classification || 'KF')}</b>
+                  ${s.items.some((it) => it.recipeModified) ? ' <span class="req-change-badge modified">Receta ajustada en venta</span>' : ''}
                   <div class="mock-products">
                     ${s.items.map((it) => `<div><strong>${esc(it.idOmova)}:</strong> ${it.components.map((c) => `${c.np} × ${c.qty}`).join(' · ')}</div>`).join('')}
                   </div>
@@ -423,7 +525,7 @@
   // =========================================================================
   function renderVerVentas(db) {
     const d = db.derived || {};
-    const allSales = (d.sales || []).filter((s) => s.status === 'fulfilled' || s.status === 'cancelled');
+    const allSales = (d.sales || []).filter((s) => s.status === 'fulfilled' || (s.status === 'cancelled' && !db.requestedChangesEnabled));
 
     const periodLabels = { today: 'hoy', days: 'días anteriores', months: 'meses anteriores', years: 'años anteriores' };
 
@@ -452,7 +554,7 @@
             const expectedHtml = s.items
               .map(
                 (it) => `<div class="review-component-group">
-                  <small>${esc(it.idOmova)}</small>
+                  <small>${esc(it.idOmova)}${it.recipeModified ? ' (ajustada)' : ''}</small>
                   ${it.components.map((c) => `<span>${esc(c.np)} <i>× ${c.qty}</i></span>`).join('')}
                 </div>`
               )
@@ -585,8 +687,67 @@
   }
 
   // =========================================================================
-  // MODALES Y DRAWERS DE VENTAS (todos dentro de .sales-page para scope data-v-7fbad023)
+  // MODALES Y DRAWERS DE VENTAS (todos dentro de .sales-page)
   // =========================================================================
+  function renderRecipeEditorModal(db) {
+    const ed = salesState.recipeEditor;
+    if (!ed) return '';
+    const parts = (db.derived && db.derived.numerosDeParte) || [];
+
+    return `
+      <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeRecipeEditor()">
+        <div class="sale-recipe-editor">
+          <header>
+            <h2>Editar receta de la venta · ${esc(ed.idOmova)}</h2>
+            <button type="button" onclick="HubViewsVentas.closeRecipeEditor()">×</button>
+          </header>
+          <div class="sale-recipe-editor-body">
+            <div class="sale-recipe-note">
+              <strong>Solo cambia esta venta.</strong> La receta maestra <code>${esc(ed.idOmova)}</code> en la base de datos de <em>Omova Hub</em> permanece intacta.
+            </div>
+            <table>
+              <thead>
+                <tr><th>Número de parte</th><th style="width:110px;">Cantidad</th><th style="width:90px;"></th></tr>
+              </thead>
+              <tbody>
+                ${ed.comps
+                  .map(
+                    (c, i) => {
+                      const inCatalog = parts.some((p) => p.np === c.np);
+                      return `<tr>
+                      <td>
+                        <select style="width:100%;padding:8px;border:1px solid #d6dde7;border-radius:7px;" onchange="HubViewsVentas.updateEditorComp(${i}, 'np', this.value)">
+                          ${!inCatalog && c.np ? `<option value="${esc(c.np)}" selected>${esc(c.np)} (en venta)</option>` : ''}
+                          ${parts.map((p) => `<option value="${esc(p.np)}" ${c.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
+                        </select>
+                      </td>
+                      <td>
+                        <input type="number" min="1" value="${c.qty}" style="padding:8px;" oninput="HubViewsVentas.updateEditorComp(${i}, 'qty', this.value)">
+                      </td>
+                      <td>
+                        <button type="button" class="modal-cancel" style="padding:6px 10px;" ${ed.comps.length <= 1 ? 'disabled' : ''} onclick="HubViewsVentas.removeEditorComp(${i})">Quitar</button>
+                      </td>
+                    </tr>`;
+                    }
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+            <div>
+              <button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.addEditorComp()">＋ Agregar pieza a esta venta</button>
+            </div>
+          </div>
+          <footer>
+            <button type="button" class="modal-cancel" onclick="HubViewsVentas.resetEditorRecipe()">Restaurar receta base</button>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeRecipeEditor()">Cancelar</button>
+              <button type="button" class="primary" onclick="HubViewsVentas.saveRecipeEditor()">Guardar en esta venta</button>
+            </div>
+          </footer>
+        </div>
+      </div>`;
+  }
+
   function renderScanModal(db) {
     if (!salesState.scanSaleId) return '';
     const sale = (db.derived.sales || []).find((s) => s.id === salesState.scanSaleId);
@@ -599,7 +760,7 @@
     const allComplete = items.every((it) => it.components.every((c) => (c.scanned || 0) >= c.qty));
 
     return `
-      <div class="scan-backdrop" onclick="if(event.target===this) HubViewsVentas.closeScanModal()">
+      <div class="scan-backdrop" onclick="if(event.target===this) HubViewsVentas.requestCloseScanModal()">
         <section class="scan-modal">
           <header class="scan-header">
             <div>
@@ -608,7 +769,7 @@
               <span class="scan-channel">${esc(channelDisplayName(sale.channel))}</span>
               <small># Venta: ${esc(sale.number)}</small>
             </div>
-            <button type="button" onclick="HubViewsVentas.closeScanModal()">×</button>
+            <button type="button" onclick="HubViewsVentas.requestCloseScanModal()">×</button>
           </header>
 
           ${items.length > 1
@@ -717,7 +878,7 @@
           </div>
           <footer>
             ${s.exited
-              ? `<span class="review-locked-note" style="grid-column:1/-1;">✓ Venta ya salió de almacén (${esc(s.exitedWarehouse)} · ${esc(s.exitedAt)}). Revisión bloqueada.</span>`
+              ? `<span class="review-locked-note" style="grid-column:1/-1;">✓ Esta venta ya salió de almacén; su revisión ya no se puede cambiar.</span>`
               : `<button type="button" class="reject" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected'); HubViewsVentas.closeDrawer();">No autorizar</button>
                  <button type="button" class="authorize" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized'); HubViewsVentas.closeDrawer();">Autorizar venta</button>`}
           </footer>
@@ -734,7 +895,7 @@
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <div class="delete-modal">
             <h2>¿Eliminar venta cargada?</h2>
-            <p>Se eliminará la venta <strong>#${esc(payload.number)}</strong> de la lista de carga.</p>
+            <p>Se eliminará la venta <strong>#${esc(payload.number)}</strong> y sus productos relacionados. Esta acción no se puede deshacer.</p>
             <div class="modal-actions">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
               <button type="button" class="modal-delete" onclick="HubDB.actions.deleteSale(${payload.id}); HubViewsVentas.closeModal();">Eliminar venta</button>
@@ -748,10 +909,10 @@
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <form class="cancel-sales-modal" onsubmit="event.preventDefault(); HubViewsVentas.submitCancelLoaded(this);">
             <h2>Marcar venta cancelada</h2>
-            <p>Se marcarán como canceladas <strong>${payload.ids.length}</strong> venta(s) seleccionadas.</p>
+            <p>Se cancelarán <strong>${payload.ids.length}</strong> venta(s). No se mandarían a surtir y no descuentan inventario.</p>
             <label>MOTIVO *
               <input name="reason" minlength="6" required placeholder="Motivo de cancelación (mín. 6 caracteres)">
-              <small>Este motivo queda registrado en la venta.</small>
+              <small>Mínimo 6 caracteres. Queda en el registro del día para facturación.</small>
             </label>
             <div class="modal-actions" style="margin-top:16px;">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
@@ -761,8 +922,58 @@
         </div>`;
     }
 
+    if (type === 'enable_sale') {
+      const s = payload;
+      const parts = String(s.deliveryRaw || '').split(' ');
+      const defDate = parts[0] && /^\d{4}-\d{2}-\d{2}$/.test(parts[0]) ? parts[0] : today;
+      const defTime = parts[1] || '16:00';
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
+          <form class="cancel-sales-modal" onsubmit="event.preventDefault(); HubViewsVentas.submitEnableSale(this, ${s.id});">
+            <h2 style="margin-bottom:14px;">Cambiar estatus de la venta #${esc(s.number)}</h2>
+            <p>Actualmente está marcada como <strong>${s.status === 'out_of_stock' || s.requiresReschedule ? 'SIN STOCK' : 'CANCELADA'}</strong> (${esc(s.reportNote || 'Sin motivo')}).</p>
+            <div style="display:grid;gap:12px;margin-bottom:14px;">
+              <label>NUEVO ESTATUS
+                <select name="status" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;margin-top:6px;">
+                  <option value="loaded">Habilitada (lista para editar receta y mandar a surtir)</option>
+                </select>
+              </label>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <label>FECHA ENTREGA<input type="date" name="deliveryDate" value="${esc(defDate)}" required></label>
+                <label>HORA ENTREGA<input type="time" name="deliveryTime" value="${esc(defTime)}" required></label>
+              </div>
+            </div>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
+              <button type="submit" class="primary">Habilitar venta</button>
+            </div>
+          </form>
+        </div>`;
+    }
+
     if (type === 'report_issue') {
-      const { saleId, defaultType } = payload;
+      const { saleId, defaultType, fromReview } = payload;
+      if (fromReview) {
+        const isCancel = defaultType === 'cancelled';
+        return `
+          <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
+            <form class="cancel-sales-modal" onsubmit="event.preventDefault(); HubViewsVentas.submitReviewReport(this, ${saleId}, '${esc(defaultType)}');">
+              <h2 style="margin-bottom:14px;">${isCancel ? 'Cancelar venta' : 'Reportar sin stock'}</h2>
+              <p>${isCancel
+                ? (db.requestedChangesEnabled ? 'La venta regresará a Carga de ventas diarias como CANCELADA.' : 'La venta quedará cancelada en el registro del día.')
+                : (db.requestedChangesEnabled ? 'La venta regresará a Carga de ventas diarias como pendiente por falta de stock.' : 'La venta permanecerá en el Panel de surtido como pendiente por falta de stock.')}</p>
+              <label>MOTIVO <b>*</b>
+                <input name="note" minlength="3" required value="${isCancel ? '' : 'Sin stock físico'}" placeholder="Mínimo 3 caracteres.">
+                <small>Mínimo 3 caracteres.</small>
+              </label>
+              <div class="modal-actions" style="margin-top:16px;">
+                <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
+                <button type="submit" class="confirm-cancellation">Enviar reporte</button>
+              </div>
+            </form>
+          </div>`;
+      }
+
       return `
         <div class="report-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <form class="report-modal" onsubmit="event.preventDefault(); HubViewsVentas.submitReport(this, ${saleId});">
@@ -775,7 +986,7 @@
               <label class="report-option"><input type="radio" name="rtype" value="out_of_stock" ${defaultType === 'out_of_stock' ? 'checked' : ''}> Sin stock físico</label>
               <label class="report-option"><input type="radio" name="rtype" value="cancelled" ${defaultType === 'cancelled' ? 'checked' : ''}> Venta cancelada</label>
               <label class="report-note-label">MOTIVO / OBSERVACIÓN <b>*</b>
-                <textarea name="note" minlength="3" required placeholder="Describe el motivo…">${defaultType === 'out_of_stock' ? 'Sin existencia física en ubicación' : ''}</textarea>
+                <textarea name="note" minlength="3" required placeholder="Describe el motivo…">${defaultType === 'out_of_stock' ? 'Sin stock físico' : ''}</textarea>
               </label>
             </div>
             <footer>
@@ -797,7 +1008,7 @@
               <h2>Trazabilidad · venta ${esc(s.number)}</h2>
               <button type="button" onclick="HubViewsVentas.closeModal()">×</button>
             </header>
-            <p class="sale-trace-meta">Salida de ${esc(s.exitedWarehouse || 'AZ')} · ${esc(s.exitedAt)}</p>
+            <p class="sale-trace-meta">Salida de ${esc(s.exitedWarehouse || 'AZ')} · ${esc(s.exitedAt)}${s.returned ? ` · Devuelta a DEV (${esc(s.returnReason)})` : ''}</p>
             <table>
               <thead>
                 <tr><th>Pieza</th><th>Cant.</th><th>Entrada</th><th>Orden</th><th>Release</th><th>Proveedor</th><th>Pedimento / folio</th><th>Recepción</th><th>Costo</th></tr>
@@ -876,6 +1087,17 @@
     setChannel(ch) {
       salesState.channel = ch;
       if (ch !== 'mercado_libre') salesState.full = false;
+      salesState.pubErrors = {};
+      HubApp.render();
+    },
+    setOwner(v) {
+      salesState.ownerId = v;
+      salesState.fiscalEntityError = '';
+      HubApp.render();
+    },
+    setSaleNumber(v) {
+      salesState.saleNumber = v;
+      salesState.saleNumberError = '';
       HubApp.render();
     },
     setField(k, v, silent) {
@@ -884,6 +1106,9 @@
     },
     setPub(idx, val) {
       salesState.pubs[idx] = val;
+      delete salesState.pubErrors[idx];
+      delete salesState.customComponentsByIdx[idx];
+      HubApp.render();
     },
     addPub() {
       salesState.pubs.push('');
@@ -891,11 +1116,14 @@
     },
     removePub(idx) {
       salesState.pubs.splice(idx, 1);
+      delete salesState.customComponentsByIdx[idx];
+      salesState.pubErrors = {};
       HubApp.render();
     },
     submitSale() {
-      if (!salesState.ownerId) { salesState.formError = 'Selecciona la entidad fiscal.'; HubApp.render(); return; }
-      if (!salesState.saleNumber.trim()) { salesState.formError = 'Ingresa el # de venta.'; HubApp.render(); return; }
+      salesState.fiscalEntityError = '';
+      salesState.saleNumberError = '';
+      salesState.pubErrors = {};
       const res = HubDB.actions.createSale({
         channel: salesState.channel,
         channelLabel: channelDisplayName(salesState.channel),
@@ -904,13 +1132,109 @@
         full: salesState.full,
         deliveryDate: salesState.deliveryDate,
         deliveryTime: salesState.deliveryTime,
-        pubs: salesState.pubs
+        pubs: salesState.pubs,
+        customComponentsByIdx: salesState.customComponentsByIdx
       });
-      if (!res.ok) { salesState.formError = res.error; HubApp.render(); return; }
-      salesState.formError = '';
+      if (!res.ok) {
+        if (res.fiscalEntityError) salesState.fiscalEntityError = res.fiscalEntityError;
+        if (res.saleNumberError) salesState.saleNumberError = res.saleNumberError;
+        if (res.pubErrors) salesState.pubErrors = res.pubErrors;
+        HubApp.render();
+        return;
+      }
       salesState.saleNumber = '';
-      showToast('Venta cargada', 'Lista para mandar a surtir.');
+      salesState.customComponentsByIdx = {};
+      showToast(
+        'Venta cargada',
+        res.replacedCancelled ? 'Se registró usando el número de una venta previa cancelada.' : 'Lista para mandar a surtir.'
+      );
     },
+
+    // Editor de receta por venta (Cambios 1 y 2)
+    openDraftRecipeEditor(idx) {
+      const pub = salesState.pubs[idx];
+      const match = HubDB.findRecipeByPub(pub);
+      if (!match) return;
+      const base = HubDB.parseRecipeComponents(match.RECETA).map((c) => ({ np: c.codigo, qty: HubDB.num(c.cantidad) || 1 }));
+      const current = salesState.customComponentsByIdx[idx] || base;
+      salesState.recipeEditor = {
+        mode: 'draft',
+        idx,
+        idOmova: match.ID_Omova,
+        comps: current.map((c) => ({ ...c }))
+      };
+      HubApp.render();
+    },
+    openEditSaleRecipe(saleId, itemIdx) {
+      const s = (HubDB.state.derived.sales || []).find((x) => x.id === saleId);
+      if (!s || !s.items[itemIdx]) return;
+      const item = s.items[itemIdx];
+      salesState.recipeEditor = {
+        mode: 'sale',
+        saleId,
+        itemIdx,
+        idOmova: item.idOmova,
+        comps: item.components.map((c) => ({ np: c.np, qty: c.qty }))
+      };
+      HubApp.render();
+    },
+    closeRecipeEditor() {
+      salesState.recipeEditor = null;
+      HubApp.render();
+    },
+    updateEditorComp(i, field, val) {
+      if (!salesState.recipeEditor || !salesState.recipeEditor.comps[i]) return;
+      salesState.recipeEditor.comps[i][field] = field === 'qty' ? Math.max(1, HubDB.num(val)) : val;
+    },
+    addEditorComp() {
+      if (!salesState.recipeEditor) return;
+      const firstPart = (HubDB.state.derived.numerosDeParte[0] && HubDB.state.derived.numerosDeParte[0].np) || 'OMF-006';
+      salesState.recipeEditor.comps.push({ np: firstPart, qty: 1 });
+      HubApp.render();
+    },
+    removeEditorComp(i) {
+      if (!salesState.recipeEditor || salesState.recipeEditor.comps.length <= 1) return;
+      salesState.recipeEditor.comps.splice(i, 1);
+      HubApp.render();
+    },
+    resetEditorRecipe() {
+      const ed = salesState.recipeEditor;
+      if (!ed) return;
+      if (ed.mode === 'draft') {
+        delete salesState.customComponentsByIdx[ed.idx];
+      } else {
+        HubDB.actions.resetSaleItemRecipe(ed.saleId, ed.itemIdx);
+      }
+      salesState.recipeEditor = null;
+      showToast('Receta restaurada', `La venta volvió a la receta base ${ed.idOmova}.`);
+    },
+    saveRecipeEditor() {
+      const ed = salesState.recipeEditor;
+      if (!ed) return;
+      if (ed.mode === 'draft') {
+        salesState.customComponentsByIdx[ed.idx] = ed.comps.map((c) => ({ ...c }));
+      } else {
+        HubDB.actions.updateSaleItemRecipe(ed.saleId, ed.itemIdx, ed.comps);
+      }
+      salesState.recipeEditor = null;
+      showToast('Receta de venta actualizada', `Solo se modificó esta venta; la base ${ed.idOmova} sigue intacta.`);
+    },
+
+    // Habilitar venta cancelada / sin stock (Cambio 3)
+    openEnableSaleModal(saleId) {
+      const s = (HubDB.state.derived.sales || []).find((x) => x.id === saleId);
+      if (s) { salesState.modal = { type: 'enable_sale', payload: s }; HubApp.render(); }
+    },
+    submitEnableSale(form, saleId) {
+      const fd = new FormData(form);
+      HubDB.actions.updateSaleStatusInLoad(saleId, {
+        deliveryDate: fd.get('deliveryDate'),
+        deliveryTime: fd.get('deliveryTime')
+      });
+      salesState.modal = null;
+      showToast('Venta habilitada', 'Ya puedes editar su receta o mandarla de nuevo a surtir.');
+    },
+
     toggleLoaded(id, checked) {
       salesState.selectedLoaded[id] = checked;
       HubApp.render();
@@ -973,7 +1297,14 @@
       salesState.scanWorkItems = JSON.parse(JSON.stringify(s.items));
       HubApp.render();
     },
-    closeScanModal() {
+    requestCloseScanModal() {
+      const items = salesState.scanWorkItems || [];
+      const scannedUnits = items.reduce((sum, it) => sum + it.components.reduce((a, c) => a + (c.scanned || 0), 0), 0);
+      if (scannedUnits > 0) {
+        if (!window.confirm('Aún no confirmas el surtido. Si cierras, se pierden los escaneos de esta venta. ¿Cerrar de todos modos?')) {
+          return;
+        }
+      }
       salesState.scanSaleId = null;
       salesState.scanWorkItems = null;
       HubApp.render();
@@ -1009,18 +1340,39 @@
     },
     openReportFromScan(saleId) {
       salesState.scanSaleId = null;
-      salesState.modal = { type: 'report_issue', payload: { saleId, defaultType: 'out_of_stock' } };
+      salesState.modal = { type: 'report_issue', payload: { saleId, defaultType: 'out_of_stock', fromReview: false } };
       HubApp.render();
     },
     openReportSingle(saleId, defaultType) {
-      salesState.modal = { type: 'report_issue', payload: { saleId, defaultType } };
+      salesState.modal = { type: 'report_issue', payload: { saleId, defaultType, fromReview: true } };
       HubApp.render();
     },
     submitReport(form, saleId) {
       const fd = new FormData(form);
-      HubDB.actions.reportFulfillmentIssue(saleId, fd.get('rtype'), fd.get('note'));
+      const rtype = fd.get('rtype');
+      HubDB.actions.reportFulfillmentIssue(saleId, rtype, fd.get('note'));
       salesState.modal = null;
-      showToast('Reporte registrado', 'Estado de la venta actualizado.');
+      showToast(
+        'Reporte enviado',
+        HubDB.state.requestedChangesEnabled
+          ? 'La venta regresó a Carga de ventas diarias para ajustar receta, reprogramar o habilitar.'
+          : rtype === 'out_of_stock'
+          ? 'La venta quedó en Panel de surtido como pendiente por falta de stock.'
+          : 'Venta cancelada desde surtido. Se envió a Ver ventas.'
+      );
+    },
+    submitReviewReport(form, saleId, rtype) {
+      const note = new FormData(form).get('note');
+      HubDB.actions.reportFulfillmentIssue(saleId, rtype, note);
+      salesState.modal = null;
+      showToast(
+        'Reporte enviado',
+        HubDB.state.requestedChangesEnabled
+          ? 'La venta regresó a Carga de ventas diarias para cambiar su estatus o ajustar receta.'
+          : rtype === 'out_of_stock'
+          ? 'Sin stock físico. Se envió a Panel de surtido.'
+          : 'Venta cancelada. Permanecerá en Ver ventas.'
+      );
     },
 
     // Ver ventas
@@ -1049,7 +1401,9 @@
     closeDrawer() { salesState.drawerSaleId = null; HubApp.render(); },
     openSaleTrace(id) {
       const s = (HubDB.state.derived.sales || []).find((x) => x.id === id);
-      if (s) { salesState.modal = { type: 'sale_trace', payload: s }; HubApp.render(); }
+      if (!s) { window.alert('No fue posible cargar la trazabilidad.'); return; }
+      salesState.modal = { type: 'sale_trace', payload: s };
+      HubApp.render();
     },
     openReturnModal(id) {
       const s = (HubDB.state.derived.sales || []).find((x) => x.id === id);
@@ -1058,7 +1412,8 @@
     submitReturn(form, saleId) {
       const reason = new FormData(form).get('reason');
       HubDB.actions.returnSale(saleId, reason);
-      salesState.modal = null;
+      const s = (HubDB.state.derived.sales || []).find((x) => x.id === saleId);
+      salesState.modal = s ? { type: 'sale_trace', payload: s } : null;
       showToast('Devolución registrada', 'Piezas reingresadas al almacén DEV con trazabilidad intacta.');
     },
     closeModal() { salesState.modal = null; HubApp.render(); }

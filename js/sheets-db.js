@@ -4,7 +4,8 @@
 
   const DEFAULT_SHEET_ID = '1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY';
   const STORAGE_KEY = 'omova_hub_sheet_id';
-  const OPS_STORAGE_KEY = 'omova_hub_ops_v2';
+  const OPS_STORAGE_KEY = 'omova_hub_ops_v3';
+  const REQ_CHANGES_KEY = 'omova_hub_req_changes';
 
   const TABS = [
     'Numeros_de_parte',
@@ -564,6 +565,48 @@
             ]
           }
         ]
+      },
+      {
+        id: 106,
+        number: '2000016422348969',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: false,
+        loadedAt: '03 Dec · 15:51',
+        deliveryAt: '03 Dec · 18:00',
+        deliveryRaw: '2026-12-03 18:00',
+        status: 'cancelled',
+        printed: true,
+        pendingStock: false,
+        requiresReschedule: false,
+        returnedToLoad: true,
+        reportType: 'cancelled',
+        reportNote: 'ERROR AL SURTIDO',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KF',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMC-004', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 5, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
       }
     ];
 
@@ -598,7 +641,7 @@
     ];
 
     return {
-      seq: { oc: 2, op: 2, rel: 4, ent: 5, tr: 3, mov: 7, imp: 3, sale: 105 },
+      seq: { oc: 2, op: 2, rel: 4, ent: 5, tr: 3, mov: 7, imp: 3, sale: 106 },
       fiscalEntities,
       suppliers,
       warehouses,
@@ -730,6 +773,14 @@
     return buildSeedOps();
   }
 
+  function loadRequestedChanges() {
+    try {
+      const saved = localStorage.getItem(REQ_CHANGES_KEY);
+      if (saved !== null) return saved === 'true';
+    } catch (e) {}
+    return true;
+  }
+
   function saveOps() {
     try {
       localStorage.setItem(OPS_STORAGE_KEY, JSON.stringify(state.ops));
@@ -741,6 +792,7 @@
     error: null,
     sheetId: getSheetId(),
     lastSync: null,
+    requestedChangesEnabled: loadRequestedChanges(),
     raw: {
       Numeros_de_parte: [],
       Base_inicial_HUB: [],
@@ -1104,7 +1156,206 @@
     return { ok: remaining === 0, taken: qtyNeeded - remaining, remaining, allocations };
   }
 
+  function findRecipeByPub(pubRaw) {
+    const clean = String(pubRaw || '').trim().toLowerCase();
+    if (!clean) return null;
+    return state.ops.recipes.find((r) =>
+      String(r['#_Publicación_ML'] || '').trim().toLowerCase() === clean ||
+      String(r['#_ASIN_AMZ'] || '').trim().toLowerCase() === clean ||
+      String(r.ID_Web_AFZ || '').trim().toLowerCase() === clean ||
+      String(r.URL_OCF || '').trim().toLowerCase() === clean ||
+      String(r.Directo || '').trim().toLowerCase() === clean ||
+      String(r.ID_Omova || '').trim().toLowerCase() === clean
+    ) || null;
+  }
+
+  function checkCanDelete(entityType, idOrKey) {
+    const ops = state.ops;
+    const fmtUses = (arr) => arr.filter(Boolean).join(', ');
+
+    if (entityType === 'fiscalEntities') {
+      const it = ops.fiscalEntities.find((x) => x.id === idOrKey);
+      if (!it) return { canDelete: false, label: '', reason: 'Registro no encontrado.' };
+      const ocCount = ops.orders.filter((o) => o.owner === it.rfc).length;
+      const relCount = ops.releases.filter((r) => r.owner === it.rfc).length;
+      const entCount = ops.entries.filter((e) => e.owner === it.rfc).length;
+      const trCount = ops.transfers.filter((t) => t.owner === it.rfc).length;
+      const saleCount = ops.sales.filter((s) => s.owner === it.rfc).length;
+      const uses = fmtUses([
+        ocCount ? `${ocCount} orden(es) de compra` : '',
+        relCount ? `${relCount} release(s)` : '',
+        entCount ? `${entCount} entrada(s)` : '',
+        trCount ? `${trCount} traslado(s)` : '',
+        saleCount ? `${saleCount} venta(s)` : ''
+      ]);
+      if (uses) {
+        return {
+          canDelete: false,
+          label: it.rfc,
+          reason: `La entidad se usa en ${uses}. Inactívalo o elimina primero lo que depende de él.`
+        };
+      }
+      return { canDelete: true, label: it.rfc };
+    }
+
+    if (entityType === 'suppliers') {
+      const it = ops.suppliers.find((x) => x.id === idOrKey);
+      if (!it) return { canDelete: false, label: '', reason: 'Registro no encontrado.' };
+      const ocCount = ops.orders.filter((o) => o.supplier === it.name).length;
+      const relCount = ops.releases.filter((r) => r.supplier === it.name).length;
+      const entCount = ops.entries.filter((e) => e.supplier === it.name).length;
+      const uses = fmtUses([
+        ocCount ? `${ocCount} orden(es) de compra` : '',
+        relCount ? `${relCount} release(s)` : '',
+        entCount ? `${entCount} entrada(s)` : ''
+      ]);
+      if (uses) {
+        return {
+          canDelete: false,
+          label: it.taxId,
+          reason: `El proveedor se usa en ${uses}. Inactívalo o elimina primero lo que depende de él.`
+        };
+      }
+      return { canDelete: true, label: it.taxId };
+    }
+
+    if (entityType === 'warehouses') {
+      const it = ops.warehouses.find((x) => x.id === idOrKey);
+      if (!it) return { canDelete: false, label: '', reason: 'Registro no encontrado.' };
+      const relCount = ops.releases.filter((r) => r.warehouse === it.code).length;
+      const entCount = ops.entries.filter((e) => e.status !== 'CANCELADA' && num(e.stock[it.code]) > 0).length;
+      const trCount = ops.transfers.filter((t) => t.from === it.code || t.to === it.code).length;
+      const uses = fmtUses([
+        relCount ? `${relCount} release(s)` : '',
+        entCount ? `${entCount} entrada(s) con existencia` : '',
+        trCount ? `${trCount} traslado(s)` : ''
+      ]);
+      if (uses) {
+        return {
+          canDelete: false,
+          label: it.code,
+          reason: `El almacén se usa en ${uses}. Inactívalo o elimina primero lo que depende de él.`
+        };
+      }
+      return { canDelete: true, label: it.code };
+    }
+
+    if (entityType === 'importNumbers') {
+      const it = ops.importNumbers.find((x) => x.id === idOrKey);
+      if (!it) return { canDelete: false, label: '', reason: 'Registro no encontrado.' };
+      const relCount = ops.releases.filter((r) => r.importNumber === it.number).length;
+      const entCount = ops.entries.filter((e) => e.pedimento === it.pedimento).length;
+      const uses = fmtUses([
+        relCount ? `${relCount} release(s)` : '',
+        entCount ? `${entCount} entrada(s)` : ''
+      ]);
+      if (uses) {
+        return {
+          canDelete: false,
+          label: it.number,
+          reason: `El número de importación se usa en ${uses}. Inactívalo o elimina primero lo que depende de él.`
+        };
+      }
+      return { canDelete: true, label: it.number };
+    }
+
+    if (entityType === 'parts') {
+      const np = idOrKey;
+      const ocCount = ops.orders.filter((o) => o.lines.some((l) => l.np === np)).length;
+      const relCount = ops.releases.filter((r) => r.lines.some((l) => l.np === np)).length;
+      const entCount = ops.entries.filter((e) => e.np === np).length;
+      const recCount = ops.recipes.filter((r) => String(r.RECETA || '').includes(np)).length;
+      const uses = fmtUses([
+        ocCount ? `${ocCount} orden(es)` : '',
+        relCount ? `${relCount} release(s)` : '',
+        entCount ? `${entCount} entrada(s)` : '',
+        recCount ? `${recCount} receta(s)` : ''
+      ]);
+      if (uses) {
+        return {
+          canDelete: false,
+          label: np,
+          reason: `El número de parte se usa en ${uses}. Elimina primero lo que depende de él.`
+        };
+      }
+      return { canDelete: true, label: np };
+    }
+
+    if (entityType === 'orders') {
+      const o = ops.orders.find((x) => x.id === idOrKey);
+      if (!o) return { canDelete: false, label: '', reason: 'Orden no encontrada.' };
+      const relCount = ops.releases.filter((r) => r.oc === o.oc).length;
+      const entCount = ops.entries.filter((e) => e.oc === o.oc).length;
+      const uses = fmtUses([
+        relCount ? `${relCount} release(s)` : '',
+        entCount ? `${entCount} entrada(s)` : ''
+      ]);
+      if (uses) {
+        return {
+          canDelete: false,
+          label: `la orden ${o.oc}`,
+          reason: `La orden tiene ${uses}. Elimina primero lo que depende de ella.`
+        };
+      }
+      return { canDelete: true, label: `la orden ${o.oc}` };
+    }
+
+    if (entityType === 'releases') {
+      const r = ops.releases.find((x) => x.id === idOrKey);
+      if (!r) return { canDelete: false, label: '', reason: 'Release no encontrado.' };
+      const entCount = ops.entries.filter((e) => e.releaseNumber === r.number).length;
+      if (r.arrivedAt || entCount > 0) {
+        return {
+          canDelete: false,
+          label: `el release ${r.number}`,
+          reason: 'El release ya tiene recepción o entradas registradas. Elimina primero lo que depende de él.'
+        };
+      }
+      return { canDelete: true, label: `el release ${r.number}` };
+    }
+
+    if (entityType === 'receptions') {
+      const r = ops.releases.find((x) => x.id === idOrKey);
+      if (!r) return { canDelete: false, label: '', reason: 'Release no encontrado.' };
+      const entCount = ops.entries.filter((e) => e.releaseNumber === r.number && e.status !== 'CANCELADA').length;
+      if (entCount > 0) {
+        return {
+          canDelete: false,
+          label: `la recepción del release ${r.number}`,
+          reason: `Ya existen ${entCount} entrada(s) en inventario para este release. Elimina primero las entradas.`
+        };
+      }
+      return { canDelete: true, label: `la recepción del release ${r.number}` };
+    }
+
+    if (entityType === 'entries') {
+      const e = ops.entries.find((x) => x.id === idOrKey);
+      if (!e || e.status === 'CANCELADA') return { canDelete: false, label: '', reason: 'La entrada ya está cancelada.' };
+      const usedInSales = ops.sales.some((s) => (s.allocations || []).some((a) => a.entryNumber === e.entryNumber));
+      const usedInTransfers = ops.transfers.some((t) => !t.cancelled && (t.allocations || []).some((a) => a.entryNumber === e.entryNumber));
+      if (usedInSales || usedInTransfers) {
+        return {
+          canDelete: false,
+          label: `la entrada ${e.entryNumber}`,
+          reason: 'La entrada ya tiene salidas por venta o traslados activos. Cancela primero los movimientos asociados.'
+        };
+      }
+      return {
+        canDelete: true,
+        label: `la entrada ${e.entryNumber}`,
+        extraConfirm: '\n\nSe registrará su cancelación en el kardex.'
+      };
+    }
+
+    return { canDelete: true, label: String(idOrKey) };
+  }
+
   const actions = {
+    setRequestedChanges(enabled) {
+      state.requestedChangesEnabled = !!enabled;
+      try { localStorage.setItem(REQ_CHANGES_KEY, String(!!enabled)); } catch (e) {}
+      notify();
+    },
     // 1. Listados base
     addListing(tab, payload) {
       const ops = state.ops;
@@ -1422,6 +1673,64 @@
       saveOps();
       notify();
     },
+    deleteEntry(entryId) {
+      const e = state.ops.entries.find((x) => x.id === entryId);
+      if (!e || e.status === 'CANCELADA') return;
+      const totalAvail = num(e.stock.AZ) + num(e.stock.FULL) + num(e.stock.DEV);
+      if (totalAvail > 0) {
+        addMovement({
+          type: 'CANCELACIÓN',
+          np: e.np,
+          entryNumber: e.entryNumber,
+          owner: e.owner,
+          wh: 'AZ',
+          qty: -totalAvail,
+          balanceBefore: totalAvail,
+          balanceAfter: 0,
+          origin: e.releaseNumber,
+          condition: e.condition,
+          supplier: e.supplier,
+          reason: `Cancelación de entrada ${e.entryNumber}`
+        });
+      }
+      e.stock = { AZ: 0, FULL: 0, DEV: 0 };
+      e.status = 'CANCELADA';
+      const rel = state.ops.releases.find((r) => r.number === e.releaseNumber);
+      if (rel) {
+        const l = rel.lines.find((x) => x.np === e.np);
+        if (l) l.ingressed = Math.max(0, l.ingressed - e.qtyInitial);
+        rel.stage = 'to_ingress';
+      }
+      saveOps();
+      notify();
+    },
+    removeReception(releaseId) {
+      const r = state.ops.releases.find((x) => x.id === releaseId);
+      if (!r) return;
+      r.arrivedAt = '';
+      r.pedimento = r.importNumber ? r.pedimento : '';
+      r.invoiceFolio = '';
+      r.closedWithShortage = false;
+      r.stage = 'to_receive';
+      saveOps();
+      notify();
+    },
+    deleteRelease(releaseId) {
+      const r = state.ops.releases.find((x) => x.id === releaseId);
+      if (!r) return;
+      const o = state.ops.orders.find((x) => x.oc === r.oc);
+      if (o) {
+        r.lines.forEach((rl) => {
+          const ol = o.lines.find((x) => x.np === rl.np);
+          if (ol) ol.ordered = Math.max(0, ol.ordered - rl.ordered);
+        });
+        const anyOrdered = o.lines.some((l) => l.ordered > 0);
+        if (o.status !== 'CERRADA') o.status = anyOrdered ? 'PARCIAL' : 'ABIERTA';
+      }
+      state.ops.releases = state.ops.releases.filter((x) => x.id !== releaseId);
+      saveOps();
+      notify();
+    },
 
     // 5. Traslados
     createTransfer({ np, from, to, qty, owner, reason }) {
@@ -1479,7 +1788,13 @@
     },
     cancelTransfer(transferId) {
       const tr = state.ops.transfers.find((t) => t.id === transferId);
-      if (!tr || tr.cancelled) return;
+      if (!tr || tr.cancelled) return { ok: false, error: 'Traslado no disponible.' };
+      for (const a of (tr.allocations || [])) {
+        const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
+        if (!e || num(e.stock[tr.to]) < a.qty) {
+          return { ok: false, error: `No se puede cancelar ${tr.code}: parte de las piezas de ${a.entryNumber} ya salieron de ${tr.to}.` };
+        }
+      }
       (tr.allocations || []).forEach((a) => {
         const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
         if (e) {
@@ -1504,6 +1819,7 @@
       tr.cancelled = true;
       saveOps();
       notify();
+      return { ok: true };
     },
 
     // 6. Omova Hub imports
@@ -1558,41 +1874,76 @@
     },
 
     // 7. Ventas
-    createSale({ channel, channelLabel, ownerId, number, full, deliveryDate, deliveryTime, pubs }) {
-      const ownerObj = state.ops.fiscalEntities.find((f) => f.id === Number(ownerId)) || state.ops.fiscalEntities[0];
+    createSale({ channel, channelLabel, ownerId, number, full, deliveryDate, deliveryTime, pubs, customComponentsByIdx }) {
+      const ownerObj = state.ops.fiscalEntities.find((f) => f.id === Number(ownerId) && f.active);
+      if (!ownerObj) return { ok: false, fiscalEntityError: 'Selecciona una entidad fiscal activa.' };
+
+      const cleanNum = String(number || '').trim();
+      if (!/^\d+$/.test(cleanNum)) return { ok: false, saleNumberError: 'Ingresa solo dígitos numéricos para el # de venta.' };
+
+      const sameNumberSales = state.ops.sales.filter((s) => s.number === cleanNum);
+      if (sameNumberSales.length > 0) {
+        if (!state.requestedChangesEnabled) {
+          return { ok: false, saleNumberError: `El número de venta #${cleanNum} ya existe (incluso si está cancelada).` };
+        }
+        const hasActive = sameNumberSales.some((s) => s.status !== 'cancelled');
+        if (hasActive) {
+          return { ok: false, saleNumberError: `Ya existe una venta activa con el número #${cleanNum}.` };
+        }
+      }
+
       const items = [];
-      for (const pub of pubs) {
-        const cleanPub = String(pub || '').trim();
-        if (!cleanPub) continue;
-        const match = state.ops.recipes.find((r) =>
-          String(r['#_Publicación_ML'] || '').toLowerCase() === cleanPub.toLowerCase() ||
-          String(r['#_ASIN_AMZ'] || '').toLowerCase() === cleanPub.toLowerCase() ||
-          String(r.ID_Web_AFZ || '').toLowerCase() === cleanPub.toLowerCase() ||
-          String(r.ID_Omova || '').toLowerCase() === cleanPub.toLowerCase()
-        ) || state.ops.recipes[0];
-        const comps = parseRecipeComponents(match ? match.RECETA : 'OMF-006, 1').map((c) => ({
+      const seenPubs = new Set();
+      const pubErrors = {};
+
+      pubs.forEach((rawPub, idx) => {
+        const cleanPub = String(rawPub || '').trim();
+        if (!cleanPub) return;
+        const normPub = cleanPub.toLowerCase();
+        if (seenPubs.has(normPub)) {
+          pubErrors[idx] = 'Esta publicación está repetida.';
+          return;
+        }
+        seenPubs.add(normPub);
+
+        const match = findRecipeByPub(cleanPub);
+        if (!match) {
+          pubErrors[idx] = `No se encontró receta en Omova Hub para "${cleanPub}".`;
+          return;
+        }
+
+        const baseComps = parseRecipeComponents(match.RECETA).map((c) => ({
           np: c.codigo,
           qty: num(c.cantidad) || 1,
           scanned: 0
         }));
+
+        const customComps = customComponentsByIdx && customComponentsByIdx[idx];
+        const useCustom = state.requestedChangesEnabled && Array.isArray(customComps) && customComps.length > 0;
+
         items.push({
           pubCode: cleanPub,
-          idOmova: match ? match.ID_Omova : 'KFT-0001',
-          classification: match ? match.Clasificación_Producto : 'KF',
-          title: match ? `${match.Clasificación_Producto} ${match.Marca_Auto} ${match.Modelo_Auto} (${match.Transmisión})` : `Publicación ${cleanPub}`,
-          price: match ? num(match.Precio_lista) : 950,
-          components: comps
+          idOmova: match.ID_Omova,
+          classification: match.Clasificación_Producto || 'KF',
+          title: `${match.Clasificación_Producto || ''} ${match.Marca_Auto || ''} ${match.Modelo_Auto || ''} (${match.Transmisión || ''})`.trim(),
+          price: num(match.Precio_lista),
+          recipeModified: useCustom,
+          originalComponents: baseComps.map((c) => ({ ...c })),
+          components: (useCustom ? customComps : baseComps).map((c) => ({ np: c.np, qty: num(c.qty) || 1, scanned: 0 }))
         });
-      }
-      if (!items.length) return { ok: false, error: 'Agrega al menos una publicación válida.' };
+      });
+
+      if (Object.keys(pubErrors).length > 0) return { ok: false, pubErrors };
+      if (!items.length) return { ok: false, pubErrors: { 0: 'Agrega al menos una publicación válida.' } };
+
       state.ops.seq.sale += 1;
       state.ops.sales.unshift({
         id: state.ops.seq.sale,
-        number: String(number).trim(),
+        number: cleanNum,
         channel,
         channelLabel,
-        ownerId: ownerObj ? ownerObj.id : 1,
-        owner: ownerObj ? ownerObj.rfc : 'MOVO9710209P9',
+        ownerId: ownerObj.id,
+        owner: ownerObj.rfc,
         full: channel === 'mercado_libre' && !!full,
         loadedAt: nowDisplay(),
         deliveryAt: `${deliveryDate.slice(5)} · ${deliveryTime}`,
@@ -1600,6 +1951,9 @@
         status: 'loaded',
         printed: false,
         pendingStock: false,
+        requiresReschedule: false,
+        returnedToLoad: false,
+        replacedCancelled: sameNumberSales.length > 0,
         reportType: '',
         reportNote: '',
         reviewStatus: 'pending',
@@ -1613,7 +1967,60 @@
       });
       saveOps();
       notify();
-      return { ok: true };
+      return { ok: true, replacedCancelled: sameNumberSales.length > 0 };
+    },
+    updateSaleItemRecipe(saleId, itemIdx, newComponents) {
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      if (!s || !s.items[itemIdx]) return;
+      const item = s.items[itemIdx];
+      if (!item.originalComponents) {
+        item.originalComponents = item.components.map((c) => ({ np: c.np, qty: c.qty, scanned: 0 }));
+      }
+      item.components = newComponents
+        .filter((c) => c.np && num(c.qty) > 0)
+        .map((c) => ({ np: String(c.np).trim(), qty: num(c.qty), scanned: 0 }));
+      item.recipeModified = true;
+      saveOps();
+      notify();
+    },
+    resetSaleItemRecipe(saleId, itemIdx) {
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      if (!s || !s.items[itemIdx]) return;
+      const item = s.items[itemIdx];
+      const match = state.ops.recipes.find((r) => r.ID_Omova === item.idOmova);
+      const base = item.originalComponents
+        ? item.originalComponents
+        : match
+        ? parseRecipeComponents(match.RECETA).map((c) => ({ np: c.codigo, qty: num(c.cantidad) || 1, scanned: 0 }))
+        : item.components;
+      item.components = base.map((c) => ({ np: c.np, qty: num(c.qty) || 1, scanned: 0 }));
+      item.recipeModified = false;
+      saveOps();
+      notify();
+    },
+    updateSaleStatusInLoad(saleId, { deliveryDate, deliveryTime }) {
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      if (!s || s.exited) return;
+      s.status = 'loaded';
+      s.pendingStock = false;
+      s.requiresReschedule = false;
+      s.returnedToLoad = false;
+      s.reportType = '';
+      s.reportNote = '';
+      s.reviewStatus = 'pending';
+      if (deliveryDate && deliveryTime) {
+        s.deliveryAt = `${deliveryDate.slice(5)} · ${deliveryTime}`;
+        s.deliveryRaw = `${deliveryDate} ${deliveryTime}`;
+      }
+      s.items.forEach((it) => {
+        it.components.forEach((c) => {
+          c.scanned = 0;
+          delete c.pickedNp;
+          delete c.pickedQty;
+        });
+      });
+      saveOps();
+      notify();
     },
     sendSalesToFulfillment(ids) {
       state.ops.sales.forEach((s) => {
@@ -1664,14 +2071,31 @@
     reportFulfillmentIssue(saleId, type, note) {
       const s = state.ops.sales.find((x) => x.id === saleId);
       if (!s) return;
-      if (type === 'out_of_stock') {
-        s.pendingStock = true;
-        s.reportType = 'out_of_stock';
-        s.reportNote = note || 'Sin stock físico';
+      if (state.requestedChangesEnabled) {
+        s.returnedToLoad = true;
+        if (type === 'out_of_stock') {
+          s.status = 'out_of_stock';
+          s.pendingStock = true;
+          s.requiresReschedule = true;
+          s.reportType = 'out_of_stock';
+          s.reportNote = note || 'Sin stock físico';
+        } else {
+          s.status = 'cancelled';
+          s.pendingStock = false;
+          s.reportType = 'cancelled';
+          s.reportNote = note || 'Venta cancelada';
+        }
       } else {
-        s.status = 'cancelled';
-        s.reportType = 'cancelled';
-        s.reportNote = note;
+        if (type === 'out_of_stock') {
+          s.pendingStock = true;
+          s.requiresReschedule = true;
+          s.reportType = 'out_of_stock';
+          s.reportNote = note || 'Sin stock físico';
+        } else {
+          s.status = 'cancelled';
+          s.reportType = 'cancelled';
+          s.reportNote = note;
+        }
       }
       saveOps();
       notify();
@@ -1783,6 +2207,8 @@
     TABS,
     state,
     actions,
+    checkCanDelete,
+    findRecipeByPub,
     getSheetId,
     setSheetId,
     getSheetUrl,

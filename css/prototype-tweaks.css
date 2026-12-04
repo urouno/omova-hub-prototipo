@@ -241,6 +241,215 @@ h3.router-link-exact-active {
   text-align: left;
 }
 
+/* Switch global "Cambios solicitados" en Topbar */
+.hub-req-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f8fafc;
+  border: 1px solid #d8e1eb;
+  border-radius: 999px;
+  padding: 4px 10px 4px 8px;
+}
+
+.hub-req-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+  margin: 0;
+}
+
+.hub-req-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.hub-req-slider {
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  transition: background-color 0.16s ease;
+  flex: 0 0 34px;
+}
+
+.hub-req-slider::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  top: 3px;
+  left: 3px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  transition: transform 0.16s ease;
+}
+
+.hub-req-switch input:checked + .hub-req-slider {
+  background: #2864c7;
+}
+
+.hub-req-switch input:checked + .hub-req-slider::after {
+  transform: translateX(14px);
+}
+
+.hub-req-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1e293b;
+  white-space: nowrap;
+}
+
+.hub-req-info-btn {
+  border: 0;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hub-req-info-btn:hover {
+  background: #dbeafe;
+}
+
+/* Badges y controles discretos para cambios solicitados dentro de Ventas */
+.req-change-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.req-change-badge.modified {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.sale-recipe-preview {
+  background: #f8fafc;
+  border: 1px solid #dbe3ec;
+  border-radius: 9px;
+  padding: 9px 11px;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sale-recipe-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sale-recipe-btn {
+  background: #ffffff;
+  border: 1px solid #bfd6ff;
+  color: #2563c9;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sale-recipe-btn:hover {
+  background: #eff6ff;
+}
+
+.sale-status-btn {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sale-status-btn:hover {
+  background: #fef3c7;
+}
+
+.sale-recipe-editor {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  max-width: 720px;
+  width: 100%;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.sale-recipe-editor header,
+.sale-recipe-editor footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  gap: 10px;
+}
+
+.sale-recipe-editor footer {
+  border-bottom: 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.sale-recipe-editor header h2 {
+  font-size: 17px;
+  margin: 0;
+  color: #172b4d;
+}
+
+.sale-recipe-editor header button {
+  border: 0;
+  background: transparent;
+  font-size: 24px;
+  color: #64748b;
+  line-height: 1;
+}
+
+.sale-recipe-editor-body {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sale-recipe-note {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 /* Tarjeta de vistas de referencia del sidebar */
 .hub-ref-card {
   background: #ffffff;

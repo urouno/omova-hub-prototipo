@@ -114,7 +114,7 @@
                     ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
                     : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
                        <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Entidades fiscales', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubDB.actions.deleteListing('Entidades fiscales', ${it.id})">Eliminar</button>`}
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('fiscalEntities', ${it.id}, 'Entidades fiscales')">Eliminar</button>`}
                 </td>
               </tr>`;
             })
@@ -149,7 +149,7 @@
                     ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
                     : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
                        <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Proveedores', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubDB.actions.deleteListing('Proveedores', ${it.id})">Eliminar</button>`}
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('suppliers', ${it.id}, 'Proveedores')">Eliminar</button>`}
                 </td>
               </tr>`;
             })
@@ -177,7 +177,7 @@
                     ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
                     : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
                        <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Almacenes', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubDB.actions.deleteListing('Almacenes', ${it.id})">Eliminar</button>`}
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('warehouses', ${it.id}, 'Almacenes')">Eliminar</button>`}
                 </td>
               </tr>`;
             })
@@ -207,7 +207,7 @@
                     ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
                     : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
                        <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Números de importación', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubDB.actions.deleteListing('Números de importación', ${it.id})">Eliminar</button>`}
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('importNumbers', ${it.id}, 'Números de importación')">Eliminar</button>`}
                 </td>
               </tr>`;
             })
@@ -324,7 +324,7 @@
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openPartDetail('${esc(p.np)}')">Detalle</button>
                             <button type="button" onclick="HubViewsInv.openPartModal('${esc(p.np)}')">Editar</button>
-                            <button type="button" class="delete-record" title="Eliminar" onclick="HubDB.actions.deletePart('${esc(p.np)}')">Eliminar</button>
+                            <button type="button" class="delete-record" title="Eliminar" onclick="HubViewsInv.confirmRemove('parts', '${esc(p.np)}')">Eliminar</button>
                           </td>
                         </tr>`
                       )
@@ -360,7 +360,8 @@
   // =========================================================================
   function renderMovimientos(db) {
     const all = (db.derived && db.derived.movimientos) || [];
-    const owners = (db.derived && db.derived.fiscalEntities) || [];
+    const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
+    const activeWhs = ((db.derived && db.derived.warehouses) || []).filter((w) => w.active);
     const q = invState.movQuery.trim().toLowerCase();
 
     const filtered = all.filter((m) => {
@@ -399,9 +400,7 @@
           </select>
           <select onchange="HubViewsInv.setMovFilter('movWh', this.value)">
             <option value="">Todos los almacenes</option>
-            <option value="AZ" ${invState.movWh === 'AZ' ? 'selected' : ''}>AZ</option>
-            <option value="DEV" ${invState.movWh === 'DEV' ? 'selected' : ''}>DEV</option>
-            <option value="FULL" ${invState.movWh === 'FULL' ? 'selected' : ''}>FULL</option>
+            ${activeWhs.map((w) => `<option value="${esc(w.code)}" ${invState.movWh === w.code ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}
           </select>
           <select onchange="HubViewsInv.setMovFilter('movOwner', this.value)">
             <option value="">Todos los propietarios</option>
@@ -611,7 +610,10 @@
                     ${oRels.length
                       ? oRels
                           .map(
-                            (r) => `<div><strong>Release ${esc(r.number)}</strong> · ${esc(r.supplier)} · ${esc(r.stage === 'complete' ? 'COMPLETO' : r.stage === 'to_ingress' ? 'POR INGRESAR' : 'POR RECIBIR')} · pedidas ${r.lines.reduce((a, x) => a + x.ordered, 0)} · ingresadas ${r.lines.reduce((a, x) => a + x.ingressed, 0)}</div>`
+                            (r) => `<div style="display:flex;align-items:center;gap:10px;">
+                              <span><strong>Release ${esc(r.number)}</strong> · ${esc(r.supplier)} · ${esc(r.stage === 'complete' ? 'COMPLETO' : r.stage === 'to_ingress' ? 'POR INGRESAR' : 'POR RECIBIR')} · pedidas ${r.lines.reduce((a, x) => a + x.ordered, 0)} · ingresadas ${r.lines.reduce((a, x) => a + x.ingressed, 0)}</span>
+                              ${!r.arrivedAt && r.lines.every((x) => x.ingressed === 0) ? `<button type="button" class="delete-record" style="padding:2px 7px;font-size:11px;border:1px solid #f1c4c4;border-radius:6px;background:#fff;" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
+                            </div>`
                           )
                           .join('')
                       : '<span style="color:#64748b;font-size:12px;">Sin releases generados aún.</span>'}
@@ -642,8 +644,8 @@
                 <button type="button" onclick="HubViewsInv.toggleOrderDetail(${o.id})">${isExp ? 'Cerrar' : 'Detalle'}</button>
                 ${o.status !== 'CERRADA' ? `<button type="button" title="Agregar partidas sin editar las anteriores" onclick="HubViewsInv.openAmendModal(${o.id})">＋ Ampliar</button>` : ''}
                 ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openNewReleaseModal(${o.id})">Nuevo release</button>` : ''}
-                ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
-                ${ing === 0 ? `<button type="button" class="delete-record" onclick="HubDB.actions.deleteOrder(${o.id})">Eliminar</button>` : ''}
+                ${pending > 0 && o.status !== 'CERRADA' && o.status !== 'CONSUMIDA' ? `<button type="button" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
+                <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('orders', ${o.id})">Eliminar</button>
               </td>
             </tr>${detailRow}`;
           })
@@ -690,7 +692,7 @@
     const isReception = mode === 'recepcion';
     const releases = (db.derived && db.derived.releases) || [];
     const entries = (db.derived && db.derived.entries) || [];
-    const owners = (db.derived && db.derived.fiscalEntities) || [];
+    const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
 
     const stageFilter = isReception ? invState.receptionStage : invState.ingressStage;
     const ownerFilter = isReception ? invState.receptionOwner : invState.ingressOwner;
@@ -735,11 +737,14 @@
                       <td>${esc(e.supplier)}</td>
                       <td>${esc(e.np)} (${esc(e.condition)})</td>
                       <td class="numeric">${e.qtyInitial}</td>
-                      <td class="numeric">${e.stock.AZ + e.stock.FULL + e.stock.DEV} disp.</td>
+                      <td class="numeric">${e.status === 'CANCELADA' ? 'CANCELADA' : `Disponible ${e.stock.AZ + e.stock.FULL + e.stock.DEV}`}</td>
                       <td class="numeric">${money(e.costMxn)}</td>
-                      <td><span class="purchase-order-status completo">INGRESADA</span></td>
+                      <td><span class="purchase-order-status ${e.status === 'CANCELADA' ? 'consumed' : 'completo'}">${e.status === 'CANCELADA' ? 'CANCELADA' : 'INGRESADA'}</span></td>
                       <td class="row-actions">
-                        <button type="button" onclick="HubViewsInv.openEditEntryModal(${e.id})">Editar</button>
+                        ${e.status === 'CANCELADA'
+                          ? ''
+                          : `<button type="button" onclick="HubViewsInv.openEditEntryModal(${e.id})">Editar</button>
+                             <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('entries', ${e.id})">Eliminar</button>`}
                       </td>
                     </tr>`
                   )
@@ -766,6 +771,11 @@
                   : !isReception && r.stage === 'to_ingress'
                   ? `<button type="button" class="upload confirm" onclick="HubViewsInv.openIngressModal(${r.id})">Ingresar</button>`
                   : `<button type="button" onclick="HubViewsInv.toggleRelease(${r.id})">${isExp ? 'Ocultar' : 'Ver detalle'}</button>`}
+                ${r.arrivedAt && !relEntries.some((e) => e.status !== 'CANCELADA')
+                  ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('receptions', ${r.id})">Quitar recepción</button>`
+                  : !r.arrivedAt && !relEntries.length
+                  ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>`
+                  : ''}
               </td>
             </tr>${subRows}`;
           })
@@ -829,7 +839,8 @@
   // =========================================================================
   function renderExistencias(db) {
     const all = (db.derived && db.derived.existencias) || [];
-    const owners = (db.derived && db.derived.fiscalEntities) || [];
+    const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
+    const activeWhs = ((db.derived && db.derived.warehouses) || []).filter((w) => w.active);
     const cats = [...new Set(all.map((s) => s.cat).filter(Boolean))].sort();
     const q = invState.stockQuery.trim().toLowerCase();
 
@@ -911,9 +922,7 @@
           <label>Almacén
             <select onchange="HubViewsInv.setStockFilter('stockWh', this.value)">
               <option value="">Todos</option>
-              <option value="AZ" ${invState.stockWh === 'AZ' ? 'selected' : ''}>AZ</option>
-              <option value="FULL" ${invState.stockWh === 'FULL' ? 'selected' : ''}>FULL</option>
-              <option value="DEV" ${invState.stockWh === 'DEV' ? 'selected' : ''}>DEV</option>
+              ${activeWhs.map((w) => `<option value="${esc(w.code)}" ${invState.stockWh === w.code ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}
             </select>
           </label>
           <label>Propietario
@@ -963,7 +972,7 @@
               <td>${esc(t.reason)}</td>
               <td>${esc(t.user)}</td>
               <td class="row-actions">
-                ${t.cancelled ? '' : `<button type="button" class="delete-record" onclick="HubDB.actions.cancelTransfer(${t.id})">Cancelar</button>`}
+                ${t.cancelled ? '' : `<button type="button" class="delete-record" onclick="HubViewsInv.cancelTransfer(${t.id}, '${esc(t.code)}', '${esc(t.from)}')">Cancelar</button>`}
               </td>
             </tr>`
           )
@@ -1354,6 +1363,7 @@
 
     if (type === 'receive_release') {
       const toReceive = (d.releases || []).filter((r) => r.stage === 'to_receive');
+      const activeWhs = (d.warehouses || []).filter((w) => w.active);
       const selectedId = Number(payload || (toReceive[0] && toReceive[0].id) || 0);
       const rel = toReceive.find((r) => r.id === selectedId) || toReceive[0];
       const isIntl = rel && rel.supplierOrigin === 'Internacional';
@@ -1374,9 +1384,7 @@
               </label>
               <label>Almacén *
                 <select name="warehouse" required>
-                  <option value="AZ">AZ · Almacén principal AZ</option>
-                  <option value="DEV">DEV · Devoluciones</option>
-                  <option value="FULL">FULL · Mercado Libre Full</option>
+                  ${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)} · ${esc(w.name)}</option>`).join('')}
                 </select>
               </label>
               <label>Fecha de llegada *<input type="date" name="arrivedAt" required value="${new Date().toISOString().slice(0, 10)}"></label>
@@ -1456,8 +1464,9 @@
     }
 
     if (type === 'historic_ingress') {
-      const owners = d.fiscalEntities || [];
-      const sups = d.suppliers || [];
+      const owners = (d.fiscalEntities || []).filter((o) => o.active);
+      const sups = (d.suppliers || []).filter((s) => s.active);
+      const activeWhs = (d.warehouses || []).filter((w) => w.active);
       const parts = d.numerosDeParte || [];
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
@@ -1472,7 +1481,7 @@
               <label>Proveedor<select name="supplier">${sups.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}</select></label>
               <label class="full">Número de parte *<select name="np" required>${parts.map((p) => `<option value="${esc(p.np)}">${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}</select></label>
               <label>Cantidad *<input type="number" name="qty" min="1" required value="10"></label>
-              <label>Almacén *<select name="warehouse"><option value="AZ">AZ</option><option value="FULL">FULL</option><option value="DEV">DEV</option></select></label>
+              <label>Almacén *<select name="warehouse">${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)}</option>`).join('')}</select></label>
               <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
               <label>Costo neto MXN<input type="number" step="0.01" name="costMxn" value="100"></label>
               <label>Pedimento / folio<input name="pedimento" placeholder="Opcional"></label>
@@ -1515,7 +1524,8 @@
 
     if (type === 'new_transfer') {
       const parts = d.numerosDeParte || [];
-      const owners = d.fiscalEntities || [];
+      const owners = (d.fiscalEntities || []).filter((o) => o.active);
+      const activeWhs = (d.warehouses || []).filter((w) => w.active);
       const pq = invState.partPickerQuery.trim().toLowerCase();
       const matchedParts = parts.filter((p) => !pq || p.np.toLowerCase().includes(pq) || p.desc.toLowerCase().includes(pq)).slice(0, 8);
       return `
@@ -1534,8 +1544,8 @@
                   ${matchedParts.map((p) => `<button type="button" class="hub-btn-sm ${invState.partPickerSelected === p.np ? 'primary' : ''}" onclick="HubViewsInv.pickTransferPart('${esc(p.np)}')">${esc(p.np)}</button>`).join('')}
                 </div>
               </div>
-              <label>De *<select name="from"><option value="AZ">AZ</option><option value="FULL">FULL</option><option value="DEV">DEV</option></select></label>
-              <label>A *<select name="to"><option value="FULL">FULL</option><option value="AZ">AZ</option><option value="DEV">DEV</option></select></label>
+              <label>De *<select name="from">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'AZ' ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}</select></label>
+              <label>A *<select name="to">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'FULL' ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}</select></label>
               <label>Piezas *<input type="number" name="qty" min="1" required value="1"></label>
               <label>Propietario
                 <select name="owner">
@@ -1572,6 +1582,32 @@
     renderTraslados,
 
     closeModal() { invState.modal = null; invState.modalError = ''; HubApp.render(); },
+    confirmRemove(entityType, idOrKey, tabName) {
+      const check = HubDB.checkCanDelete(entityType, idOrKey);
+      if (!check.canDelete) {
+        window.alert(`No se puede eliminar ${check.label}.\n\n${check.reason}`);
+        return;
+      }
+      if (!window.confirm(`¿Eliminar ${check.label}?${check.extraConfirm || ''}`)) return;
+      if (entityType === 'fiscalEntities' || entityType === 'suppliers' || entityType === 'warehouses' || entityType === 'importNumbers') {
+        HubDB.actions.deleteListing(tabName, idOrKey);
+      } else if (entityType === 'parts') {
+        HubDB.actions.deletePart(idOrKey);
+      } else if (entityType === 'orders') {
+        HubDB.actions.deleteOrder(idOrKey);
+      } else if (entityType === 'releases') {
+        HubDB.actions.deleteRelease(idOrKey);
+      } else if (entityType === 'receptions') {
+        HubDB.actions.removeReception(idOrKey);
+      } else if (entityType === 'entries') {
+        HubDB.actions.deleteEntry(idOrKey);
+      }
+    },
+    cancelTransfer(id, code, fromWh) {
+      if (!window.confirm(`¿Cancelar el traslado ${code}? Las piezas regresan a ${fromWh} y la cancelación queda en el kardex.`)) return;
+      const res = HubDB.actions.cancelTransfer(id);
+      if (res && !res.ok) window.alert(res.error);
+    },
     setListadosTab(t) { invState.listadosTab = t; invState.editingListingId = null; HubApp.render(); },
     submitListing(form) {
       const fd = new FormData(form);

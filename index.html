@@ -250,9 +250,19 @@
             </div>
           </div>
 
-          <div class="ml-auto"><span class="text-gray-500">Sin nivel</span></div>
+          <div class="ml-auto flex items-center" style="gap: 14px;">
+            <div class="hub-req-bar" title="Activa o desactiva los cambios propuestos para el desarrollador">
+              <label class="hub-req-switch">
+                <input type="checkbox" id="req-changes-toggle" checked onchange="HubApp.toggleRequestedChanges(this.checked)">
+                <span class="hub-req-slider"></span>
+                <span class="hub-req-label">Cambios solicitados</span>
+              </label>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (4)</button>
+            </div>
+            <span class="text-gray-500">Sin nivel</span>
+          </div>
 
-          <a href="#/ref/shopping-cart" class="ml-auto" onclick="HubApp.go('/ref/shopping-cart'); return false;">
+          <a href="#/ref/shopping-cart" class="ml-4" onclick="HubApp.go('/ref/shopping-cart'); return false;">
             <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/CARRITO.png?alt=media&amp;token=ee945eec-79fd-46dd-b457-1439cc744a40" alt="OMOVA" style="margin: 15px; max-height: 25px; max-width: 25px;">
           </a>
 
@@ -355,8 +365,8 @@
           hits.push({ type: 'Receta Omova Hub', label: `${r.ID_Omova} · ${r.Marca_Auto || ''} ${r.Modelo_Auto || ''}`, route: '/resources/omova-hub-recipes' });
         });
         const orders = (HubDB.state.derived && HubDB.state.derived.ordenes) || [];
-        orders.filter((o) => (o.oc + ' ' + o.op + ' ' + o.prov).toLowerCase().includes(q)).slice(0, 3).forEach((o) => {
-          hits.push({ type: 'Orden de compra', label: `${o.oc} · ${o.prov}`, route: '/inventario/ordenes-de-compra' });
+        orders.filter((o) => (o.oc + ' ' + (o.op || '') + ' ' + (o.supplier || '')).toLowerCase().includes(q)).slice(0, 3).forEach((o) => {
+          hits.push({ type: 'Orden de compra', label: `${o.oc} · ${o.supplier || ''}`, route: '/inventario/ordenes-de-compra' });
         });
 
         if (!hits.length) {
@@ -386,6 +396,8 @@
 
           const route = currentRoute();
           updateNavHighlight(route);
+          const reqToggle = document.getElementById('req-changes-toggle');
+          if (reqToggle) reqToggle.checked = !!HubDB.state.requestedChangesEnabled;
           const container = document.getElementById('hub-view-container');
           HubViews.render(route, HubDB.state, container);
 
@@ -401,6 +413,42 @@
         },
         reloadSheets() {
           HubDB.sync();
+        },
+        toggleRequestedChanges(enabled) {
+          HubDB.actions.setRequestedChanges(!!enabled);
+        },
+        openChangesSummary() {
+          const isOn = !!HubDB.state.requestedChangesEnabled;
+          HubViews.showModal(
+            'Cambios solicitados al desarrollador (4)',
+            `<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
+               Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
+             </p>
+             <div style="display:grid;gap:10px;margin:12px 0;">
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">1. Ver y editar la receta en Carga de ventas</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Actualmente en línea la columna <code>RECETA</code> solo muestra el ID (ej. <code>KFT-0001</code>). Con el cambio activo se muestran las piezas y el botón <strong>✎ Editar receta</strong> (tanto al capturar como en la tabla).</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">2. Modificar solo la venta, sin alterar la receta maestra</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Al editar piezas o cantidades de una venta, el ajuste viaja únicamente en esa venta hacia <em>Panel de surtido</em> y <em>Ver ventas</em>; la receta original en <em>Omova Hub</em> permanece intacta.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">3. Regresar canceladas o sin stock a Carga de ventas y rehabilitarlas</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Si en <em>Panel de surtido</em> o <em>Ver ventas</em> se marca una venta como <em>Sin stock físico</em> o <em>Cancelada</em>, regresa a <em>Carga de ventas diarias</em> con botón para cambiar su estatus, habilitarla de nuevo, ajustar receta o reprogramar entrega.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">4. Permitir repetir # de venta si la anterior está cancelada</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Si un <code># VENTA</code> ya existía pero su registro previo está en estatus <code>CANCELADA</code>, el sistema permite cargarlo de nuevo. Si existe una venta activa con ese número, se sigue bloqueando.</p>
+               </div>
+             </div>
+             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+               <span style="font-size:0.84rem;color:#64748b;">Estado actual: <strong>${isOn ? 'Cambios solicitados ENCENDIDO' : 'Modo actual en línea (APAGADO)'}</strong></span>
+               <button type="button" class="hub-btn-sm primary" onclick="HubApp.toggleRequestedChanges(${!isOn}); document.getElementById('hub-modal-root').remove();">
+                 ${isOn ? 'Probar modo actual en línea (Apagar)' : 'Activar cambios solicitados'}
+               </button>
+             </div>`
+          );
         },
         toggleUserMenu(e) {
           if (e) e.stopPropagation();

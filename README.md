@@ -1,16 +1,14 @@
 # Omova HUB — Prototipo Visual 1:1
 
-Réplica visual y funcional 1:1 de **Omova HUB** (`omova-comercializadora.com`), lista para pruebas de operación, validación de flujos y referencia de diseño.
+Réplica visual y funcional 1:1 de **Omova HUB** (`omova-comercializadora.com`), con las mismas validaciones reales de inventario y un switch en la barra superior para comparar el comportamiento actual en línea contra los cambios solicitados al desarrollador.
 
-## Estructura replicada 1:1
-- **Barra lateral izquierda completa (`220px`):** `Panel de Control`, `Recursos` (los 10 grupos desplegables en el mismo orden, con los módulos externos marcados únicamente como referencia visual), `Productos` (referencia), `Inventario` (9 pantallas funcionales), `Omova Hub` (herramienta principal), `Ventas` (3 pantallas funcionales), `Carrito de Compra` (referencia), `Políticas de Privacidad` (referencia) y acceso WhatsApp (referencia).
-- **Barra superior (`60px`):** enlace `OMOVA`, buscador global (`/`), etiqueta `Sin nivel`, carrito y menú de usuario `GOD`.
-- **Pantallas funcionales del HUB:**
-  - `Omova Hub` (`/omova-hub`): carga y validación de recetarios `.xlsx`, 7 tarjetas de resumen, corroboración de 11 columnas, detalle de fila con cabecera + receta y componentes, tabla de issues y descarga CSV, e historial de importaciones.
-  - `Inventario`: `Listados base` (4 pestañas), `Números de parte` (alta, edición, importación/descarga `.xlsx`), `Movimientos` (kardex con detalle y trazabilidad), `Carga inicial` (vista previa de encabezados `.xlsx`), `Órdenes y releases` (OC/OP automáticas, ampliar, releases con importación, cierre), `Recepción de material`, `Ingresos` (ingreso a stock y carga histórica), `Existencias` (FIFO con etiqueta *Primera para tomar* y modal *Trazabilidad* de 5 pasos) y `Traslados` (con cancelación).
-  - `Ventas`: `Cargar ventas` (5 canales, switch *Full*, envío a surtido y cancelación), `Panel de surtido` (selector QZ Tray, impresión de comandas, escaneo y reporte), `Ver ventas` (revisión, drawer *Ver detalle*, salida FIFO de almacén, *Trazabilidad* y *Devolución* a `DEV`).
-  - `Recursos Nova del HUB`: `Recetas`, `Componentes`, `Importaciones`, `Errores`, `Usuarios`, `Roles` y `Permisos`.
+## Switch global: `Cambios solicitados`
+En la barra superior derecha puedes encender o apagar **Cambios solicitados** (y consultar el detalle en **ⓘ Ver (4)**):
+1. **Ver y editar la receta en Carga de ventas diarias:** con el switch apagado (modo actual en línea), la columna `RECETA` muestra únicamente el ID (`KFT-0001`). Con el switch encendido, muestra sus piezas y permite abrir **✎ Editar receta** tanto al capturar como en la tabla.
+2. **Modificar solo la venta sin tocar la base del HUB:** las piezas y cantidades editadas aplican únicamente a esa venta (y viajan a *Panel de surtido* y *Ver ventas*); la receta original en *Omova Hub* permanece intacta.
+3. **Regresar ventas canceladas o sin stock a Carga de ventas diarias:** cualquier venta reportada como *Sin stock físico* o *Cancelada* en *Panel de surtido* o *Ver ventas* regresa a *Carga de ventas diarias* con el botón **↺ Habilitar / Estatus** para reactivarla y volverla a mandar a surtir.
+4. **Reutilizar `# VENTA` si la anterior está cancelada:** con el switch encendido, se permite cargar de nuevo un `# VENTA` si su registro previo está `CANCELADA` (sigue bloqueado si existe una venta activa o si el switch está apagado).
 
-## Datos y Google Sheets
-- Funciona de inmediato con datos de prueba operativos guardados localmente en el navegador (`localStorage`), incluyendo trazabilidad completa PEPS/FIFO.
-- Se conecta también en vivo con Google Sheets (`1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY`) desde el menú `GOD → Google Sheets (Base)`.
+## Validaciones reales implementadas en Inventario
+- **Bloqueo por integridad referencial:** al intentar eliminar una entidad fiscal, proveedor, almacén, número de importación, número de parte, orden o release que tenga registros dependientes, se bloquea con el mismo mensaje de alerta que en producción.
+- **Filtrado de inactivos:** los registros inactivados en *Listados base* dejan de aparecer en los selectores operativos de *Órdenes*, *Recepción*, *Ingresos*, *Existencias*, *Traslados* y *Cargar ventas*.

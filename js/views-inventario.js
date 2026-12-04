@@ -54,7 +54,8 @@
     modalError: '',
     tempLines: [],
     partPickerQuery: '',
-    partPickerSelected: ''
+    partPickerSelected: '',
+    historicPartNp: ''
   };
 
   function exportXlsxOrCsv(filename, headers, rows) {
@@ -1198,17 +1199,27 @@
                   <tbody>
                     ${invState.tempLines
                       .map(
-                        (l, i) => `<tr>
+                        (l, i) => {
+                          if (db.requestedChangesEnabled && global.HubPartPicker) {
+                            HubPartPicker.registerCallback(`ord-line-${i}`, (np) => {
+                              HubViewsInv.updateTempLine(i, 'np', np);
+                              HubApp.render();
+                            });
+                          }
+                          return `<tr>
                           <td>
-                            <select onchange="HubViewsInv.updateTempLine(${i}, 'np', this.value)">
-                              ${parts.map((p) => `<option value="${esc(p.np)}" ${l.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
-                            </select>
+                            ${db.requestedChangesEnabled && global.HubPartPicker
+                              ? HubPartPicker.render({ id: `ord-line-${i}`, value: l.np, compact: true })
+                              : `<select onchange="HubViewsInv.updateTempLine(${i}, 'np', this.value)">
+                                  ${parts.map((p) => `<option value="${esc(p.np)}" ${l.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
+                                </select>`}
                           </td>
                           <td><input type="number" min="1" value="${l.authorized}" oninput="HubViewsInv.updateTempLine(${i}, 'authorized', this.value)"></td>
                           <td><input type="number" min="0" step="0.01" value="${l.costMxn}" oninput="HubViewsInv.updateTempLine(${i}, 'costMxn', this.value)"></td>
                           <td class="num">${money(l.authorized * l.costMxn)}</td>
                           <td><button type="button" onclick="HubViewsInv.removeTempLine(${i})">Quitar</button></td>
-                        </tr>`
+                        </tr>`;
+                        }
                       )
                       .join('')}
                   </tbody>
@@ -1247,16 +1258,26 @@
                   <tbody>
                     ${invState.tempLines
                       .map(
-                        (l, i) => `<tr>
+                        (l, i) => {
+                          if (db.requestedChangesEnabled && global.HubPartPicker) {
+                            HubPartPicker.registerCallback(`amend-line-${i}`, (np) => {
+                              HubViewsInv.updateTempLine(i, 'np', np);
+                              HubApp.render();
+                            });
+                          }
+                          return `<tr>
                           <td>
-                            <select onchange="HubViewsInv.updateTempLine(${i}, 'np', this.value)">
-                              ${parts.map((p) => `<option value="${esc(p.np)}" ${l.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
-                            </select>
+                            ${db.requestedChangesEnabled && global.HubPartPicker
+                              ? HubPartPicker.render({ id: `amend-line-${i}`, value: l.np, compact: true })
+                              : `<select onchange="HubViewsInv.updateTempLine(${i}, 'np', this.value)">
+                                  ${parts.map((p) => `<option value="${esc(p.np)}" ${l.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
+                                </select>`}
                           </td>
                           <td><input type="number" min="1" value="${l.authorized}" oninput="HubViewsInv.updateTempLine(${i}, 'authorized', this.value)"></td>
                           <td><input type="number" min="0" step="0.01" value="${l.costMxn}" oninput="HubViewsInv.updateTempLine(${i}, 'costMxn', this.value)"></td>
                           <td class="num">${money(l.authorized * l.costMxn)}</td>
-                        </tr>`
+                        </tr>`;
+                        }
                       )
                       .join('')}
                   </tbody>
@@ -1468,6 +1489,13 @@
       const sups = (d.suppliers || []).filter((s) => s.active);
       const activeWhs = (d.warehouses || []).filter((w) => w.active);
       const parts = d.numerosDeParte || [];
+      if (!invState.historicPartNp && parts[0]) invState.historicPartNp = parts[0].np;
+      if (db.requestedChangesEnabled && global.HubPartPicker) {
+        HubPartPicker.registerCallback('hist-part', (np) => {
+          invState.historicPartNp = np;
+          HubApp.render();
+        });
+      }
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
           <form class="purchase-order-modal" onsubmit="event.preventDefault(); HubViewsInv.submitHistoricIngress(this);">
@@ -1479,7 +1507,13 @@
               <p class="full hint">Para un release que existía antes del HUB. Para muchas filas usa Carga inicial → Hoja 6.</p>
               <label>Propietario *<select name="owner" required>${owners.map((o) => `<option value="${esc(o.rfc)}">${esc(o.rfc)}</option>`).join('')}</select></label>
               <label>Proveedor<select name="supplier">${sups.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}</select></label>
-              <label class="full">Número de parte *<select name="np" required>${parts.map((p) => `<option value="${esc(p.np)}">${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}</select></label>
+              ${db.requestedChangesEnabled && global.HubPartPicker
+                ? `<div class="full" style="display:grid;gap:7px;">
+                     <span style="color:#60718a;font-size:12px;font-weight:700;">Número de parte *</span>
+                     ${HubPartPicker.render({ id: 'hist-part', value: invState.historicPartNp })}
+                     <input type="hidden" name="np" value="${esc(invState.historicPartNp)}">
+                   </div>`
+                : `<label class="full">Número de parte *<select name="np" required>${parts.map((p) => `<option value="${esc(p.np)}">${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}</select></label>`}
               <label>Cantidad *<input type="number" name="qty" min="1" required value="10"></label>
               <label>Almacén *<select name="warehouse">${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)}</option>`).join('')}</select></label>
               <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
@@ -1528,6 +1562,13 @@
       const activeWhs = (d.warehouses || []).filter((w) => w.active);
       const pq = invState.partPickerQuery.trim().toLowerCase();
       const matchedParts = parts.filter((p) => !pq || p.np.toLowerCase().includes(pq) || p.desc.toLowerCase().includes(pq)).slice(0, 8);
+      if (db.requestedChangesEnabled && global.HubPartPicker) {
+        HubPartPicker.registerCallback('transfer-part', (np) => {
+          invState.partPickerSelected = np;
+          invState.partPickerQuery = np;
+          HubApp.render();
+        });
+      }
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
           <form class="purchase-order-modal" onsubmit="event.preventDefault(); HubViewsInv.submitTransfer(this);">
@@ -1536,14 +1577,19 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
-              <div class="part-picker">
-                <label>Número de parte *
-                  <input id="transfer-part-input" required placeholder="Escribe la clave o descripción…" value="${esc(invState.partPickerSelected || invState.partPickerQuery)}" oninput="HubViewsInv.filterTransferPart(this.value)">
-                </label>
-                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">
-                  ${matchedParts.map((p) => `<button type="button" class="hub-btn-sm ${invState.partPickerSelected === p.np ? 'primary' : ''}" onclick="HubViewsInv.pickTransferPart('${esc(p.np)}')">${esc(p.np)}</button>`).join('')}
-                </div>
-              </div>
+              ${db.requestedChangesEnabled && global.HubPartPicker
+                ? `<div class="part-picker" style="display:grid;gap:7px;">
+                     <span style="color:#60718a;font-size:12px;font-weight:700;">Número de parte *</span>
+                     ${HubPartPicker.render({ id: 'transfer-part', value: invState.partPickerSelected })}
+                   </div>`
+                : `<div class="part-picker">
+                     <label>Número de parte *
+                       <input id="transfer-part-input" required placeholder="Escribe la clave o descripción…" value="${esc(invState.partPickerSelected || invState.partPickerQuery)}" oninput="HubViewsInv.filterTransferPart(this.value)">
+                     </label>
+                     <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">
+                       ${matchedParts.map((p) => `<button type="button" class="hub-btn-sm ${invState.partPickerSelected === p.np ? 'primary' : ''}" onclick="HubViewsInv.pickTransferPart('${esc(p.np)}')">${esc(p.np)}</button>`).join('')}
+                     </div>
+                   </div>`}
               <label>De *<select name="from">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'AZ' ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}</select></label>
               <label>A *<select name="to">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'FULL' ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}</select></label>
               <label>Piezas *<input type="number" name="qty" min="1" required value="1"></label>
@@ -1581,7 +1627,7 @@
     renderExistencias,
     renderTraslados,
 
-    closeModal() { invState.modal = null; invState.modalError = ''; HubApp.render(); },
+    closeModal() { if (global.HubPartPicker) HubPartPicker.close(); invState.modal = null; invState.modalError = ''; HubApp.render(); },
     confirmRemove(entityType, idOrKey, tabName) {
       const check = HubDB.checkCanDelete(entityType, idOrKey);
       if (!check.canDelete) {
@@ -1857,7 +1903,11 @@
       invState.modal = null;
       HubApp.render();
     },
-    openHistoricIngressModal() { invState.modal = { type: 'historic_ingress', payload: {} }; HubApp.render(); },
+    openHistoricIngressModal() {
+      invState.historicPartNp = (HubDB.state.derived.numerosDeParte[0] && HubDB.state.derived.numerosDeParte[0].np) || 'OMF-006';
+      invState.modal = { type: 'historic_ingress', payload: {} };
+      HubApp.render();
+    },
     submitHistoricIngress(form) {
       const fd = new FormData(form);
       HubDB.actions.historicIngress({
@@ -1908,7 +1958,8 @@
     pickTransferPart(np) { invState.partPickerSelected = np; invState.partPickerQuery = np; HubApp.render(); },
     submitTransfer(form) {
       const fd = new FormData(form);
-      const np = invState.partPickerSelected || document.getElementById('transfer-part-input').value.trim();
+      const inpEl = document.getElementById('transfer-part-input');
+      const np = invState.partPickerSelected || (inpEl ? inpEl.value.trim() : '');
       const res = HubDB.actions.createTransfer({
         np,
         from: fd.get('from'),

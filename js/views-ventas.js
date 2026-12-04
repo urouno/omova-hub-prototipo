@@ -714,12 +714,20 @@
                   .map(
                     (c, i) => {
                       const inCatalog = parts.some((p) => p.np === c.np);
+                      if (global.HubPartPicker) {
+                        HubPartPicker.registerCallback(`sale-rec-comp-${i}`, (np) => {
+                          HubViewsVentas.updateEditorComp(i, 'np', np);
+                          HubApp.render();
+                        });
+                      }
                       return `<tr>
                       <td>
-                        <select style="width:100%;padding:8px;border:1px solid #d6dde7;border-radius:7px;" onchange="HubViewsVentas.updateEditorComp(${i}, 'np', this.value)">
-                          ${!inCatalog && c.np ? `<option value="${esc(c.np)}" selected>${esc(c.np)} (en venta)</option>` : ''}
-                          ${parts.map((p) => `<option value="${esc(p.np)}" ${c.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
-                        </select>
+                        ${global.HubPartPicker
+                          ? HubPartPicker.render({ id: `sale-rec-comp-${i}`, value: c.np, compact: true })
+                          : `<select style="width:100%;padding:8px;border:1px solid #d6dde7;border-radius:7px;" onchange="HubViewsVentas.updateEditorComp(${i}, 'np', this.value)">
+                              ${!inCatalog && c.np ? `<option value="${esc(c.np)}" selected>${esc(c.np)} (en venta)</option>` : ''}
+                              ${parts.map((p) => `<option value="${esc(p.np)}" ${c.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
+                            </select>`}
                       </td>
                       <td>
                         <input type="number" min="1" value="${c.qty}" style="padding:8px;" oninput="HubViewsVentas.updateEditorComp(${i}, 'qty', this.value)">

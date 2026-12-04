@@ -40,6 +40,7 @@
     setPartsQuery(q) { HubViewsInv.setPartsQuery(q); },
 
     render(route, db, container) {
+      if (global.HubPartPicker) HubPartPicker.close();
       const cleanRoute = (route || '/omova-hub').split('?')[0];
       let out = null;
 

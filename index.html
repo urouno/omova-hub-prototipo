@@ -257,7 +257,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (4)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (5)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -305,6 +305,7 @@
   </div>
 
   <script src="js/sheets-db.js"></script>
+  <script src="js/part-picker.js"></script>
   <script src="js/views-hub.js"></script>
   <script src="js/views-inventario.js"></script>
   <script src="js/views-ventas.js"></script>
@@ -420,7 +421,7 @@
         openChangesSummary() {
           const isOn = !!HubDB.state.requestedChangesEnabled;
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (4)',
+            'Cambios solicitados al desarrollador (5)',
             `<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -440,6 +441,10 @@
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">4. Permitir repetir # de venta si la anterior está cancelada</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Si un <code># VENTA</code> ya existía pero su registro previo está en estatus <code>CANCELADA</code>, el sistema permite cargarlo de nuevo. Si existe una venta activa con ese número, se sigue bloqueando.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">5. Selector inteligente para 800+ números de parte</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Órdenes (Nueva/Ampliar)</em>, <em>Ingresos (Carga histórica)</em>, <em>Traslados</em> y <em>Editar receta</em>, reemplaza el desplegable largo por un <strong>filtro opcional de Categoría + buscador instantáneo</strong> por clave, OEM o descripción con existencia visible.</p>
                </div>
              </div>
              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">

@@ -845,11 +845,18 @@
                 ${item.components
                   .map((c) => {
                     const rules = HubDB.getValidExceptionsForPart ? HubDB.getValidExceptionsForPart(c.np) : [];
-                    const rulesHtml = rules.length
+                    const expandedOpts = [];
+                    rules.forEach((r) => {
+                      const codes = HubDB.getExceptionCodes ? HubDB.getExceptionCodes(r) : [r.acceptedCode];
+                      codes.forEach((code) => {
+                        if (code) expandedOpts.push({ code, ruleType: r.ruleType });
+                      });
+                    });
+                    const rulesHtml = expandedOpts.length
                       ? `<div class="scan-exc-chips">
-                          ${rules
-                            .map((r) => {
-                              const tag = r.ruleType === 'substitute' ? `⇄ Sustituto: ${esc(r.acceptedCode)}` : `▮▯ UPC: ${esc(r.acceptedCode)}`;
+                          ${expandedOpts
+                            .map((opt) => {
+                              const tag = opt.ruleType === 'substitute' ? `⇄ Sustituto: ${esc(opt.code)}` : `▮▯ UPC: ${esc(opt.code)}`;
                               return `<span class="scan-exc-chip">${tag}</span>`;
                             })
                             .join('')}
@@ -864,9 +871,9 @@
                         ${rulesHtml}
                       </div>
                       <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-                        ${rules
+                        ${expandedOpts
                           .map(
-                            (r) => `<button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} title="Simular escaneo de ${esc(r.acceptedCode)}" onclick="HubViewsVentas.quickScan('${esc(r.acceptedCode)}')">+1 ${esc(r.acceptedCode)}</button>`
+                            (opt) => `<button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} title="Simular escaneo de ${esc(opt.code)}" onclick="HubViewsVentas.quickScan('${esc(opt.code)}')">+1 ${esc(opt.code)}</button>`
                           )
                           .join('')}
                         <button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} onclick="HubViewsVentas.quickScan('${esc(c.np)}')">+1 Escaneo</button>
@@ -1190,7 +1197,8 @@
       if (salesState.excStatusFilter === 'valid' && st !== 'valid') return false;
       if (salesState.excStatusFilter === 'inactive' && st === 'valid') return false;
       if (q) {
-        const hay = `${r.requestedNp} ${r.acceptedCode} ${r.reason}`.toLowerCase();
+        const codesJoined = (HubDB.getExceptionCodes ? HubDB.getExceptionCodes(r) : [r.acceptedCode]).join(' ');
+        const hay = `${r.requestedNp} ${codesJoined} ${r.reason}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1206,10 +1214,24 @@
             const stLabel = st === 'valid' ? 'VIGENTE' : st === 'paused' ? 'PAUSADA' : 'VENCIDA';
             const stClass = st === 'valid' ? 'exc-status-valid' : st === 'paused' ? 'exc-status-paused' : 'exc-status-expired';
             const partObj = parts.find((p) => String(p.np || '').toUpperCase() === String(r.requestedNp || '').toUpperCase());
-            const subObj = r.ruleType === 'substitute'
-              ? parts.find((p) => String(p.np || '').toUpperCase() === String(r.acceptedCode || '').toUpperCase())
-              : null;
-            const subStock = r.ruleType === 'substitute' ? getAzStock(r.acceptedCode) : null;
+            const codes = HubDB.getExceptionCodes ? HubDB.getExceptionCodes(r) : [r.acceptedCode].filter(Boolean);
+
+            const acceptedHtml = r.ruleType === 'substitute'
+              ? `<div class="exc-multi-table-list">
+                  ${codes
+                    .map((code) => {
+                      const subObj = parts.find((p) => String(p.np || '').toUpperCase() === code);
+                      const subStock = getAzStock(code);
+                      return `<div class="exc-multi-table-row">
+                        <span class="exc-chip-code">${esc(code)}</span>
+                        <small>${subObj ? `${esc(subObj.desc)} · ` : ''}Disp. AZ: <b>${subStock}</b></small>
+                      </div>`;
+                    })
+                    .join('')}
+                  <small style="color:#475569;">Al surtir cualquiera de estas claves se descuenta la pieza escaneada.</small>
+                </div>`
+              : `<strong>${esc(codes[0] || r.acceptedCode)}</strong>
+                 <small style="display:block;color:#475569;">Valida como ${esc(r.requestedNp)} y descuenta ${esc(r.requestedNp)}</small>`;
 
             return `<tr>
               <td>
@@ -1218,15 +1240,10 @@
               </td>
               <td>
                 <span class="exc-type-badge ${r.ruleType === 'substitute' ? 'is-sub' : 'is-upc'}">
-                  ${r.ruleType === 'substitute' ? '⇄ Equivalencia de parte' : '▮▯ Código UPC / Alias'}
+                  ${r.ruleType === 'substitute' ? `⇄ Equivalencia (${codes.length})` : '▮▯ Código UPC / Alias'}
                 </span>
               </td>
-              <td>
-                <strong>${esc(r.acceptedCode)}</strong>
-                ${r.ruleType === 'substitute'
-                  ? `<small style="display:block;color:#475569;">${subObj ? `${esc(subObj.desc)} · ` : ''}Disp. AZ: <b>${subStock}</b> (descuenta esta clave)</small>`
-                  : `<small style="display:block;color:#475569;">Valida como ${esc(r.requestedNp)} y descuenta ${esc(r.requestedNp)}</small>`}
-              </td>
+              <td>${acceptedHtml}</td>
               <td>
                 ${r.durationType === 'temporary'
                   ? `<strong>Por tiempo</strong><small style="display:block;color:#64748b;">${esc(r.validFrom || '—')} → ${esc(r.validUntil || '—')}</small>`
@@ -1303,11 +1320,13 @@
     };
   }
 
-  function renderExceptionModal() {
+  function renderExceptionModal(db) {
     const m = salesState.exceptionModal;
     if (!m) return '';
     const isSub = m.ruleType === 'substitute';
     const isTemp = m.durationType === 'temporary';
+    const parts = (db && db.derived && db.derived.numerosDeParte) || [];
+    const selectedSubs = Array.isArray(m.acceptedCodes) ? m.acceptedCodes : [];
 
     if (global.HubPartPicker) {
       HubPartPicker.registerCallback('exc-req-np', (np) => {
@@ -1315,10 +1334,29 @@
       });
       if (isSub) {
         HubPartPicker.registerCallback('exc-sub-np', (np) => {
-          HubViewsVentas.updateExceptionField('acceptedCode', np, true);
+          HubViewsVentas.addSubstituteNp(np);
         });
       }
     }
+
+    const subListHtml = selectedSubs.length
+      ? `<div class="exc-multi-list">
+          ${selectedSubs
+            .map((code) => {
+              const pObj = parts.find((p) => String(p.np || '').toUpperCase() === code.toUpperCase());
+              const stock = pObj ? Number(pObj.existencia || 0).toLocaleString('es-MX') : '—';
+              return `<div class="exc-multi-item">
+                <div>
+                  <strong>${esc(code)}</strong>
+                  ${pObj ? `<span>${esc(pObj.desc)}</span>` : ''}
+                  <small>Disp: ${stock}</small>
+                </div>
+                <button type="button" title="Quitar equivalente" onclick="HubViewsVentas.removeSubstituteNp('${esc(code)}')">× Quitar</button>
+              </div>`;
+            })
+            .join('')}
+        </div>`
+      : `<div class="exc-multi-empty">Aún no has seleccionado números de parte equivalentes. Elige uno o varios en el buscador de arriba.</div>`;
 
     return `
       <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeExceptionModal()">
@@ -1336,7 +1374,7 @@
               <div class="exc-field full">
                 <label>Tipo de regla *</label>
                 <div class="exc-segmented">
-                  <button type="button" class="${isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'substitute', true)">⇄ Equivalencia de parte (sustituir pieza)</button>
+                  <button type="button" class="${isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'substitute', true)">⇄ Equivalencia de parte (1 o varios sustitutos)</button>
                   <button type="button" class="${!isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'upc_alias', true)">▮▯ Código UPC / Alias (ej. envase de aceite)</button>
                 </div>
               </div>
@@ -1349,11 +1387,19 @@
               </div>
 
               <div class="exc-field full">
-                <label>${isSub ? 'Número de parte equivalente que se permite surtir *' : 'Código UPC / de barras que se escanea en almacén *'}</label>
-                ${isSub && global.HubPartPicker
-                  ? HubPartPicker.render({ id: 'exc-sub-np', value: m.acceptedCode, compact: true })
+                <label>${isSub ? `Números de parte equivalentes admitidos (${selectedSubs.length} seleccionados) *` : 'Código UPC / de barras que se escanea en almacén *'}</label>
+                ${isSub
+                  ? `${global.HubPartPicker
+                      ? HubPartPicker.render({
+                          id: 'exc-sub-np',
+                          value: '',
+                          placeholder: 'Busca y haz clic para agregar equivalentes (puedes elegir varios)…',
+                          compact: true
+                        })
+                      : ''}
+                     ${subListHtml}`
                   : `<input id="exc-upc-input" placeholder="Ej. 7503029184012 (escanea o escribe el UPC)" value="${esc(m.acceptedCode)}" oninput="HubViewsVentas.updateExceptionField('acceptedCode', this.value)">`}
-                <small style="color:#64748b;">${isSub ? 'Al confirmar salida de almacén se descontará el inventario real de esta pieza equivalente.' : `Al escanear este UPC se validará y descontará ${esc(m.requestedNp || 'la parte solicitada')} de almacén.`}</small>
+                <small style="color:#64748b;">${isSub ? 'Puedes agregar todos los números de parte equivalentes que apliquen. Al confirmar salida se descontará la clave real que escanee almacén.' : `Al escanear este UPC se validará y descontará ${esc(m.requestedNp || 'la parte solicitada')} de almacén.`}</small>
               </div>
 
               <div class="exc-field full">
@@ -1513,10 +1559,12 @@
       if (editId) {
         const r = (HubDB.state.derived.exceptions || []).find((x) => x.id === Number(editId));
         if (r) {
+          const codes = HubDB.getExceptionCodes ? HubDB.getExceptionCodes(r) : [r.acceptedCode].filter(Boolean);
           salesState.exceptionModal = {
             editId: r.id,
             requestedNp: r.requestedNp,
-            acceptedCode: r.acceptedCode,
+            acceptedCodes: codes,
+            acceptedCode: r.ruleType === 'upc_alias' ? (codes[0] || r.acceptedCode || '') : codes.join(', '),
             ruleType: r.ruleType,
             durationType: r.durationType,
             validFrom: r.validFrom || dt.date,
@@ -1531,6 +1579,7 @@
       salesState.exceptionModal = {
         editId: null,
         requestedNp: firstPart,
+        acceptedCodes: [],
         acceptedCode: '',
         ruleType: 'upc_alias',
         durationType: 'indefinite',
@@ -1546,18 +1595,51 @@
       HubApp.render();
     },
     updateExceptionField(field, val, rerender) {
-      if (!salesState.exceptionModal) return;
-      salesState.exceptionModal[field] = val;
-      salesState.exceptionModal.error = '';
+      const m = salesState.exceptionModal;
+      if (!m) return;
+      m[field] = val;
+      m.error = '';
+      if (field === 'requestedNp' && Array.isArray(m.acceptedCodes)) {
+        const up = String(val || '').trim().toUpperCase();
+        m.acceptedCodes = m.acceptedCodes.filter((c) => c !== up);
+      }
       if (field === 'ruleType') {
-        if (val === 'substitute' && !salesState.exceptionModal.acceptedCode) {
-          salesState.exceptionModal.acceptedCode = (HubDB.state.derived.numerosDeParte[1] && HubDB.state.derived.numerosDeParte[1].np) || '';
-        }
-        if (val === 'upc_alias' && salesState.exceptionModal.acceptedCode === salesState.exceptionModal.requestedNp) {
-          salesState.exceptionModal.acceptedCode = '';
+        if (val === 'substitute') {
+          const reqUp = String(m.requestedNp || '').trim().toUpperCase();
+          m.acceptedCodes = (Array.isArray(m.acceptedCodes) ? m.acceptedCodes : []).filter((c) => c !== reqUp);
+        } else {
+          m.acceptedCode = '';
         }
       }
       if (rerender) HubApp.render();
+    },
+    addSubstituteNp(np) {
+      const m = salesState.exceptionModal;
+      if (!m) return;
+      const code = String(np || '').trim().toUpperCase();
+      if (!code) return;
+      const reqUp = String(m.requestedNp || '').trim().toUpperCase();
+      if (code === reqUp) {
+        m.error = `No puedes agregar ${code} como sustituto de sí mismo.`;
+        HubApp.render();
+        return;
+      }
+      if (!Array.isArray(m.acceptedCodes)) m.acceptedCodes = [];
+      if (!m.acceptedCodes.includes(code)) {
+        m.acceptedCodes.push(code);
+      }
+      m.acceptedCode = m.acceptedCodes.join(', ');
+      m.error = '';
+      HubApp.render();
+    },
+    removeSubstituteNp(np) {
+      const m = salesState.exceptionModal;
+      if (!m || !Array.isArray(m.acceptedCodes)) return;
+      const up = String(np || '').trim().toUpperCase();
+      m.acceptedCodes = m.acceptedCodes.filter((c) => c !== up);
+      m.acceptedCode = m.acceptedCodes.join(', ');
+      m.error = '';
+      HubApp.render();
     },
     submitExceptionForm() {
       const m = salesState.exceptionModal;

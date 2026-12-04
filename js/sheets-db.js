@@ -4,7 +4,7 @@
 
   const DEFAULT_SHEET_ID = '1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY';
   const STORAGE_KEY = 'omova_hub_sheet_id';
-  const OPS_STORAGE_KEY = 'omova_hub_ops_v5';
+  const OPS_STORAGE_KEY = 'omova_hub_ops_v6';
   const REQ_CHANGES_KEY = 'omova_hub_req_changes';
 
   const TABS = [
@@ -89,24 +89,34 @@
     return todayIso();
   }
 
+  function getExceptionCodes(rule) {
+    if (!rule) return [];
+    if (Array.isArray(rule.acceptedCodes) && rule.acceptedCodes.length) {
+      return [...new Set(rule.acceptedCodes.map((x) => String(x || '').trim().toUpperCase()).filter(Boolean))];
+    }
+    return [...new Set(String(rule.acceptedCode || '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean))];
+  }
+
   function buildDefaultExceptions() {
     const today = todayLocalIso();
     return [
       {
         id: 1,
         requestedNp: 'OMJ-003',
-        acceptedCode: 'OMJ-001',
+        acceptedCodes: ['OMJ-001', 'OMJ-002'],
+        acceptedCode: 'OMJ-001, OMJ-002',
         ruleType: 'substitute', // substitute | upc_alias
         durationType: 'temporary', // temporary | indefinite
         validFrom: today,
         validUntil: '2026-12-31',
-        reason: 'Surtir misma junta en material alterno mientras llega embarque',
+        reason: 'Surtir misma junta en materiales alternos mientras llega embarque',
         active: true,
         createdAt: today
       },
       {
         id: 2,
         requestedNp: 'OMAC-DRV-CVT',
+        acceptedCodes: ['7503029184012'],
         acceptedCode: '7503029184012',
         ruleType: 'upc_alias',
         durationType: 'indefinite',
@@ -119,6 +129,7 @@
       {
         id: 3,
         requestedNp: 'OMAC-NSN-CVT',
+        acceptedCodes: ['0820099964108'],
         acceptedCode: '0820099964108',
         ruleType: 'upc_alias',
         durationType: 'indefinite',
@@ -3130,10 +3141,9 @@
       notify();
     },
 
-    // 9. Excepciones de surtido (equivalencias y UPC)
+    // 9. Excepciones de surtido (equivalencias múltiples y UPC)
     saveException(payload, editId) {
       const requestedNp = String(payload.requestedNp || '').trim().toUpperCase();
-      const acceptedCode = String(payload.acceptedCode || '').trim().toUpperCase();
       const ruleType = payload.ruleType === 'substitute' ? 'substitute' : 'upc_alias';
       const durationType = payload.durationType === 'temporary' ? 'temporary' : 'indefinite';
       const validFrom = durationType === 'temporary' ? String(payload.validFrom || '').trim() : '';
@@ -3141,10 +3151,27 @@
       const reason = String(payload.reason || '').trim();
 
       if (!requestedNp) return { ok: false, error: 'Selecciona el número de parte que pide la receta.' };
-      if (!acceptedCode) return { ok: false, error: 'Indica el número de parte sustituto o el código UPC a admitir.' };
-      if (ruleType === 'substitute' && requestedNp === acceptedCode) {
-        return { ok: false, error: 'El número de parte sustituto debe ser distinto al solicitado (o elige Código UPC / Alias).' };
+
+      let acceptedCodes = [];
+      let acceptedCode = '';
+      if (ruleType === 'substitute') {
+        const rawList = Array.isArray(payload.acceptedCodes) && payload.acceptedCodes.length
+          ? payload.acceptedCodes
+          : String(payload.acceptedCode || '').split(',');
+        acceptedCodes = [...new Set(rawList.map((x) => String(x || '').trim().toUpperCase()).filter(Boolean))];
+        if (!acceptedCodes.length) {
+          return { ok: false, error: 'Selecciona al menos un número de parte equivalente en la lista.' };
+        }
+        if (acceptedCodes.includes(requestedNp)) {
+          return { ok: false, error: `Un número de parte equivalente no puede ser igual al solicitado (${requestedNp}).` };
+        }
+        acceptedCode = acceptedCodes.join(', ');
+      } else {
+        acceptedCode = String(payload.acceptedCode || '').trim().toUpperCase();
+        if (!acceptedCode) return { ok: false, error: 'Indica el código UPC / alias a admitir.' };
+        acceptedCodes = [acceptedCode];
       }
+
       if (durationType === 'temporary') {
         if (!validFrom || !validUntil) return { ok: false, error: 'Indica fecha inicial y fecha final de vigencia.' };
         if (validUntil < validFrom) return { ok: false, error: 'La fecha final debe ser igual o posterior a la inicial.' };
@@ -3157,6 +3184,7 @@
           state.ops.exceptions[idx] = {
             ...state.ops.exceptions[idx],
             requestedNp,
+            acceptedCodes,
             acceptedCode,
             ruleType,
             durationType,
@@ -3169,6 +3197,7 @@
         state.ops.exceptions.unshift({
           id: Date.now(),
           requestedNp,
+          acceptedCodes,
           acceptedCode,
           ruleType,
           durationType,
@@ -3226,7 +3255,7 @@
       const matches = (state.ops.exceptions || []).filter(
         (r) =>
           String(r.requestedNp || '').trim().toUpperCase() === exp &&
-          String(r.acceptedCode || '').trim().toUpperCase() === code
+          getExceptionCodes(r).includes(code)
       );
       const validRule = matches.find((r) => isExceptionCurrentlyValid(r));
       if (validRule) {
@@ -3234,7 +3263,7 @@
           valid: true,
           mode: validRule.ruleType === 'substitute' ? 'substitute' : 'upc_alias',
           rule: validRule,
-          effectiveNp: validRule.ruleType === 'substitute' ? validRule.acceptedCode : expectedNp,
+          effectiveNp: validRule.ruleType === 'substitute' ? code : expectedNp,
           scannedCode: String(scannedRaw || '').trim()
         };
       }
@@ -3255,6 +3284,7 @@
     checkCanDelete,
     findRecipeByPub,
     isExceptionCurrentlyValid,
+    getExceptionCodes,
     getValidExceptionsForPart,
     resolveScanCode,
     getSheetId,

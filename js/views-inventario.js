@@ -53,6 +53,7 @@
     modal: null, // { type, payload }
     modalError: '',
     tempLines: [],
+    tempCostLines: [],
     partPickerQuery: '',
     partPickerSelected: '',
     historicPartNp: ''
@@ -585,6 +586,12 @@
 
             const detailRow = isExp
               ? `<tr class="entry-row"><td colspan="10" style="padding:16px 24px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;">
+                    <strong style="font-size:12px;color:#475569;text-transform:uppercase;">Partidas de la orden (${o.lines.length})</strong>
+                    ${db.requestedChangesEnabled
+                      ? `<button type="button" class="hub-btn-sm" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Editar costos unitarios</button>`
+                      : ''}
+                  </div>
                   <div class="table-wrap" style="margin-bottom:10px;">
                     <table style="min-width:600px;">
                       <thead><tr><th>Partida</th><th>Autorizadas</th><th>Costo neto</th><th>Importe</th><th>Pedidas</th><th>Por pedir</th><th>Faltante cerrado</th></tr></thead>
@@ -643,6 +650,7 @@
               <td><span class="purchase-order-status ${statusCls}">${esc(o.status)}</span></td>
               <td class="row-actions">
                 <button type="button" onclick="HubViewsInv.toggleOrderDetail(${o.id})">${isExp ? 'Cerrar' : 'Detalle'}</button>
+                ${db.requestedChangesEnabled ? `<button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>` : ''}
                 ${o.status !== 'CERRADA' ? `<button type="button" title="Agregar partidas sin editar las anteriores" onclick="HubViewsInv.openAmendModal(${o.id})">＋ Ampliar</button>` : ''}
                 ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openNewReleaseModal(${o.id})">Nuevo release</button>` : ''}
                 ${pending > 0 && o.status !== 'CERRADA' && o.status !== 'CONSUMIDA' ? `<button type="button" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
@@ -1314,6 +1322,69 @@
         </div>`;
     }
 
+    if (type === 'edit_order_costs') {
+      const o = payload;
+      const parts = d.numerosDeParte || [];
+      const totalNew = invState.tempCostLines.reduce((a, l) => a + l.authorized * l.costMxn, 0);
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
+          <form class="purchase-order-modal wide" onsubmit="event.preventDefault(); HubViewsInv.submitEditOrderCosts(${o.id});">
+            <header>
+              <h2>Editar costos unitarios · ${esc(o.oc)}</h2>
+              <button type="button" onclick="HubViewsInv.closeModal()">×</button>
+            </header>
+            <div class="purchase-order-form">
+              <p class="full hint">Proveedor: <strong>${esc(o.supplier)}</strong> · Propietario: <strong>${esc(o.owner)}</strong>. Ajusta el costo unitario neto en MXN por partida.</p>
+              <div class="full lines" style="max-height:360px;overflow:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="part-cell">Partida</th>
+                      <th>Autorizadas</th>
+                      <th>Costo actual</th>
+                      <th>Nuevo costo unitario MXN *</th>
+                      <th class="num">Nuevo importe</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${invState.tempCostLines
+                      .map((l, i) => {
+                        const partObj = parts.find((p) => p.np === l.np);
+                        return `<tr>
+                          <td>
+                            <strong>${esc(l.np)}</strong>
+                            ${partObj ? `<small style="display:block;color:#64748b;font-weight:400;">${esc(partObj.desc)}</small>` : ''}
+                          </td>
+                          <td>${l.authorized}</td>
+                          <td>${money(l.oldCostMxn)}</td>
+                          <td><input id="ord-cost-${i}" type="number" min="0" step="0.01" required value="${l.costMxn}" oninput="HubViewsInv.updateTempOrderCost(${i}, this.value)"></td>
+                          <td class="num"><strong id="ord-cost-sub-${i}">${money(l.authorized * l.costMxn)}</strong></td>
+                        </tr>`;
+                      })
+                      .join('')}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="4">Nuevo monto comprometido MXN</td>
+                      <td class="num"><strong id="ord-cost-total">${money(totalNew)}</strong></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <label class="full checkbox-line" style="margin-top:4px;">
+                <input type="checkbox" id="sync-rel-costs" checked>
+                Actualizar también este costo unitario en los releases pendientes (por recibir / por ingresar) de esta orden
+              </label>
+            </div>
+            ${errHtml}
+            <footer>
+              <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
+              <button type="submit" class="upload">Guardar costos</button>
+            </footer>
+          </form>
+        </div>`;
+    }
+
     if (type === 'new_release') {
       const o = payload;
       const sups = (d.suppliers || []).filter((s) => s.active);
@@ -1852,6 +1923,47 @@
     submitAmendOrder(orderId) {
       HubDB.actions.amendOrder(orderId, invState.tempLines);
       invState.modal = null;
+      HubApp.render();
+    },
+    openEditOrderCostsModal(id) {
+      const o = (HubDB.state.derived.ordenes || []).find((x) => x.id === id);
+      if (!o) return;
+      invState.tempCostLines = o.lines.map((l) => ({
+        np: l.np,
+        authorized: l.authorized,
+        oldCostMxn: l.costMxn,
+        costMxn: l.costMxn
+      }));
+      invState.modal = { type: 'edit_order_costs', payload: o };
+      invState.modalError = '';
+      HubApp.render();
+    },
+    updateTempOrderCost(idx, val) {
+      const line = invState.tempCostLines[idx];
+      if (!line) return;
+      line.costMxn = Math.max(0, HubDB.num(val));
+      const subEl = document.getElementById(`ord-cost-sub-${idx}`);
+      if (subEl) subEl.textContent = money(line.authorized * line.costMxn);
+      const totEl = document.getElementById('ord-cost-total');
+      if (totEl) {
+        const total = invState.tempCostLines.reduce((a, l) => a + l.authorized * l.costMxn, 0);
+        totEl.textContent = money(total);
+      }
+    },
+    submitEditOrderCosts(orderId) {
+      const costByNp = {};
+      invState.tempCostLines.forEach((l) => {
+        costByNp[l.np] = l.costMxn;
+      });
+      const syncRels = !!(document.getElementById('sync-rel-costs') && document.getElementById('sync-rel-costs').checked);
+      const res = HubDB.actions.updateOrderCosts(orderId, costByNp, syncRels);
+      if (!res.ok) {
+        invState.modalError = res.error || 'No se pudo actualizar la orden.';
+        HubApp.render();
+        return;
+      }
+      invState.modal = null;
+      invState.modalError = '';
       HubApp.render();
     },
     openNewReleaseModal(id) {

@@ -4,7 +4,7 @@
 
   const DEFAULT_SHEET_ID = '1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY';
   const STORAGE_KEY = 'omova_hub_sheet_id';
-  const OPS_STORAGE_KEY = 'omova_hub_ops_v4';
+  const OPS_STORAGE_KEY = 'omova_hub_ops_v5';
   const REQ_CHANGES_KEY = 'omova_hub_req_changes';
 
   const TABS = [
@@ -82,7 +82,53 @@
 
   function todayIso() {
     const d = new Date();
-    return d.toISOString().slice(0, 10);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
+  }
+
+  function todayLocalIso() {
+    return todayIso();
+  }
+
+  function buildDefaultExceptions() {
+    const today = todayLocalIso();
+    return [
+      {
+        id: 1,
+        requestedNp: 'OMJ-003',
+        acceptedCode: 'OMJ-001',
+        ruleType: 'substitute', // substitute | upc_alias
+        durationType: 'temporary', // temporary | indefinite
+        validFrom: today,
+        validUntil: '2026-12-31',
+        reason: 'Surtir misma junta en material alterno mientras llega embarque',
+        active: true,
+        createdAt: today
+      },
+      {
+        id: 2,
+        requestedNp: 'OMAC-DRV-CVT',
+        acceptedCode: '7503029184012',
+        ruleType: 'upc_alias',
+        durationType: 'indefinite',
+        validFrom: '',
+        validUntil: '',
+        reason: 'Código UPC impreso en envase de aceite OMAC-DRV-CVT',
+        active: true,
+        createdAt: today
+      },
+      {
+        id: 3,
+        requestedNp: 'OMAC-NSN-CVT',
+        acceptedCode: '0820099964108',
+        ruleType: 'upc_alias',
+        durationType: 'indefinite',
+        validFrom: '',
+        validUntil: '',
+        reason: 'Código UPC botella Nissan NS-3 Original CVT',
+        active: true,
+        createdAt: today
+      }
+    ];
   }
 
   function nowDisplay() {
@@ -126,7 +172,8 @@
       { np: 'OMA-001', oem: '999MP-NS200P', desc: 'ACEITE TRANSMISIÓN CVT NS-2 / NS-3 BOTELLA 946ML', cat: 'ACEITE TRANSMISION CVT', unit: 'LT', r1: '185', r3: '164', r6: '150', r12: '140' },
       { np: 'OMOR-002', oem: '31526-1XG0A', desc: 'O-RING ENFRIADOR TRANSMISIÓN CVT JF011E', cat: 'O-RING', unit: 'PZA', r1: '40', r3: '36', r6: '32', r12: '29' },
       { np: 'OMSL-001', oem: 'JF011-SOL-01', desc: 'KIT DE SOLENOIDES JF011E RE0F10A', cat: 'SOLENOIDE', unit: 'KIT', r1: '11', r3: '9', r6: '8', r12: '7' },
-      { np: 'OMSTK-01', oem: 'N/A', desc: 'STICKER GARANTÍA Y KILOMETRAJE AFINAZONE', cat: 'STICKER', unit: 'PZA', r1: '90', r3: '85', r6: '80', r12: '75' }
+      { np: 'OMSTK-01', oem: 'N/A', desc: 'STICKER GARANTÍA Y KILOMETRAJE AFINAZONE', cat: 'STICKER', unit: 'PZA', r1: '90', r3: '85', r6: '80', r12: '75' },
+      { np: 'OMAC-DRV-CVT', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN CVT DRIVE', cat: 'ACEITE TRANSMISIÓN CVT', unit: 'LITRO', r1: '0', r3: '0', r6: '0', r12: '0' }
     ];
 
     const orders = [
@@ -658,7 +705,8 @@
       users,
       roles,
       permissions,
-      sales
+      sales,
+      exceptions: buildDefaultExceptions()
     };
   }
 
@@ -790,7 +838,10 @@
       const saved = localStorage.getItem(OPS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.seq && parsed.parts) return parsed;
+        if (parsed && parsed.seq && parsed.parts) {
+          if (!Array.isArray(parsed.exceptions)) parsed.exceptions = buildDefaultExceptions();
+          return parsed;
+        }
       }
     } catch (e) {}
     return buildSeedOps();
@@ -966,7 +1017,8 @@
       importNumbers: ops.importNumbers,
       users: ops.users,
       roles: ops.roles,
-      permissions: ops.permissions
+      permissions: ops.permissions,
+      exceptions: ops.exceptions || []
     };
   }
 
@@ -1656,8 +1708,26 @@
       });
     });
 
+    if (!partsMap.has('OMAC-DRV-CVT')) {
+      partsMap.set('OMAC-DRV-CVT', {
+        np: 'OMAC-DRV-CVT',
+        oem: 'N/A',
+        desc: 'ACEITE TRANSMISIÓN CVT DRIVE',
+        cat: 'ACEITE TRANSMISIÓN CVT',
+        unit: 'LITRO',
+        r1: '0',
+        r3: '0',
+        r6: '0',
+        r12: '0'
+      });
+    }
+
     if (partsMap.size > 0) {
       ops.parts = Array.from(partsMap.values());
+    }
+
+    if (!Array.isArray(ops.exceptions) || !ops.exceptions.length) {
+      ops.exceptions = buildDefaultExceptions();
     }
 
     // 5. Traslados
@@ -2352,6 +2422,29 @@
       saveOps();
       notify();
     },
+    updateOrderCosts(orderId, costByNpMap, updatePendingReleases) {
+      const o = state.ops.orders.find((x) => x.id === orderId);
+      if (!o) return { ok: false, error: 'Orden no encontrada.' };
+      o.lines.forEach((l) => {
+        if (costByNpMap[l.np] !== undefined) {
+          l.costMxn = Math.max(0, num(costByNpMap[l.np]));
+        }
+      });
+      if (updatePendingReleases) {
+        state.ops.releases.forEach((r) => {
+          if (r.oc === o.oc && r.stage !== 'complete') {
+            r.lines.forEach((rl) => {
+              if (costByNpMap[rl.np] !== undefined) {
+                rl.costMxn = Math.max(0, num(costByNpMap[rl.np]));
+              }
+            });
+          }
+        });
+      }
+      saveOps();
+      notify();
+      return { ok: true };
+    },
     deleteOrder(orderId) {
       state.ops.orders = state.ops.orders.filter((o) => o.id !== orderId);
       saveOps();
@@ -2872,6 +2965,14 @@
       saveOps();
       notify();
     },
+    savePartialScan(saleId, workItems) {
+      if (state.requestedChangesEnabled) return;
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      if (!s) return;
+      s.items = workItems;
+      saveOps();
+      notify();
+    },
     confirmFulfillment(saleId, itemsWithScans) {
       const s = state.ops.sales.find((x) => x.id === saleId);
       if (!s) return;
@@ -2932,24 +3033,40 @@
         const allocs = [];
         for (const it of s.items) {
           for (const c of it.components) {
-            const res = consumeFifo(c.np, s.owner, wh, c.qty);
-            allocs.push(...res.allocations);
-            res.allocations.forEach((a) => {
-              addMovement({
-                type: 'VENTA',
-                np: c.np,
-                entryNumber: a.entryNumber,
-                owner: s.owner,
-                wh,
-                qty: -a.qty,
-                balanceBefore: a.balanceAfter + a.qty,
-                balanceAfter: a.balanceAfter,
-                origin: s.number,
-                supplier: a.supplier,
-                reason: `Salida de almacén por venta ${s.number}`
+            const byActualNp = {};
+            if (Array.isArray(c.pickedDetails) && c.pickedDetails.length > 0) {
+              c.pickedDetails.forEach((det) => {
+                const eff = det.effectiveNp || c.np;
+                byActualNp[eff] = (byActualNp[eff] || 0) + 1;
               });
+            } else {
+              const eff = c.pickedNp && !String(c.pickedNp).includes(',') ? c.pickedNp : c.np;
+              byActualNp[eff] = c.qty;
+            }
+            Object.keys(byActualNp).forEach((actualNp) => {
+              const qNeed = byActualNp[actualNp];
+              const res = consumeFifo(actualNp, s.owner, wh, qNeed);
+              allocs.push(...res.allocations);
+              const isEquiv = actualNp.toUpperCase() !== String(c.np || '').toUpperCase();
+              res.allocations.forEach((a) => {
+                addMovement({
+                  type: 'VENTA',
+                  np: actualNp,
+                  entryNumber: a.entryNumber,
+                  owner: s.owner,
+                  wh,
+                  qty: -a.qty,
+                  balanceBefore: a.balanceAfter + a.qty,
+                  balanceAfter: a.balanceAfter,
+                  origin: s.number,
+                  supplier: a.supplier,
+                  reason: isEquiv
+                    ? `Salida de almacén por venta ${s.number} (equivalencia de ${c.np})`
+                    : `Salida de almacén por venta ${s.number}`
+                });
+              });
+              if (!res.ok) errors.push(`${s.number}: falta stock de ${actualNp} en ${wh}`);
             });
-            if (!res.ok) errors.push(`${s.number}: falta stock de ${c.np} en ${wh}`);
           }
         }
         s.exited = true;
@@ -3011,8 +3128,122 @@
       if (resource === 'permissions') state.ops.permissions = state.ops.permissions.filter((r) => String(r.id) !== String(id));
       saveOps();
       notify();
+    },
+
+    // 9. Excepciones de surtido (equivalencias y UPC)
+    saveException(payload, editId) {
+      const requestedNp = String(payload.requestedNp || '').trim().toUpperCase();
+      const acceptedCode = String(payload.acceptedCode || '').trim().toUpperCase();
+      const ruleType = payload.ruleType === 'substitute' ? 'substitute' : 'upc_alias';
+      const durationType = payload.durationType === 'temporary' ? 'temporary' : 'indefinite';
+      const validFrom = durationType === 'temporary' ? String(payload.validFrom || '').trim() : '';
+      const validUntil = durationType === 'temporary' ? String(payload.validUntil || '').trim() : '';
+      const reason = String(payload.reason || '').trim();
+
+      if (!requestedNp) return { ok: false, error: 'Selecciona el número de parte que pide la receta.' };
+      if (!acceptedCode) return { ok: false, error: 'Indica el número de parte sustituto o el código UPC a admitir.' };
+      if (ruleType === 'substitute' && requestedNp === acceptedCode) {
+        return { ok: false, error: 'El número de parte sustituto debe ser distinto al solicitado (o elige Código UPC / Alias).' };
+      }
+      if (durationType === 'temporary') {
+        if (!validFrom || !validUntil) return { ok: false, error: 'Indica fecha inicial y fecha final de vigencia.' };
+        if (validUntil < validFrom) return { ok: false, error: 'La fecha final debe ser igual o posterior a la inicial.' };
+      }
+
+      if (!Array.isArray(state.ops.exceptions)) state.ops.exceptions = [];
+      if (editId) {
+        const idx = state.ops.exceptions.findIndex((x) => x.id === Number(editId));
+        if (idx >= 0) {
+          state.ops.exceptions[idx] = {
+            ...state.ops.exceptions[idx],
+            requestedNp,
+            acceptedCode,
+            ruleType,
+            durationType,
+            validFrom,
+            validUntil,
+            reason
+          };
+        }
+      } else {
+        state.ops.exceptions.unshift({
+          id: Date.now(),
+          requestedNp,
+          acceptedCode,
+          ruleType,
+          durationType,
+          validFrom,
+          validUntil,
+          reason,
+          active: true,
+          createdAt: todayLocalIso()
+        });
+      }
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    toggleException(id) {
+      const item = (state.ops.exceptions || []).find((x) => x.id === Number(id));
+      if (!item) return;
+      item.active = !item.active;
+      saveOps();
+      notify();
+    },
+    deleteException(id) {
+      state.ops.exceptions = (state.ops.exceptions || []).filter((x) => x.id !== Number(id));
+      saveOps();
+      notify();
     }
   };
+
+  function isExceptionCurrentlyValid(rule) {
+    if (!rule || !rule.active) return false;
+    if (rule.durationType !== 'temporary') return true;
+    const today = todayLocalIso();
+    if (rule.validFrom && today < rule.validFrom) return false;
+    if (rule.validUntil && today > rule.validUntil) return false;
+    return true;
+  }
+
+  function getValidExceptionsForPart(np) {
+    if (!state.requestedChangesEnabled) return [];
+    const target = String(np || '').trim().toUpperCase();
+    if (!target) return [];
+    return (state.ops.exceptions || []).filter(
+      (r) => String(r.requestedNp || '').trim().toUpperCase() === target && isExceptionCurrentlyValid(r)
+    );
+  }
+
+  function resolveScanCode(expectedNp, scannedRaw) {
+    const exp = String(expectedNp || '').trim().toUpperCase();
+    const code = String(scannedRaw || '').trim().toUpperCase();
+    if (!exp || !code) return { valid: false };
+    if (exp === code) {
+      return { valid: true, mode: 'exact', effectiveNp: expectedNp, scannedCode: String(scannedRaw || '').trim() };
+    }
+    if (state.requestedChangesEnabled) {
+      const matches = (state.ops.exceptions || []).filter(
+        (r) =>
+          String(r.requestedNp || '').trim().toUpperCase() === exp &&
+          String(r.acceptedCode || '').trim().toUpperCase() === code
+      );
+      const validRule = matches.find((r) => isExceptionCurrentlyValid(r));
+      if (validRule) {
+        return {
+          valid: true,
+          mode: validRule.ruleType === 'substitute' ? 'substitute' : 'upc_alias',
+          rule: validRule,
+          effectiveNp: validRule.ruleType === 'substitute' ? validRule.acceptedCode : expectedNp,
+          scannedCode: String(scannedRaw || '').trim()
+        };
+      }
+      if (matches.length) {
+        return { valid: false, inactiveOrExpiredRule: matches[0] };
+      }
+    }
+    return { valid: false };
+  }
 
   computeDerived();
 
@@ -3023,6 +3254,9 @@
     actions,
     checkCanDelete,
     findRecipeByPub,
+    isExceptionCurrentlyValid,
+    getValidExceptionsForPart,
+    resolveScanCode,
     getSheetId,
     setSheetId,
     getSheetUrl,

@@ -41,7 +41,17 @@
     'VALVULA PISTON', 'SELLOS', 'BUJES', 'RADIADOR', 'ARNES'
   ];
 
-  const today = new Date().toISOString().slice(0, 10);
+  function nowLocalDefaults() {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return { date: `${yyyy}-${mm}-${dd}`, time: `${hh}:${min}` };
+  }
+
+  const initDt = nowLocalDefaults();
 
   const salesState = {
     // Cargar ventas
@@ -49,8 +59,8 @@
     ownerId: '1',
     saleNumber: '',
     full: false,
-    deliveryDate: today,
-    deliveryTime: '16:00',
+    deliveryDate: initDt.date,
+    deliveryTime: initDt.time,
     pubs: [''],
     customComponentsByIdx: {},
     fiscalEntityError: '',
@@ -61,6 +71,11 @@
     toast: null,
     // Editor temporal de receta
     recipeEditor: null, // { mode: 'draft'|'sale', idxOrSaleId, itemIdx, title, idOmova, comps: [{np, qty}] }
+    // Excepciones de surtido
+    excQuery: '',
+    excTypeFilter: 'all',
+    excStatusFilter: 'all',
+    exceptionModal: null, // { editId, requestedNp, acceptedCode, ruleType, durationType, validFrom, validUntil, reason, error }
     // Panel de surtido
     surtidoPill: 'all',
     surtidoChannel: '',
@@ -132,6 +147,11 @@
   function renderCargarVentas(db) {
     const d = db.derived || {};
     const reqEnabled = !!db.requestedChangesEnabled;
+    if (reqEnabled && (!salesState.deliveryDate || !salesState.deliveryTime)) {
+      const def = nowLocalDefaults();
+      if (!salesState.deliveryDate) salesState.deliveryDate = def.date;
+      if (!salesState.deliveryTime) salesState.deliveryTime = def.time;
+    }
     const owners = (d.fiscalEntities || []).filter((o) => o.active && o.relationship === 'own');
     const allSales = d.sales || [];
 
@@ -272,9 +292,15 @@
 
               <label>FECHA Y HORA DE ENTREGA <b>*</b></label>
               <div class="date-fields">
-                <input type="date" value="${esc(salesState.deliveryDate)}" onchange="HubViewsVentas.setField('deliveryDate', this.value)">
-                <input type="time" value="${esc(salesState.deliveryTime)}" onchange="HubViewsVentas.setField('deliveryTime', this.value)">
+                <input id="sale-delivery-date" type="date" value="${esc(salesState.deliveryDate)}" onchange="HubViewsVentas.setField('deliveryDate', this.value)">
+                <input id="sale-delivery-time" type="time" value="${esc(salesState.deliveryTime)}" onchange="HubViewsVentas.setField('deliveryTime', this.value)">
               </div>
+              ${reqEnabled
+                ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                     <small style="color:#15803d;">✓ Fecha y hora actuales prellenadas automáticamente.</small>
+                     <button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.resetDateTimeNow()">↻ Hora actual</button>
+                   </div>`
+                : '<small>ⓘ En línea debes llenar fecha y hora manualmente en cada carga.</small>'}
             </div>
 
             <div class="form-column">
@@ -573,7 +599,14 @@
                   .map(
                     (it) => `<div class="review-component-group">
                       <small>${esc(it.idOmova)}</small>
-                      ${it.components.map((c) => `<span>${esc(c.pickedNp || c.np)} <i>× ${c.pickedQty || c.qty}</i></span>`).join('')}
+                      ${it.components
+                        .map(
+                          (c) => `<span>
+                            ${esc(c.pickedNp || c.np)} <i>× ${c.pickedQty || c.qty}</i>
+                            ${c.usedException ? ` <b class="exc-badge-inline" title="${esc(c.exceptionNote || 'Regla de excepción aplicada')}">⇄ Excepción</b>` : ''}
+                          </span>`
+                        )
+                        .join('')}
                     </div>`
                   )
                   .join('');
@@ -800,21 +833,46 @@
               <h3>${esc(item.title)} <span>${esc(item.classification || 'KF')}</span></h3>
               <form class="scanner-input ${salesState.scanError ? 'error' : totalDone === totalReq ? 'success' : ''}" onsubmit="event.preventDefault(); HubViewsVentas.handleScanSubmit();">
                 <svg viewBox="0 0 24 24"><path d="M4 7V5h3M17 5h3v2M4 17v2h3M17 19h3v-2M7 12h10"></path></svg>
-                <input id="scan-barcode-input" placeholder="${totalDone === totalReq ? 'Producto completo' : 'Esperando escaneo… (ej. OMF-006)'}" value="${esc(salesState.scanInput)}" oninput="HubViewsVentas.setField('scanInput', this.value, true)">
+                <input id="scan-barcode-input" placeholder="${totalDone === totalReq ? 'Producto completo' : 'Escanea clave Omova, equivalente o código UPC…'}" value="${esc(salesState.scanInput)}" oninput="HubViewsVentas.setField('scanInput', this.value, true)">
               </form>
-              <p class="scan-help">El surtido se guarda solo al confirmar la venta completa.</p>
+              ${db.requestedChangesEnabled
+                ? `<p class="scan-help scan-strict-warning">⚠ Mesa completa obligatoria: <strong>no se guardan escaneos incompletos</strong>. Si cierras antes de llegar al 100%, el escaneo regresa a 0. También admite reglas activas de <em>Excepciones</em> (equivalencias y UPC).</p>`
+                : '<p class="scan-help">Modo actual en línea: si cierras sin terminar, conserva el escaneo parcial y solo valida clave exacta de la receta.</p>'}
               ${salesState.scanError ? `<p class="scan-error">${esc(salesState.scanError)}</p>` : ''}
               ${salesState.scanSuccess ? `<p class="scan-success">${esc(salesState.scanSuccess)}</p>` : ''}
 
               <div class="recent-scans">
                 ${item.components
-                  .map(
-                    (c) => `<div>
+                  .map((c) => {
+                    const rules = HubDB.getValidExceptionsForPart ? HubDB.getValidExceptionsForPart(c.np) : [];
+                    const rulesHtml = rules.length
+                      ? `<div class="scan-exc-chips">
+                          ${rules
+                            .map((r) => {
+                              const tag = r.ruleType === 'substitute' ? `⇄ Sustituto: ${esc(r.acceptedCode)}` : `▮▯ UPC: ${esc(r.acceptedCode)}`;
+                              return `<span class="scan-exc-chip">${tag}</span>`;
+                            })
+                            .join('')}
+                        </div>`
+                      : '';
+                    return `<div>
                       <span>${(c.scanned || 0) >= c.qty ? '✓' : '○'}</span>
-                      <div><strong>${esc(c.np)}</strong><br><small>Escaneados: ${c.scanned || 0} / ${c.qty}</small></div>
-                      <button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} onclick="HubViewsVentas.quickScan('${esc(c.np)}')">+1 Escaneo</button>
-                    </div>`
-                  )
+                      <div>
+                        <strong>${esc(c.np)}</strong>
+                        ${c.usedException ? ' <span class="exc-badge-inline">⇄ Con excepción</span>' : ''}
+                        <br><small>Escaneados: ${c.scanned || 0} / ${c.qty}${c.pickedNp && c.pickedNp !== c.np ? ` · Surtido: ${esc(c.pickedNp)}` : ''}</small>
+                        ${rulesHtml}
+                      </div>
+                      <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                        ${rules
+                          .map(
+                            (r) => `<button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} title="Simular escaneo de ${esc(r.acceptedCode)}" onclick="HubViewsVentas.quickScan('${esc(r.acceptedCode)}')">+1 ${esc(r.acceptedCode)}</button>`
+                          )
+                          .join('')}
+                        <button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} onclick="HubViewsVentas.quickScan('${esc(c.np)}')">+1 Escaneo</button>
+                      </div>
+                    </div>`;
+                  })
                   .join('')}
               </div>
             </div>
@@ -881,7 +939,11 @@
                     </article>
                     <article>
                       <h4>LO QUE SE SURTIÓ</h4>
-                      ${it.components.map((c) => `<span>${esc(c.pickedNp || c.np)} <i>× ${c.pickedQty || c.qty}</i></span>`).join('')}
+                      ${it.components
+                        .map(
+                          (c) => `<span>${esc(c.pickedNp || c.np)} <i>× ${c.pickedQty || c.qty}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`
+                        )
+                        .join('')}
                     </article>
                   </div>
                   <div class="review-match" style="min-height:auto;margin-top:14px;">
@@ -1078,6 +1140,257 @@
     return '';
   }
 
+  // =========================================================================
+  // 4. EXCEPCIONES DE SURTIDO (/ventas/excepciones)
+  // =========================================================================
+  function renderExcepciones(db) {
+    const d = db.derived || {};
+    const parts = d.numerosDeParte || [];
+    const existencias = d.existencias || [];
+    const allRules = d.exceptions || [];
+    const reqEnabled = !!db.requestedChangesEnabled;
+
+    if (!reqEnabled) {
+      return {
+        scope: 'data-v-7fbad023',
+        html: `
+          <div class="sales-page">
+            <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+              <div>
+                <h1>Excepciones de surtido</h1>
+                <p>Reglas temporales o indeterminadas exclusivas para el Panel de surtido.</p>
+              </div>
+              <span class="badge" style="padding:6px 12px;font-size:11px;">Modo actual en línea</span>
+            </header>
+            <section class="card" style="padding:28px;max-width:760px;">
+              <h2 style="margin:0 0 8px 0;font-size:18px;color:#0f172a;">Sección nueva solicitada al desarrollador</h2>
+              <p style="margin:0 0 16px 0;color:#475569;line-height:1.55;">
+                Actualmente en línea, el <em>Panel de surtido</em> solo valida el número de parte exacto de la receta. Activa el switch <strong>Cambios solicitados</strong> para probar las reglas de <strong>Equivalencia de parte</strong> (ej. surtir una junta con otro material) y <strong>Códigos UPC</strong> (ej. escanear el código UPC de un aceite como <code>OMAC-DRV-CVT</code>).
+              </p>
+              <button type="button" class="primary" onclick="HubApp.toggleRequestedChanges(true)">Activar cambios solicitados</button>
+            </section>
+          </div>`
+      };
+    }
+
+    const q = (salesState.excQuery || '').trim().toLowerCase();
+    const getRuleStatus = (r) => {
+      if (!r.active) return 'paused';
+      return HubDB.isExceptionCurrentlyValid(r) ? 'valid' : 'expired';
+    };
+
+    const validCount = allRules.filter((r) => getRuleStatus(r) === 'valid').length;
+    const subCount = allRules.filter((r) => r.ruleType === 'substitute').length;
+    const upcCount = allRules.filter((r) => r.ruleType === 'upc_alias').length;
+    const tempOrExpCount = allRules.filter((r) => r.durationType === 'temporary' || getRuleStatus(r) === 'expired').length;
+
+    const filtered = allRules.filter((r) => {
+      if (salesState.excTypeFilter !== 'all' && r.ruleType !== salesState.excTypeFilter) return false;
+      const st = getRuleStatus(r);
+      if (salesState.excStatusFilter === 'valid' && st !== 'valid') return false;
+      if (salesState.excStatusFilter === 'inactive' && st === 'valid') return false;
+      if (q) {
+        const hay = `${r.requestedNp} ${r.acceptedCode} ${r.reason}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const getAzStock = (np) =>
+      existencias.filter((x) => String(x.np || '').toUpperCase() === String(np || '').toUpperCase()).reduce((sum, x) => sum + HubDB.num(x.AZ), 0);
+
+    const rowsHtml = filtered.length
+      ? filtered
+          .map((r) => {
+            const st = getRuleStatus(r);
+            const stLabel = st === 'valid' ? 'VIGENTE' : st === 'paused' ? 'PAUSADA' : 'VENCIDA';
+            const stClass = st === 'valid' ? 'exc-status-valid' : st === 'paused' ? 'exc-status-paused' : 'exc-status-expired';
+            const partObj = parts.find((p) => String(p.np || '').toUpperCase() === String(r.requestedNp || '').toUpperCase());
+            const subObj = r.ruleType === 'substitute'
+              ? parts.find((p) => String(p.np || '').toUpperCase() === String(r.acceptedCode || '').toUpperCase())
+              : null;
+            const subStock = r.ruleType === 'substitute' ? getAzStock(r.acceptedCode) : null;
+
+            return `<tr>
+              <td>
+                <strong>${esc(r.requestedNp)}</strong>
+                ${partObj ? `<small style="display:block;color:#64748b;">${esc(partObj.desc)}</small>` : ''}
+              </td>
+              <td>
+                <span class="exc-type-badge ${r.ruleType === 'substitute' ? 'is-sub' : 'is-upc'}">
+                  ${r.ruleType === 'substitute' ? '⇄ Equivalencia de parte' : '▮▯ Código UPC / Alias'}
+                </span>
+              </td>
+              <td>
+                <strong>${esc(r.acceptedCode)}</strong>
+                ${r.ruleType === 'substitute'
+                  ? `<small style="display:block;color:#475569;">${subObj ? `${esc(subObj.desc)} · ` : ''}Disp. AZ: <b>${subStock}</b> (descuenta esta clave)</small>`
+                  : `<small style="display:block;color:#475569;">Valida como ${esc(r.requestedNp)} y descuenta ${esc(r.requestedNp)}</small>`}
+              </td>
+              <td>
+                ${r.durationType === 'temporary'
+                  ? `<strong>Por tiempo</strong><small style="display:block;color:#64748b;">${esc(r.validFrom || '—')} → ${esc(r.validUntil || '—')}</small>`
+                  : '<strong>Indeterminada</strong><small style="display:block;color:#64748b;">Hasta desactivarla</small>'}
+              </td>
+              <td style="max-width:240px;">${esc(r.reason || '—')}</td>
+              <td><span class="exc-status-pill ${stClass}">${stLabel}</span></td>
+              <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openExceptionModal(${r.id})">Editar</button>
+                  <button type="button" class="sale-recipe-btn" onclick="HubDB.actions.toggleException(${r.id})">${r.active ? 'Pausar' : 'Activar'}</button>
+                  <button type="button" class="sale-recipe-btn" style="color:#b91c1c;border-color:#fecaca;" onclick="HubViewsVentas.deleteException(${r.id})">Eliminar</button>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join('')
+      : '<tr><td colspan="7" class="empty">Sin reglas de excepción que coincidan con el filtro.</td></tr>';
+
+    return {
+      scope: 'data-v-7fbad023',
+      html: `
+        <div class="sales-page">
+          <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+            <div>
+              <h1>Excepciones de surtido</h1>
+              <p>Reglas temporales o indeterminadas que aplican <strong>únicamente al escanear en el Panel de surtido</strong>: equivalencias entre piezas y códigos UPC para escáner (sin modificar las recetas maestras de Omova Hub).</p>
+            </div>
+            <button type="button" class="primary" onclick="HubViewsVentas.openExceptionModal()">＋ Nueva excepción</button>
+          </header>
+
+          <section class="metrics-grid">
+            <article class="metric-card success"><span>REGLAS VIGENTES HOY</span><strong>${validCount}</strong></article>
+            <article class="metric-card"><span>EQUIVALENCIAS DE PARTE</span><strong>${subCount}</strong></article>
+            <article class="metric-card"><span>CÓDIGOS UPC / ALIAS</span><strong>${upcCount}</strong></article>
+            <article class="metric-card urgent"><span>POR TIEMPO / VENCIDAS</span><strong>${tempOrExpCount}</strong></article>
+          </section>
+
+          <section class="card exc-filters-bar">
+            <input id="exc-search-input" type="search" placeholder="Buscar por parte, sustituto, código UPC o motivo…" value="${esc(salesState.excQuery)}" oninput="HubViewsVentas.setField('excQuery', this.value)">
+            <select onchange="HubViewsVentas.setField('excTypeFilter', this.value)">
+              <option value="all" ${salesState.excTypeFilter === 'all' ? 'selected' : ''}>Todos los tipos</option>
+              <option value="substitute" ${salesState.excTypeFilter === 'substitute' ? 'selected' : ''}>Equivalencia de parte</option>
+              <option value="upc_alias" ${salesState.excTypeFilter === 'upc_alias' ? 'selected' : ''}>Código UPC / Alias</option>
+            </select>
+            <select onchange="HubViewsVentas.setField('excStatusFilter', this.value)">
+              <option value="all" ${salesState.excStatusFilter === 'all' ? 'selected' : ''}>Todas las vigencias</option>
+              <option value="valid" ${salesState.excStatusFilter === 'valid' ? 'selected' : ''}>Solo vigentes hoy</option>
+              <option value="inactive" ${salesState.excStatusFilter === 'inactive' ? 'selected' : ''}>Pausadas / Vencidas</option>
+            </select>
+            <span style="color:#64748b;font-size:13px;font-weight:700;">${filtered.length} regla(s)</span>
+          </section>
+
+          <section class="card table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>PARTE EN RECETA</th>
+                  <th>TIPO DE REGLA</th>
+                  <th>ADMITIDO EN ESCÁNER</th>
+                  <th>VIGENCIA</th>
+                  <th>MOTIVO</th>
+                  <th>ESTADO</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </section>
+
+          ${renderExceptionModal(db)}
+          ${renderToast()}
+        </div>`
+    };
+  }
+
+  function renderExceptionModal() {
+    const m = salesState.exceptionModal;
+    if (!m) return '';
+    const isSub = m.ruleType === 'substitute';
+    const isTemp = m.durationType === 'temporary';
+
+    if (global.HubPartPicker) {
+      HubPartPicker.registerCallback('exc-req-np', (np) => {
+        HubViewsVentas.updateExceptionField('requestedNp', np, true);
+      });
+      if (isSub) {
+        HubPartPicker.registerCallback('exc-sub-np', (np) => {
+          HubViewsVentas.updateExceptionField('acceptedCode', np, true);
+        });
+      }
+    }
+
+    return `
+      <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeExceptionModal()">
+        <form class="sale-recipe-editor exc-modal-card" onsubmit="event.preventDefault(); HubViewsVentas.submitExceptionForm();">
+          <header>
+            <h2>${m.editId ? 'Editar excepción de surtido' : 'Nueva excepción de surtido'}</h2>
+            <button type="button" onclick="HubViewsVentas.closeExceptionModal()">×</button>
+          </header>
+          <div class="sale-recipe-editor-body">
+            <div class="sale-recipe-note">
+              <strong>Solo aplica en el surtido.</strong> La receta en <em>Omova Hub</em> permanece intacta; al escanear en <em>Panel de surtido</em>, el sistema admitirá esta regla mientras esté vigente.
+            </div>
+
+            <div class="exc-form-grid">
+              <div class="exc-field full">
+                <label>Tipo de regla *</label>
+                <div class="exc-segmented">
+                  <button type="button" class="${isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'substitute', true)">⇄ Equivalencia de parte (sustituir pieza)</button>
+                  <button type="button" class="${!isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'upc_alias', true)">▮▯ Código UPC / Alias (ej. envase de aceite)</button>
+                </div>
+              </div>
+
+              <div class="exc-field full">
+                <label>Número de parte que pide la receta *</label>
+                ${global.HubPartPicker
+                  ? HubPartPicker.render({ id: 'exc-req-np', value: m.requestedNp, compact: true })
+                  : `<input id="exc-req-np-text" value="${esc(m.requestedNp)}" oninput="HubViewsVentas.updateExceptionField('requestedNp', this.value)">`}
+              </div>
+
+              <div class="exc-field full">
+                <label>${isSub ? 'Número de parte equivalente que se permite surtir *' : 'Código UPC / de barras que se escanea en almacén *'}</label>
+                ${isSub && global.HubPartPicker
+                  ? HubPartPicker.render({ id: 'exc-sub-np', value: m.acceptedCode, compact: true })
+                  : `<input id="exc-upc-input" placeholder="Ej. 7503029184012 (escanea o escribe el UPC)" value="${esc(m.acceptedCode)}" oninput="HubViewsVentas.updateExceptionField('acceptedCode', this.value)">`}
+                <small style="color:#64748b;">${isSub ? 'Al confirmar salida de almacén se descontará el inventario real de esta pieza equivalente.' : `Al escanear este UPC se validará y descontará ${esc(m.requestedNp || 'la parte solicitada')} de almacén.`}</small>
+              </div>
+
+              <div class="exc-field full">
+                <label>Duración *</label>
+                <div class="exc-segmented">
+                  <button type="button" class="${!isTemp ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('durationType', 'indefinite', true)">∞ Indeterminada</button>
+                  <button type="button" class="${isTemp ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('durationType', 'temporary', true)">⏱ Por tiempo (vigencia)</button>
+                </div>
+              </div>
+
+              ${isTemp
+                ? `<div class="exc-field">
+                     <label>Vigente desde *</label>
+                     <input type="date" value="${esc(m.validFrom)}" onchange="HubViewsVentas.updateExceptionField('validFrom', this.value)">
+                   </div>
+                   <div class="exc-field">
+                     <label>Vigente hasta *</label>
+                     <input type="date" value="${esc(m.validUntil)}" onchange="HubViewsVentas.updateExceptionField('validUntil', this.value)">
+                   </div>`
+                : ''}
+
+              <div class="exc-field full">
+                <label>Motivo / Nota para almacén</label>
+                <input id="exc-reason-input" placeholder="Ej. Misma junta en otro material / Código UPC botella aceite CVT" value="${esc(m.reason)}" oninput="HubViewsVentas.updateExceptionField('reason', this.value)">
+              </div>
+            </div>
+
+            ${m.error ? `<p class="scan-error" style="margin:0;">${esc(m.error)}</p>` : ''}
+          </div>
+          <footer>
+            <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeExceptionModal()">Cancelar</button>
+            <button type="submit" class="primary">${m.editId ? 'Guardar cambios' : 'Crear excepción'}</button>
+          </footer>
+        </form>
+      </div>`;
+  }
+
   function renderToast() {
     if (!salesState.toast) return '';
     return `
@@ -1099,6 +1412,25 @@
     renderCargarVentas,
     renderPanelSurtido,
     renderVerVentas,
+    renderExcepciones,
+
+    syncModeDefaults(enabled) {
+      if (enabled) {
+        const dt = nowLocalDefaults();
+        salesState.deliveryDate = dt.date;
+        salesState.deliveryTime = dt.time;
+      } else {
+        salesState.deliveryDate = '';
+        salesState.deliveryTime = '';
+      }
+      HubApp.render();
+    },
+    resetDateTimeNow() {
+      const dt = nowLocalDefaults();
+      salesState.deliveryDate = dt.date;
+      salesState.deliveryTime = dt.time;
+      HubApp.render();
+    },
 
     setChannel(ch) {
       salesState.channel = ch;
@@ -1160,10 +1492,90 @@
       }
       salesState.saleNumber = '';
       salesState.customComponentsByIdx = {};
+      if (HubDB.state.requestedChangesEnabled) {
+        const dt = nowLocalDefaults();
+        salesState.deliveryDate = dt.date;
+        salesState.deliveryTime = dt.time;
+      } else {
+        salesState.deliveryDate = '';
+        salesState.deliveryTime = '';
+      }
       showToast(
         'Venta cargada',
         res.replacedCancelled ? 'Se registró usando el número de una venta previa cancelada.' : 'Lista para mandar a surtir.'
       );
+    },
+
+    // Excepciones de surtido (Cambio 6 / #1 nuevo)
+    openExceptionModal(editId) {
+      const dt = nowLocalDefaults();
+      const firstPart = (HubDB.state.derived.numerosDeParte[0] && HubDB.state.derived.numerosDeParte[0].np) || 'OMJ-003';
+      if (editId) {
+        const r = (HubDB.state.derived.exceptions || []).find((x) => x.id === Number(editId));
+        if (r) {
+          salesState.exceptionModal = {
+            editId: r.id,
+            requestedNp: r.requestedNp,
+            acceptedCode: r.acceptedCode,
+            ruleType: r.ruleType,
+            durationType: r.durationType,
+            validFrom: r.validFrom || dt.date,
+            validUntil: r.validUntil || dt.date,
+            reason: r.reason || '',
+            error: ''
+          };
+          HubApp.render();
+          return;
+        }
+      }
+      salesState.exceptionModal = {
+        editId: null,
+        requestedNp: firstPart,
+        acceptedCode: '',
+        ruleType: 'upc_alias',
+        durationType: 'indefinite',
+        validFrom: dt.date,
+        validUntil: '2026-12-31',
+        reason: '',
+        error: ''
+      };
+      HubApp.render();
+    },
+    closeExceptionModal() {
+      salesState.exceptionModal = null;
+      HubApp.render();
+    },
+    updateExceptionField(field, val, rerender) {
+      if (!salesState.exceptionModal) return;
+      salesState.exceptionModal[field] = val;
+      salesState.exceptionModal.error = '';
+      if (field === 'ruleType') {
+        if (val === 'substitute' && !salesState.exceptionModal.acceptedCode) {
+          salesState.exceptionModal.acceptedCode = (HubDB.state.derived.numerosDeParte[1] && HubDB.state.derived.numerosDeParte[1].np) || '';
+        }
+        if (val === 'upc_alias' && salesState.exceptionModal.acceptedCode === salesState.exceptionModal.requestedNp) {
+          salesState.exceptionModal.acceptedCode = '';
+        }
+      }
+      if (rerender) HubApp.render();
+    },
+    submitExceptionForm() {
+      const m = salesState.exceptionModal;
+      if (!m) return;
+      const res = HubDB.actions.saveException(m, m.editId);
+      if (!res.ok) {
+        m.error = res.error;
+        HubApp.render();
+        return;
+      }
+      const wasEdit = !!m.editId;
+      salesState.exceptionModal = null;
+      showToast(wasEdit ? 'Excepción actualizada' : 'Excepción creada', 'Regla activa únicamente para el Panel de surtido.');
+    },
+    deleteException(id) {
+      if (!window.confirm('¿Eliminar esta regla de excepción de surtido?')) return;
+      HubDB.actions.deleteException(id);
+      showToast('Excepción eliminada', 'El escáner volverá a exigir solo la clave exacta.');
     },
 
     // Editor de receta por venta (Cambios 1 y 2)
@@ -1310,15 +1722,32 @@
       salesState.scanInput = '';
       salesState.scanError = '';
       salesState.scanSuccess = '';
-      salesState.scanWorkItems = JSON.parse(JSON.stringify(s.items));
+      const workItems = JSON.parse(JSON.stringify(s.items));
+      if (HubDB.state.requestedChangesEnabled) {
+        workItems.forEach((it) => {
+          (it.components || []).forEach((c) => {
+            c.scanned = 0;
+            c.pickedDetails = [];
+            c.pickedQty = 0;
+            delete c.pickedNp;
+            delete c.usedException;
+          });
+        });
+      }
+      salesState.scanWorkItems = workItems;
       HubApp.render();
     },
     requestCloseScanModal() {
       const items = salesState.scanWorkItems || [];
       const scannedUnits = items.reduce((sum, it) => sum + it.components.reduce((a, c) => a + (c.scanned || 0), 0), 0);
-      if (scannedUnits > 0) {
-        if (!window.confirm('Aún no confirmas el surtido. Si cierras, se pierden los escaneos de esta venta. ¿Cerrar de todos modos?')) {
-          return;
+      const allComplete = items.every((it) => it.components.every((c) => (c.scanned || 0) >= c.qty));
+      if (scannedUnits > 0 && !allComplete) {
+        const msg = HubDB.state.requestedChangesEnabled
+          ? 'No has terminado de escanear toda la venta. El sistema NO guarda escaneos incompletos y el conteo volverá a 0. ¿Cerrar de todos modos?'
+          : 'Aún no terminas de escanear. En el modo actual se guardará el avance parcial. ¿Cerrar de todos modos?';
+        if (!window.confirm(msg)) return;
+        if (!HubDB.state.requestedChangesEnabled) {
+          HubDB.actions.savePartialScan(salesState.scanSaleId, salesState.scanWorkItems);
         }
       }
       salesState.scanSaleId = null;
@@ -1334,17 +1763,80 @@
     quickScan(code) {
       const items = salesState.scanWorkItems;
       if (!items) return;
-      const item = items[salesState.scanActiveItemIdx] || items[0];
-      const comp = item.components.find((c) => c.np.toUpperCase() === code.toUpperCase() && (c.scanned || 0) < c.qty);
-      if (!comp) {
-        salesState.scanError = `El código "${code}" no corresponde a un artículo pendiente de esta receta.`;
+      const cleanCode = String(code || '').trim();
+      const orderedIdxs = [
+        salesState.scanActiveItemIdx,
+        ...items.map((_, i) => i).filter((i) => i !== salesState.scanActiveItemIdx)
+      ];
+
+      let matchedComp = null;
+      let matchedItemIdx = salesState.scanActiveItemIdx;
+      let matchedRes = null;
+      let blockedRule = null;
+
+      for (const idx of orderedIdxs) {
+        const it = items[idx];
+        if (!it) continue;
+        for (const c of it.components) {
+          if ((c.scanned || 0) >= c.qty) continue;
+          const res = HubDB.resolveScanCode(c.np, cleanCode);
+          if (res.valid) {
+            matchedComp = c;
+            matchedItemIdx = idx;
+            matchedRes = res;
+            break;
+          }
+          if (res.inactiveOrExpiredRule && !blockedRule) {
+            blockedRule = { comp: c, rule: res.inactiveOrExpiredRule };
+          }
+        }
+        if (matchedComp) break;
+      }
+
+      if (!matchedComp) {
+        if (blockedRule) {
+          salesState.scanError = `El código "${cleanCode}" coincide con una excepción para ${blockedRule.comp.np}, pero está pausada o fuera de vigencia.`;
+        } else {
+          salesState.scanError = HubDB.state.requestedChangesEnabled
+            ? `El código "${cleanCode}" no corresponde a un artículo pendiente ni a una excepción vigente de esta venta.`
+            : `El código "${cleanCode}" no corresponde a un artículo pendiente de esta receta.`;
+        }
         salesState.scanSuccess = '';
       } else {
-        comp.scanned = (comp.scanned || 0) + 1;
-        comp.pickedNp = comp.np;
-        comp.pickedQty = comp.scanned;
+        salesState.scanActiveItemIdx = matchedItemIdx;
+        matchedComp.scanned = (matchedComp.scanned || 0) + 1;
+        if (!Array.isArray(matchedComp.pickedDetails)) matchedComp.pickedDetails = [];
+        matchedComp.pickedDetails.push({
+          effectiveNp: matchedRes.effectiveNp,
+          scannedCode: matchedRes.scannedCode,
+          mode: matchedRes.mode
+        });
+
+        const counts = {};
+        matchedComp.pickedDetails.forEach((d) => {
+          counts[d.effectiveNp] = (counts[d.effectiveNp] || 0) + 1;
+        });
+        const uniqueEff = Object.keys(counts);
+        matchedComp.pickedNp = uniqueEff.length === 1
+          ? uniqueEff[0]
+          : uniqueEff.map((np) => `${np} (${counts[np]})`).join(', ');
+        matchedComp.pickedQty = matchedComp.scanned;
+        matchedComp.usedException = matchedComp.pickedDetails.some((d) => d.mode !== 'exact');
+        matchedComp.exceptionNote = matchedComp.usedException
+          ? matchedComp.pickedDetails
+              .filter((d) => d.mode !== 'exact')
+              .map((d) => (d.mode === 'substitute' ? `Sustituto ${d.effectiveNp}` : `UPC ${d.scannedCode}`))
+              .join(', ')
+          : '';
+
         salesState.scanError = '';
-        salesState.scanSuccess = `Escaneado ${comp.np} (${comp.scanned}/${comp.qty})`;
+        if (matchedRes.mode === 'substitute') {
+          salesState.scanSuccess = `✓ Equivalencia admitida: se surte ${matchedRes.effectiveNp} en lugar de ${matchedComp.np} (${matchedComp.scanned}/${matchedComp.qty})`;
+        } else if (matchedRes.mode === 'upc_alias') {
+          salesState.scanSuccess = `✓ Código UPC ${cleanCode} válido para ${matchedComp.np} (${matchedComp.scanned}/${matchedComp.qty})`;
+        } else {
+          salesState.scanSuccess = `Escaneado ${matchedComp.np} (${matchedComp.scanned}/${matchedComp.qty})`;
+        }
       }
       HubApp.render();
     },

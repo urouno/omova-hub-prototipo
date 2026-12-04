@@ -745,3 +745,142 @@ h3.router-link-exact-active {
     flex: none;
   }
 }
+
+/* Excepciones de surtido y escaneo estricto */
+.exc-filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+}
+.exc-filters-bar input[type="search"] {
+  flex: 1 1 240px;
+  border: 1px solid #dbe3ec;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+}
+.exc-filters-bar select {
+  border: 1px solid #dbe3ec;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  background: #fff;
+}
+.exc-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.exc-type-badge.is-sub {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+.exc-type-badge.is-upc {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+}
+.exc-status-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.exc-status-valid { background: #dcfce7; color: #166534; }
+.exc-status-paused { background: #fef3c7; color: #92400e; }
+.exc-status-expired { background: #fee2e2; color: #991b1b; }
+
+.exc-modal-card {
+  max-width: 680px !important;
+}
+.exc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.exc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.exc-field.full {
+  grid-column: 1 / -1;
+}
+.exc-field label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569;
+  text-transform: uppercase;
+}
+.exc-field input {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font: inherit;
+}
+.exc-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.exc-segmented button {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.exc-segmented button.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1e40af;
+}
+.scan-exc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.scan-exc-chip {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+}
+.exc-badge-inline {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  font-size: 10px;
+  font-weight: 800;
+}
+.scan-strict-warning {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e !important;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}

@@ -8,8 +8,8 @@
   <!-- Tipografía y hojas de estilo reales de Laravel Nova + Omova HUB -->
   <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/84d36df2-e079-42ef-9794-e0ae9e4ba4c1/vendor/nova/app.css?id=64677f827b92240de3a7">
-  <link rel="stylesheet" href="css/hub-real.css?v=20261204-3">
-  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261204-3">
+  <link rel="stylesheet" href="css/hub-real.css?v=20261204-4">
+  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261204-4">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -207,6 +207,7 @@
               <a href="#/ventas/cargar" data-route="/ventas/cargar" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Cargar ventas</a>
               <a href="#/ventas/surtido" data-route="/ventas/surtido" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Panel de surtido</a>
               <a href="#/ventas" data-route="/ventas" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Ver ventas</a>
+              <a href="#/ventas/excepciones" id="nav-link-excepciones" data-route="/ventas/excepciones" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Excepciones</a>
             </nav>
           </details>
 
@@ -257,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (5)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (9)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -304,12 +305,12 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261204-3"></script>
-  <script src="js/part-picker.js?v=20261204-3"></script>
-  <script src="js/views-hub.js?v=20261204-3"></script>
-  <script src="js/views-inventario.js?v=20261204-3"></script>
-  <script src="js/views-ventas.js?v=20261204-3"></script>
-  <script src="js/views.js?v=20261204-3"></script>
+  <script src="js/sheets-db.js?v=20261204-4"></script>
+  <script src="js/part-picker.js?v=20261204-4"></script>
+  <script src="js/views-hub.js?v=20261204-4"></script>
+  <script src="js/views-inventario.js?v=20261204-4"></script>
+  <script src="js/views-ventas.js?v=20261204-4"></script>
+  <script src="js/views.js?v=20261204-4"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -399,6 +400,8 @@
           updateNavHighlight(route);
           const reqToggle = document.getElementById('req-changes-toggle');
           if (reqToggle) reqToggle.checked = !!HubDB.state.requestedChangesEnabled;
+          const excNav = document.getElementById('nav-link-excepciones');
+          if (excNav) excNav.style.display = HubDB.state.requestedChangesEnabled ? '' : 'none';
           const container = document.getElementById('hub-view-container');
           HubViews.render(route, HubDB.state, container);
 
@@ -417,11 +420,14 @@
         },
         toggleRequestedChanges(enabled) {
           HubDB.actions.setRequestedChanges(!!enabled);
+          if (window.HubViewsVentas && HubViewsVentas.syncModeDefaults) {
+            HubViewsVentas.syncModeDefaults(!!enabled);
+          }
         },
         openChangesSummary() {
           const isOn = !!HubDB.state.requestedChangesEnabled;
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (5)',
+            'Cambios solicitados al desarrollador (9)',
             `<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -444,7 +450,23 @@
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">5. Selector inteligente para 800+ números de parte</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Órdenes (Nueva/Ampliar)</em>, <em>Ingresos (Carga histórica)</em>, <em>Traslados</em> y <em>Editar receta</em>, reemplaza el desplegable largo por un <strong>filtro opcional de Categoría + buscador instantáneo</strong> por clave, OEM o descripción con existencia visible.</p>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Órdenes (Nueva/Ampliar)</em>, <em>Ingresos (Carga histórica)</em>, <em>Traslados</em>, <em>Editar receta</em> y <em>Excepciones</em>, reemplaza el desplegable largo por un <strong>filtro opcional de Categoría + buscador instantáneo</strong> por clave, OEM o descripción con existencia visible.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">6. Sección Excepciones (equivalencias y códigos UPC en surtido)</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Nueva sección en <em>Ventas → Excepciones</em> para crear reglas por tiempo o indeterminadas exclusivas del escáner de surtido: admitir una pieza equivalente (ej. otra junta) o validar el código UPC del envase (ej. aceite <code>OMAC-DRV-CVT</code>).</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">7. Editar costo unitario de la Orden de Compra</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Órdenes y releases</em>, el botón <strong>✎ Costos</strong> permite ajustar el costo unitario neto en MXN por partida y sincronizarlo con releases pendientes.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">8. Fecha y hora predeterminadas en Cargar ventas</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Deja prellenada automáticamente la fecha y hora del día al entrar y después de cada carga, evitando capturarlas desde cero.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">9. No guardar escaneo incompleto en surtido</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Si almacén cierra la ventana de escaneo antes de completar toda la venta, no se guarda ningún avance parcial y el conteo vuelve a 0 para obligar a tener todo en la mesa y escanear de una sola vez.</p>
                </div>
              </div>
              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">

@@ -74,6 +74,8 @@
         out = HubViewsVentas.renderCargarVentas(db);
       } else if (cleanRoute === '/ventas/surtido') {
         out = HubViewsVentas.renderPanelSurtido(db);
+      } else if (cleanRoute === '/ventas/excepciones') {
+        out = HubViewsVentas.renderExcepciones(db);
       } else if (cleanRoute === '/ventas') {
         out = HubViewsVentas.renderVerVentas(db);
       } else {

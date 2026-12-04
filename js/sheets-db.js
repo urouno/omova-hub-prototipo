@@ -1,9 +1,10 @@
-// Conector en vivo con Google Sheets para Omova HUB Prototipo
-// Ningún dato operativo está fijo en el HTML: todo se lee desde Google Sheets.
-
+// Motor operativo + Conector en vivo con Google Sheets para Omova HUB Prototipo
 (function (global) {
+  'use strict';
+
   const DEFAULT_SHEET_ID = '1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY';
   const STORAGE_KEY = 'omova_hub_sheet_id';
+  const OPS_STORAGE_KEY = 'omova_hub_ops_v2';
 
   const TABS = [
     'Numeros_de_parte',
@@ -15,6 +16,13 @@
     'Usuarios',
     'Roles_Permisos'
   ];
+
+  const listeners = [];
+  function subscribe(fn) { listeners.push(fn); }
+  function notify() {
+    computeDerived();
+    listeners.forEach((fn) => { try { fn(state); } catch (e) { console.error(e); } });
+  }
 
   function getSheetId() {
     const params = new URLSearchParams(window.location.search);
@@ -47,7 +55,847 @@
     return `https://docs.google.com/spreadsheets/d/${id || getSheetId()}/edit`;
   }
 
-  // Carga una pestaña vía JSONP (google.visualization.Query.setResponse) para evitar problemas de CORS en GitHub Pages
+  function pick(row, keys) {
+    if (!row) return '';
+    for (const k of keys) {
+      if (row[k] !== undefined && row[k] !== '') return row[k];
+    }
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim();
+    const map = {};
+    Object.keys(row).forEach((rk) => { map[norm(rk)] = row[rk]; });
+    for (const k of keys) {
+      const v = map[norm(k)];
+      if (v !== undefined && v !== '') return v;
+    }
+    return '';
+  }
+
+  function num(val) {
+    const n = parseFloat(String(val == null ? '0' : val).replace(/[^0-9.-]/g, ''));
+    return isNaN(n) ? 0 : n;
+  }
+
+  function pad(n, w) {
+    return String(n).padStart(w, '0');
+  }
+
+  function todayIso() {
+    const d = new Date();
+    return d.toISOString().slice(0, 10);
+  }
+
+  function nowDisplay() {
+    const d = new Date();
+    const dd = pad(d.getDate(), 2);
+    const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const hh = pad(d.getHours(), 2);
+    const mm = pad(d.getMinutes(), 2);
+    return `${dd} ${months[d.getMonth()]} · ${hh}:${mm}`;
+  }
+
+  function nowIsoFull() {
+    return new Date().toISOString().replace('T', ' ').slice(0, 19);
+  }
+
+  // ---------- Datos iniciales realistas del HUB ----------
+  function buildSeedOps() {
+    const fiscalEntities = [
+      { id: 1, rfc: 'MOVO9710209P9', name: 'OMOVA COMERCIALIZADORA S.A. DE C.V.', relationship: 'own', active: true },
+      { id: 2, rfc: 'AAU190722QM4', name: 'AFINAZONE AUTOMOTRIZ S.A. DE C.V.', relationship: 'customer', active: true }
+    ];
+    const suppliers = [
+      { id: 1, taxId: 'LIYUN-CN01', name: 'LIYUN TRANSMISSION PARTS', origin: 'Internacional', terms: 'Crédito 30 días', active: true },
+      { id: 2, taxId: 'STUNT-MX02', name: 'STUNT MÉXICO S.A.', origin: 'Nacional', terms: 'Contado', active: true },
+      { id: 3, taxId: 'POWERSTAR-03', name: 'POWERSTAR AUTO', origin: 'Internacional', terms: 'T/T Anticipado', active: true }
+    ];
+    const warehouses = [
+      { id: 1, code: 'AZ', name: 'Almacén principal AZ', active: true },
+      { id: 2, code: 'FULL', name: 'Mercado Libre Full', active: true },
+      { id: 3, code: 'DEV', name: 'Devoluciones', active: true }
+    ];
+    const importNumbers = [
+      { id: 1, number: '6TH', pedimento: '261618616003697', description: 'Sexta importación transmisión', active: true },
+      { id: 2, number: '3RD', pedimento: '261618616001120', description: 'Tercera importación refacciones', active: true }
+    ];
+
+    const parts = [
+      { np: 'OMF-006', oem: '31726-1XF00', desc: 'FILTRO CARTUCHO JF011E NISSAN SENTRA / X-TRAIL', cat: 'FILTRO CARTUCHO JF011 IMPORTACIÓN', unit: 'PZA', r1: '42', r3: '38', r6: '35', r12: '31' },
+      { np: 'OMJ-011', oem: '31397-1XF0C', desc: 'JUNTA DE CÁRTER JF011E HULE-METAL 18 HOYOS', cat: 'JUNTA JF011 NISSAN IMPORTACIÓN', unit: 'PZA', r1: '39', r3: '34', r6: '30', r12: '28' },
+      { np: 'OMC-004', oem: '31728-1XF03', desc: 'FILTRO CUERPO DE VÁLVULAS JF011E TOMA CORTA', cat: 'FILTRO CUERPO VALVULAS', unit: 'PZA', r1: '27', r3: '25', r6: '22', r12: '19' },
+      { np: 'OMA-001', oem: '999MP-NS200P', desc: 'ACEITE TRANSMISIÓN CVT NS-2 / NS-3 BOTELLA 946ML', cat: 'ACEITE TRANSMISION CVT', unit: 'LT', r1: '185', r3: '164', r6: '150', r12: '140' },
+      { np: 'OMOR-002', oem: '31526-1XG0A', desc: 'O-RING ENFRIADOR TRANSMISIÓN CVT JF011E', cat: 'O-RING', unit: 'PZA', r1: '40', r3: '36', r6: '32', r12: '29' },
+      { np: 'OMSL-001', oem: 'JF011-SOL-01', desc: 'KIT DE SOLENOIDES JF011E RE0F10A', cat: 'SOLENOIDE', unit: 'KIT', r1: '11', r3: '9', r6: '8', r12: '7' },
+      { np: 'OMSTK-01', oem: 'N/A', desc: 'STICKER GARANTÍA Y KILOMETRAJE AFINAZONE', cat: 'STICKER', unit: 'PZA', r1: '90', r3: '85', r6: '80', r12: '75' }
+    ];
+
+    const orders = [
+      {
+        id: 1,
+        oc: 'OC-000001',
+        op: 'OP-000001',
+        supplier: 'LIYUN TRANSMISSION PARTS',
+        supplierOrigin: 'Internacional',
+        owner: 'MOVO9710209P9',
+        status: 'CONSUMIDA',
+        notes: 'Pedido inicial transmisión CVT Nissan/Mitsubishi',
+        closedReason: '',
+        lines: [
+          { np: 'OMF-006', authorized: 80, costMxn: 68.5, ordered: 80, closedShort: 0 },
+          { np: 'OMJ-011', authorized: 80, costMxn: 49.0, ordered: 80, closedShort: 0 },
+          { np: 'OMC-004', authorized: 50, costMxn: 112.0, ordered: 50, closedShort: 0 },
+          { np: 'OMOR-002', authorized: 100, costMxn: 14.5, ordered: 100, closedShort: 0 }
+        ]
+      },
+      {
+        id: 2,
+        oc: 'OC-000002',
+        op: 'OP-000002',
+        supplier: 'STUNT MÉXICO S.A.',
+        supplierOrigin: 'Nacional',
+        owner: 'MOVO9710209P9',
+        status: 'ABIERTA',
+        notes: 'Reposición aceites CVT y solenoides',
+        closedReason: '',
+        lines: [
+          { np: 'OMA-001', authorized: 300, costMxn: 135.0, ordered: 200, closedShort: 0 },
+          { np: 'OMSL-001', authorized: 25, costMxn: 690.0, ordered: 15, closedShort: 0 }
+        ]
+      }
+    ];
+
+    const releases = [
+      {
+        id: 1,
+        number: 'REL-000001',
+        oc: 'OC-000001',
+        owner: 'MOVO9710209P9',
+        supplier: 'LIYUN TRANSMISSION PARTS',
+        supplierOrigin: 'Internacional',
+        importNumber: '6TH',
+        pedimento: '261618616003697',
+        invoiceFolio: '',
+        confirmedAt: '2026-11-10',
+        arrivedAt: '2026-11-24',
+        warehouse: 'AZ',
+        stage: 'complete',
+        closedWithShortage: false,
+        lines: [
+          { np: 'OMF-006', ordered: 80, ingressed: 80, costMxn: 68.5 },
+          { np: 'OMJ-011', ordered: 80, ingressed: 80, costMxn: 49.0 },
+          { np: 'OMC-004', ordered: 50, ingressed: 50, costMxn: 112.0 },
+          { np: 'OMOR-002', ordered: 100, ingressed: 100, costMxn: 14.5 }
+        ]
+      },
+      {
+        id: 2,
+        number: 'REL-000002',
+        oc: 'OC-000002',
+        owner: 'MOVO9710209P9',
+        supplier: 'STUNT MÉXICO S.A.',
+        supplierOrigin: 'Nacional',
+        importNumber: '',
+        pedimento: '',
+        invoiceFolio: 'F4025',
+        confirmedAt: '2026-11-28',
+        arrivedAt: '2026-12-01',
+        warehouse: 'AZ',
+        stage: 'complete',
+        closedWithShortage: false,
+        lines: [
+          { np: 'OMA-001', ordered: 120, ingressed: 120, costMxn: 135.0 }
+        ]
+      },
+      {
+        id: 3,
+        number: 'REL-000003',
+        oc: 'OC-000002',
+        owner: 'MOVO9710209P9',
+        supplier: 'STUNT MÉXICO S.A.',
+        supplierOrigin: 'Nacional',
+        importNumber: '',
+        pedimento: '',
+        invoiceFolio: 'F4089',
+        confirmedAt: '2026-12-02',
+        arrivedAt: '2026-12-03',
+        warehouse: 'AZ',
+        stage: 'to_ingress',
+        closedWithShortage: false,
+        lines: [
+          { np: 'OMA-001', ordered: 80, ingressed: 0, costMxn: 135.0 }
+        ]
+      },
+      {
+        id: 4,
+        number: 'REL-000004',
+        oc: 'OC-000002',
+        owner: 'MOVO9710209P9',
+        supplier: 'STUNT MÉXICO S.A.',
+        supplierOrigin: 'Nacional',
+        importNumber: '',
+        pedimento: '',
+        invoiceFolio: '',
+        confirmedAt: '2026-12-03',
+        arrivedAt: '',
+        warehouse: 'AZ',
+        stage: 'to_receive',
+        closedWithShortage: false,
+        lines: [
+          { np: 'OMSL-001', ordered: 15, ingressed: 0, costMxn: 690.0 }
+        ]
+      }
+    ];
+
+    const entries = [
+      { id: 1, entryNumber: 'ENT-000001', np: 'OMF-006', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 68.5, costUsd: 3.42, qtyInitial: 80, stock: { AZ: 62, FULL: 15, DEV: 1 } },
+      { id: 2, entryNumber: 'ENT-000002', np: 'OMJ-011', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 49.0, costUsd: 2.45, qtyInitial: 80, stock: { AZ: 64, FULL: 14, DEV: 0 } },
+      { id: 3, entryNumber: 'ENT-000003', np: 'OMC-004', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 112.0, costUsd: 5.60, qtyInitial: 50, stock: { AZ: 40, FULL: 8, DEV: 0 } },
+      { id: 4, entryNumber: 'ENT-000004', np: 'OMOR-002', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 14.5, costUsd: 0.72, qtyInitial: 100, stock: { AZ: 82, FULL: 16, DEV: 0 } },
+      { id: 5, entryNumber: 'ENT-000005', np: 'OMA-001', owner: 'MOVO9710209P9', oc: 'OC-000002', releaseNumber: 'REL-000002', supplier: 'STUNT MÉXICO S.A.', pedimento: 'F4025', receivedAt: '2026-12-01', condition: 'Nuevo', costMxn: 135.0, costUsd: 6.75, qtyInitial: 120, stock: { AZ: 90, FULL: 24, DEV: 0 } }
+    ];
+
+    const transfers = [
+      { id: 1, code: 'TR-000001', date: '2026-12-02 10:15', np: 'OMF-006', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 15, entriesText: 'ENT-000001 (15)', allocations: [{ entryNumber: 'ENT-000001', qty: 15 }], reason: 'Envío a Mercado Libre Full', user: 'GOD', cancelled: false },
+      { id: 2, code: 'TR-000002', date: '2026-12-02 10:22', np: 'OMJ-011', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 14, entriesText: 'ENT-000002 (14)', allocations: [{ entryNumber: 'ENT-000002', qty: 14 }], reason: 'Envío a Mercado Libre Full', user: 'GOD', cancelled: false },
+      { id: 3, code: 'TR-000003', date: '2026-12-02 11:05', np: 'OMA-001', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 24, entriesText: 'ENT-000005 (24)', allocations: [{ entryNumber: 'ENT-000005', qty: 24 }], reason: 'Reabasto Full semana 49', user: 'GOD', cancelled: false }
+    ];
+
+    const movements = [
+      { id: 'MOV-0001', date: '2026-11-24 16:00', type: 'INGRESO', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'AZ', qty: 80, balanceBefore: 0, balanceAfter: 80, origin: 'REL-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
+      { id: 'MOV-0002', date: '2026-11-24 16:02', type: 'INGRESO', np: 'OMJ-011', entryNumber: 'ENT-000002', owner: 'MOVO9710209P9', wh: 'AZ', qty: 80, balanceBefore: 0, balanceAfter: 80, origin: 'REL-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
+      { id: 'MOV-0003', date: '2026-11-24 16:05', type: 'INGRESO', np: 'OMC-004', entryNumber: 'ENT-000003', owner: 'MOVO9710209P9', wh: 'AZ', qty: 50, balanceBefore: 0, balanceAfter: 50, origin: 'REL-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
+      { id: 'MOV-0004', date: '2026-12-01 12:30', type: 'INGRESO', np: 'OMA-001', entryNumber: 'ENT-000005', owner: 'MOVO9710209P9', wh: 'AZ', qty: 120, balanceBefore: 0, balanceAfter: 120, origin: 'REL-000002', condition: 'Nuevo', supplier: 'STUNT MÉXICO S.A.', reason: 'Ingreso proveedor nacional', user: 'GOD' },
+      { id: 'MOV-0005', date: '2026-12-02 10:15', type: 'TRASLADO', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'AZ → FULL', qty: -15, balanceBefore: 77, balanceAfter: 62, origin: 'TR-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Envío a Mercado Libre Full', user: 'GOD' },
+      { id: 'MOV-0006', date: '2026-12-03 14:20', type: 'VENTA', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'AZ', qty: -2, balanceBefore: 64, balanceAfter: 62, origin: '2000013894510291', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Salida de almacén por venta', user: 'GOD' },
+      { id: 'MOV-0007', date: '2026-12-03 17:10', type: 'DEVOLUCIÓN', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'DEV', qty: 1, balanceBefore: 0, balanceAfter: 1, origin: '2000013894510291', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Devolución de cliente por compatibilidad', user: 'GOD' }
+    ];
+
+    const recipes = [
+      {
+        id: 487,
+        ID_Omova: 'KFT-0001',
+        Entidad_Fiscal: 'MOVO9710209P9',
+        '#_Publicación_ML': '1842905512',
+        '#_ASIN_AMZ': 'B09X1KFT01',
+        ID_Web_AFZ: 'AFZ-487',
+        Directo: 'DIR-001',
+        URL_OCF: '',
+        Clasificación_Producto: 'KAT',
+        Transmisión: 'JF011E / RE0F10A',
+        Marca_Auto: 'NISSAN',
+        Modelo_Auto: 'SENTRA / X-TRAIL / ROGUE',
+        Año_Inicio: '2007',
+        Año_Final: '2016',
+        Final_Producción: '2016',
+        Volumen_Cilindros: '2.0L / 2.5L',
+        Cantidad_Cilindros: '4',
+        Detalle_Cilindros: 'L4',
+        Marca_Aceite: 'AFINAZONE',
+        Especificación_Aceite: 'CVT NS-2 / NS-3',
+        Precio_lista: '1490',
+        RECETA: 'OMF-006, 1 | OMJ-011, 1 | OMC-004, 1 | OMA-001, 5 | OMOR-002, 1'
+      },
+      {
+        id: 486,
+        ID_Omova: 'KFT-0002',
+        Entidad_Fiscal: 'MOVO9710209P9',
+        '#_Publicación_ML': '2194038820',
+        '#_ASIN_AMZ': 'B09X1KFT02',
+        ID_Web_AFZ: 'AFZ-486',
+        Directo: 'DIR-002',
+        URL_OCF: '',
+        Clasificación_Producto: 'KAT',
+        Transmisión: 'JF011E',
+        Marca_Auto: 'MITSUBISHI',
+        Modelo_Auto: 'LANCER / OUTLANDER',
+        Año_Inicio: '2008',
+        Año_Final: '2017',
+        Final_Producción: '2017',
+        Volumen_Cilindros: '2.0L / 2.4L',
+        Cantidad_Cilindros: '4',
+        Detalle_Cilindros: 'L4',
+        Marca_Aceite: 'AFINAZONE',
+        Especificación_Aceite: 'CVT J1 / J4',
+        Precio_lista: '1580',
+        RECETA: 'OMF-006, 1 | OMJ-011, 1 | OMA-001, 6 | OMOR-002, 1'
+      },
+      {
+        id: 485,
+        ID_Omova: 'FLT-0014',
+        Entidad_Fiscal: 'MOVO9710209P9',
+        '#_Publicación_ML': '1993021455',
+        '#_ASIN_AMZ': 'B09X1FLT14',
+        ID_Web_AFZ: 'AFZ-485',
+        Directo: '',
+        URL_OCF: '',
+        Clasificación_Producto: 'FILTRO',
+        Transmisión: 'JF011E',
+        Marca_Auto: 'NISSAN',
+        Modelo_Auto: 'SENTRA / ALTIMA',
+        Año_Inicio: '2007',
+        Año_Final: '2014',
+        Final_Producción: '2014',
+        Volumen_Cilindros: '2.0L',
+        Cantidad_Cilindros: '4',
+        Detalle_Cilindros: 'L4',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '420',
+        RECETA: 'OMF-006, 1 | OMOR-002, 1'
+      },
+      {
+        id: 484,
+        ID_Omova: 'SOL-0008',
+        Entidad_Fiscal: 'MOVO9710209P9',
+        '#_Publicación_ML': '2450019283',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: 'AFZ-484',
+        Directo: '',
+        URL_OCF: '',
+        Clasificación_Producto: 'SOLENOIDE',
+        Transmisión: 'JF011E',
+        Marca_Auto: 'NISSAN',
+        Modelo_Auto: 'X-TRAIL',
+        Año_Inicio: '2008',
+        Año_Final: '2014',
+        Final_Producción: '2014',
+        Volumen_Cilindros: '2.5L',
+        Cantidad_Cilindros: '4',
+        Detalle_Cilindros: 'L4',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '1890',
+        RECETA: 'OMSL-001, 1'
+      }
+    ];
+
+    const hubImports = buildHubImportsFromRecipes(recipes);
+
+    const sales = [
+      {
+        id: 101,
+        number: '2000013901124501',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: false,
+        loadedAt: '04 Dec · 08:12',
+        deliveryAt: '04 Dec · 16:00',
+        deliveryRaw: `${todayIso()} 16:00`,
+        status: 'loaded',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KF',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMC-004', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 5, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 102,
+        number: '112-8849201-4401923',
+        channel: 'amazon',
+        channelLabel: 'Amazon FBM',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: false,
+        loadedAt: '04 Dec · 07:45',
+        deliveryAt: '04 Dec · 13:30',
+        deliveryRaw: `${todayIso()} 13:30`,
+        status: 'in_fulfillment',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: 'B09X1FLT14',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho Transmisión CVT JF011E Nissan Sentra + O-Ring',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 103,
+        number: '849201',
+        channel: 'pagina_web',
+        channelLabel: 'Web Afinazone',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: false,
+        loadedAt: '04 Dec · 07:10',
+        deliveryAt: '04 Dec · 12:00',
+        deliveryRaw: `${todayIso()} 12:00`,
+        status: 'in_fulfillment',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: 'AFZ-486',
+            idOmova: 'KFT-0002',
+            classification: 'KF',
+            title: 'Kit Afinación CVT Mitsubishi Lancer / Outlander 2008-2017',
+            price: 1580,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 6, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 104,
+        number: '2000013894510291',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: false,
+        loadedAt: '03 Dec · 16:40',
+        deliveryAt: '03 Dec · 18:00',
+        deliveryRaw: '2026-12-03 18:00',
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'authorized',
+        exited: true,
+        exitedAt: '2026-12-03 14:20',
+        exitedWarehouse: 'AZ',
+        returned: false,
+        returnReason: '',
+        allocations: [
+          { np: 'OMF-006', qty: 2, entryNumber: 'ENT-000001', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', unitCostMxn: 68.5 }
+        ],
+        items: [
+          {
+            pubCode: '1993021455',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho CVT JF011E Nissan Sentra / Altima',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 2, scanned: 2, pickedNp: 'OMF-006', pickedQty: 2 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 105,
+        number: '2000013899001122',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: false,
+        loadedAt: '04 Dec · 08:25',
+        deliveryAt: '04 Dec · 17:00',
+        deliveryRaw: `${todayIso()} 17:00`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KF',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-011', pickedQty: 1 },
+              { np: 'OMC-004', qty: 1, scanned: 1, pickedNp: 'OMC-004', pickedQty: 1 },
+              { np: 'OMA-001', qty: 5, scanned: 5, pickedNp: 'OMA-001', pickedQty: 5 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
+      }
+    ];
+
+    const initialImports = [
+      { id: 1, fileName: 'Plantilla_Numeros_de_parte.xlsx', type: 'Números de parte', status: 'SINCRONIZADO', rows: parts.length, date: '2026-12-03 17:10' },
+      { id: 2, fileName: 'Plantilla_Base_inicial_HUB.xlsx', type: 'Releases · Hoja 6 (Base inicial)', status: 'SINCRONIZADO', rows: entries.length, date: '2026-12-03 17:12' },
+      { id: 3, fileName: 'Plantilla_Recetario_OMOVA_HUB.xlsx', type: 'Recetario', status: 'SINCRONIZADO', rows: recipes.length, date: '2026-12-03 17:15' }
+    ];
+
+    const users = [
+      { id: 1, alias: 'GOD', email: 'god@afinazone.com', nombre: 'Admin', primerApellido: 'OMOVA', segundoApellido: 'HUB', telefono: '4613126256', whatsapp: '4613126256', fechaRegistro: '2026-09-01', descuento: '0%', nivel: 'Sin nivel', rfc: 'MOVO9710209P9', curp: '—', cp: '38000', calle: 'Blvd. Adolfo López Mateos', colonia: 'Centro', ciudad: 'Celaya', localidad: 'Celaya', estado: 'Guanajuato', numExt: '100', numInt: '—', regimen: '601', usoCfdi: 'G03', formaPago: '03', sector: 'Automotriz', agente: 'Omar Montoya', metodoPago: 'PUE', credito: 'N/A', rol: 'admin', activo: 'Activo' },
+      { id: 2, alias: 'Chaires', email: 'procesos@omova-comercializadora.com', nombre: 'Arturo', primerApellido: 'Chaires', segundoApellido: '—', telefono: '4610001122', whatsapp: '4610001122', fechaRegistro: '2026-09-10', descuento: '0%', nivel: 'Sin nivel', rfc: '—', curp: '—', cp: '38000', calle: '—', colonia: '—', ciudad: 'Celaya', localidad: 'Celaya', estado: 'Guanajuato', numExt: '—', numInt: '—', regimen: '—', usoCfdi: '—', formaPago: '—', sector: 'Operaciones', agente: 'Omar Montoya', metodoPago: '—', credito: '—', rol: 'Operador de inventario', activo: 'Activo' },
+      { id: 3, alias: 'Armando', email: 'planeacion@omova-comercializadora.com', nombre: 'Armando', primerApellido: 'Lara', segundoApellido: '—', telefono: '4610003344', whatsapp: '4610003344', fechaRegistro: '2026-09-12', descuento: '0%', nivel: 'Sin nivel', rfc: '—', curp: '—', cp: '38000', calle: '—', colonia: '—', ciudad: 'Celaya', localidad: 'Celaya', estado: 'Guanajuato', numExt: '—', numInt: '—', regimen: '—', usoCfdi: '—', formaPago: '—', sector: 'Planeación', agente: 'Omar Montoya', metodoPago: '—', credito: '—', rol: 'Submaster', activo: 'Activo' },
+      { id: 4, alias: 'Perla', email: 'finanzas@omova-comercializadora.com', nombre: 'Perla', primerApellido: 'Morales', segundoApellido: '—', telefono: '4610005566', whatsapp: '4610005566', fechaRegistro: '2026-09-15', descuento: '0%', nivel: 'Sin nivel', rfc: '—', curp: '—', cp: '38000', calle: '—', colonia: '—', ciudad: 'Celaya', localidad: 'Celaya', estado: 'Guanajuato', numExt: '—', numInt: '—', regimen: '—', usoCfdi: '—', formaPago: '—', sector: 'Finanzas', agente: 'Omar Montoya', metodoPago: '—', credito: '—', rol: 'Contabilidad', activo: 'Activo' }
+    ];
+
+    const roles = [
+      { id: 1, name: 'admin', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 234 },
+      { id: 2, name: 'Submaster', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 95 },
+      { id: 3, name: 'Contabilidad', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 42 },
+      { id: 4, name: 'Despachador', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 18 },
+      { id: 5, name: 'Operador de inventario', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 54 }
+    ];
+
+    const permissions = [
+      { id: 1, name: 'omova-hub.import', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', roles: 'admin, Submaster' },
+      { id: 2, name: 'inventory.orders.create', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', roles: 'admin, Submaster' },
+      { id: 3, name: 'inventory.receive', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', roles: 'admin, Operador de inventario' },
+      { id: 4, name: 'inventory.ingress', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', roles: 'admin, Contabilidad, Operador de inventario' },
+      { id: 5, name: 'sales.fulfill', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', roles: 'admin, Despachador' },
+      { id: 6, name: 'sales.authorize-exit', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', roles: 'admin, Operador de inventario' }
+    ];
+
+    return {
+      seq: { oc: 2, op: 2, rel: 4, ent: 5, tr: 3, mov: 7, imp: 3, sale: 105 },
+      fiscalEntities,
+      suppliers,
+      warehouses,
+      importNumbers,
+      parts,
+      orders,
+      releases,
+      entries,
+      transfers,
+      movements,
+      recipes,
+      hubImports,
+      initialImports,
+      users,
+      roles,
+      permissions,
+      sales
+    };
+  }
+
+  function parseRecipeComponents(recetaStr) {
+    return String(recetaStr || '')
+      .split(/\||\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((chunk, idx) => {
+        const [codigoRaw, cantRaw] = chunk.split(',').map((x) => x.trim());
+        const codigo = codigoRaw || '';
+        const clave = codigo.split('-')[0] || 'COMP';
+        return {
+          slot: `Slot ${idx + 1}`,
+          indice: idx + 1,
+          clave,
+          codigo,
+          cantidad: cantRaw || '1',
+          orden: idx + 1
+        };
+      });
+  }
+
+  function buildHubRowsFromRecipes(recipes) {
+    const rows = [];
+    const issues = [];
+    recipes.forEach((r, idx) => {
+      const rowNum = idx + 2;
+      const comps = parseRecipeComponents(r.RECETA);
+      const rowIssues = [];
+      if (!r['#_ASIN_AMZ']) {
+        rowIssues.push({ row: rowNum, severity: 'warning', rule: 'AMZ_OPTIONAL_EMPTY', field: '#_ASIN_AMZ', message: 'ASIN de Amazon vacío; publicación quedará solo en ML/Web.', raw: '' });
+      }
+      if (!r.URL_OCF) {
+        rowIssues.push({ row: rowNum, severity: 'warning', rule: 'URL_OCF_EMPTY', field: 'URL_OCF', message: 'Sin URL de Omova Carbon Fiber asignada.', raw: '' });
+      }
+      if (!r.ID_Omova) {
+        rowIssues.push({ row: rowNum, severity: 'error', rule: 'ID_OMOVA_REQUIRED', field: 'ID_Omova', message: 'Falta clave ID_Omova.', raw: '' });
+      }
+      issues.push(...rowIssues);
+      rows.push({
+        rowNumber: rowNum,
+        idOmova: r.ID_Omova || '',
+        pubMl: r['#_Publicación_ML'] || '',
+        asin: r['#_ASIN_AMZ'] || '',
+        classification: r.Clasificación_Producto || '',
+        transmission: r.Transmisión || '',
+        brand: r.Marca_Auto || '',
+        model: r.Modelo_Auto || '',
+        years: [r.Año_Inicio, r.Año_Final].filter(Boolean).join('–'),
+        endProduction: r.Final_Producción || '',
+        volume: r.Volumen_Cilindros || '',
+        cylinders: r.Cantidad_Cilindros || '',
+        cylDetail: r.Detalle_Cilindros || '',
+        price: num(r.Precio_lista),
+        recipeRaw: r.RECETA || '',
+        components: comps,
+        errorsCount: rowIssues.filter((x) => x.severity === 'error').length,
+        warningsCount: rowIssues.filter((x) => x.severity === 'warning').length,
+        status: rowIssues.some((x) => x.severity === 'error') ? 'ERROR' : 'OK'
+      });
+    });
+    return { rows, issues };
+  }
+
+  function buildHubImportsFromRecipes(recipes) {
+    const built = buildHubRowsFromRecipes(recipes);
+    return [
+      {
+        id: 3,
+        fileName: 'Recetario_OMOVA_HUB_validado.xlsx',
+        status: 'confirmed',
+        uploadedBy: 'GOD',
+        createdAt: '2026-12-03 17:40:12',
+        finishedAt: '2026-12-03 17:40:48',
+        totalRows: built.rows.length,
+        validRows: built.rows.filter((x) => x.errorsCount === 0).length,
+        invalidRows: built.rows.filter((x) => x.errorsCount > 0).length,
+        withWarningRows: built.rows.filter((x) => x.warningsCount > 0).length,
+        errorsCount: built.issues.filter((x) => x.severity === 'error').length,
+        warningsCount: built.issues.filter((x) => x.severity === 'warning').length,
+        rows: built.rows,
+        issues: built.issues
+      },
+      {
+        id: 1,
+        fileName: 'Plantilla_Recetario_OMOVA_HUB.xlsx',
+        status: 'confirmed',
+        uploadedBy: 'GOD',
+        createdAt: '2026-12-01 11:20:05',
+        finishedAt: '2026-12-01 11:21:10',
+        totalRows: built.rows.length,
+        validRows: built.rows.filter((x) => x.errorsCount === 0).length,
+        invalidRows: 0,
+        withWarningRows: built.rows.filter((x) => x.warningsCount > 0).length,
+        errorsCount: 0,
+        warningsCount: built.issues.filter((x) => x.severity === 'warning').length,
+        rows: built.rows,
+        issues: built.issues
+      }
+    ];
+  }
+
+  function loadOps() {
+    try {
+      const saved = localStorage.getItem(OPS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.seq && parsed.parts) return parsed;
+      }
+    } catch (e) {}
+    return buildSeedOps();
+  }
+
+  function saveOps() {
+    try {
+      localStorage.setItem(OPS_STORAGE_KEY, JSON.stringify(state.ops));
+    } catch (e) {}
+  }
+
+  const state = {
+    status: 'idle',
+    error: null,
+    sheetId: getSheetId(),
+    lastSync: null,
+    raw: {
+      Numeros_de_parte: [],
+      Base_inicial_HUB: [],
+      Recetario_OMOVA_HUB: [],
+      Listados_base: [],
+      Traslados: [],
+      Ventas: [],
+      Usuarios: [],
+      Roles_Permisos: []
+    },
+    ops: loadOps(),
+    derived: {}
+  };
+
+  function resetDemoData() {
+    state.ops = buildSeedOps();
+    saveOps();
+    notify();
+  }
+
+  // ---------- Cálculo de datos derivados (FIFO, Existencias, Componentes, Errores) ----------
+  function computeDerived() {
+    const ops = state.ops;
+
+    // 1. Existencias por parte + propietario + almacén con FIFO
+    const stockMap = {};
+    const stockByPart = {};
+
+    // Ordenar entradas por fecha de recepción ascendente (PEPS/FIFO)
+    const sortedEntries = [...ops.entries].sort((a, b) => {
+      if (a.receivedAt !== b.receivedAt) return String(a.receivedAt).localeCompare(String(b.receivedAt));
+      return a.id - b.id;
+    });
+
+    const firstAzDone = {};
+    const firstFullDone = {};
+
+    sortedEntries.forEach((e) => {
+      const az = num(e.stock.AZ);
+      const full = num(e.stock.FULL);
+      const dev = num(e.stock.DEV);
+      const totalEntry = az + full + dev;
+      const key = `${e.np}__${e.owner}`;
+      const partObj = ops.parts.find((p) => p.np === e.np) || {};
+
+      let isFirstAz = false;
+      if (az > 0 && !firstAzDone[key]) {
+        isFirstAz = true;
+        firstAzDone[key] = true;
+      }
+      let isFirstFull = false;
+      if (full > 0 && !firstFullDone[key]) {
+        isFirstFull = true;
+        firstFullDone[key] = true;
+      }
+
+      if (!stockMap[key]) {
+        stockMap[key] = {
+          np: e.np,
+          desc: partObj.desc || e.np,
+          cat: partObj.cat || '',
+          owner: e.owner,
+          AZ: 0,
+          FULL: 0,
+          DEV: 0,
+          total: 0,
+          entries: []
+        };
+      }
+      stockMap[key].AZ += az;
+      stockMap[key].FULL += full;
+      stockMap[key].DEV += dev;
+      stockMap[key].total += totalEntry;
+      stockMap[key].entries.push({
+        ...e,
+        total: totalEntry,
+        isFirstFifo: isFirstAz || isFirstFull
+      });
+
+      stockByPart[e.np] = (stockByPart[e.np] || 0) + totalEntry;
+    });
+
+    const numerosDeParte = ops.parts.map((p) => ({
+      ...p,
+      existencia: stockByPart[p.np] || 0
+    }));
+
+    // 2. Componentes planos y errores planos para los recursos Nova
+    const componentes = [];
+    let compId = 1;
+    ops.recipes.forEach((r) => {
+      parseRecipeComponents(r.RECETA).forEach((c) => {
+        componentes.push({
+          id: compId++,
+          receta: r.ID_Omova,
+          slot: c.slot,
+          indice: c.indice,
+          clave: c.clave,
+          codigo: c.codigo,
+          cantidad: c.cantidad,
+          orden: c.orden,
+          rawCodes: r.RECETA
+        });
+      });
+    });
+
+    const hubErrors = [];
+    let errId = 1;
+    ops.hubImports.forEach((imp) => {
+      (imp.issues || []).forEach((iss) => {
+        hubErrors.push({
+          id: errId++,
+          importId: imp.id,
+          sheet: 'OMOVA HUB',
+          row: iss.row,
+          severity: iss.severity,
+          ruleCode: iss.rule,
+          field: iss.field,
+          message: iss.message,
+          raw: iss.raw
+        });
+      });
+    });
+
+    // Ventas surtidas que faltan por salir de almacén
+    const surtidasSinSalida = ops.sales
+      .filter((s) => s.status === 'fulfilled' && !s.exited)
+      .reduce((sum, s) => sum + s.items.reduce((a, it) => a + it.components.reduce((b, c) => b + c.qty, 0), 0), 0);
+
+    state.derived = {
+      numerosDeParte,
+      existencias: Object.values(stockMap),
+      surtidasSinSalida,
+      ordenes: ops.orders,
+      releases: ops.releases,
+      entries: ops.entries,
+      transfers: ops.transfers,
+      movimientos: ops.movements,
+      recetas: ops.recipes,
+      componentes,
+      hubImports: ops.hubImports,
+      hubErrors,
+      initialImports: ops.initialImports,
+      sales: ops.sales,
+      fiscalEntities: ops.fiscalEntities,
+      suppliers: ops.suppliers,
+      warehouses: ops.warehouses,
+      importNumbers: ops.importNumbers,
+      users: ops.users,
+      roles: ops.roles,
+      permissions: ops.permissions
+    };
+  }
+
+  // ---------- Sincronización JSONP con Google Sheets ----------
   function fetchTabJsonp(sheetId, tabName) {
     return new Promise((resolve, reject) => {
       const cbName = '__gviz_cb_' + tabName.replace(/[^a-zA-Z0-9]/g, '_') + '_' + Math.random().toString(36).slice(2, 8);
@@ -60,8 +908,8 @@
         if (done) return;
         done = true;
         cleanup();
-        reject(new Error(`Tiempo agotado al leer la pestaña ${tabName}. Verifica que la hoja esté compartida como "Cualquier persona con el enlace (Lector)".`));
-      }, 12000);
+        reject(new Error(`Tiempo agotado leyendo ${tabName}`));
+      }, 9000);
 
       function cleanup() {
         clearTimeout(timer);
@@ -74,7 +922,7 @@
         done = true;
         cleanup();
         if (!resp || resp.status === 'error') {
-          reject(new Error((resp && resp.errors && resp.errors[0] && resp.errors[0].detailed_message) || `Error leyendo ${tabName}`));
+          reject(new Error(`Error en ${tabName}`));
           return;
         }
         resolve(parseGvizTable(resp.table));
@@ -84,7 +932,7 @@
         if (done) return;
         done = true;
         cleanup();
-        reject(new Error(`No se pudo leer ${tabName}. Asegúrate de compartir la hoja como "Cualquier persona con el enlace (Lector)".`));
+        reject(new Error(`Sin acceso público en ${tabName}`));
       };
 
       script.src = url;
@@ -96,8 +944,6 @@
     if (!table || !table.cols) return [];
     const cols = table.cols.map((c, idx) => (c.label || c.id || `Col_${idx}`).trim());
     const rows = table.rows || [];
-
-    // Si gviz no detectó encabezados en cols (labels vacíos), usar primera fila como encabezados
     let headers = cols;
     let startIdx = 0;
     const hasLabels = cols.some((h) => h && !/^Col_\d+$/.test(h) && !/^[A-Z]+$/.test(h));
@@ -105,7 +951,6 @@
       headers = rows[0].c.map((cell, idx) => (cell && cell.v != null ? String(cell.v).trim() : `Col_${idx}`));
       startIdx = 1;
     }
-
     const out = [];
     for (let i = startIdx; i < rows.length; i++) {
       const r = rows[i];
@@ -123,236 +968,73 @@
     return out;
   }
 
-  // Normaliza acceso a campos con o sin asterisco/acentos
-  function pick(row, keys) {
-    for (const k of keys) {
-      if (row[k] !== undefined && row[k] !== '') return row[k];
-    }
-    // fallback insensible a mayúsculas/acentos
-    const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f*]/g, '').trim();
-    const map = {};
-    Object.keys(row).forEach((rk) => { map[norm(rk)] = row[rk]; });
-    for (const k of keys) {
-      const v = map[norm(k)];
-      if (v !== undefined && v !== '') return v;
-    }
-    return '';
-  }
-
-  function num(val) {
-    const n = parseFloat(String(val || '0').replace(/[^0-9.-]/g, ''));
-    return isNaN(n) ? 0 : n;
-  }
-
-  const state = {
-    status: 'idle', // idle | loading | connected | error
-    error: null,
-    sheetId: getSheetId(),
-    lastSync: null,
-    raw: {
-      Numeros_de_parte: [],
-      Base_inicial_HUB: [],
-      Recetario_OMOVA_HUB: [],
-      Listados_base: [],
-      Traslados: [],
-      Ventas: [],
-      Usuarios: [],
-      Roles_Permisos: []
-    },
-    derived: {}
-  };
-
-  function computeDerived() {
-    const partes = state.raw.Numeros_de_parte || [];
-    const base = state.raw.Base_inicial_HUB || [];
-    const recetario = state.raw.Recetario_OMOVA_HUB || [];
-    const listados = state.raw.Listados_base || [];
-    const traslados = state.raw.Traslados || [];
-    const ventas = state.raw.Ventas || [];
-    const usuarios = state.raw.Usuarios || [];
-    const rolesPermisos = state.raw.Roles_Permisos || [];
-
-    // 1. Existencias por parte + propietario + almacén
-    const stockByKey = {};
-    const stockByPart = {};
-    base.forEach((b) => {
-      const np = pick(b, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)', 'Numero_de_parte']);
-      const desc = pick(b, ['Descripción *', 'Descripción']);
-      const cat = pick(b, ['Categoria *', 'Categoría', 'Categoria']);
-      const owner = pick(b, ['PROPIETARIO', 'Propietario']) || 'MOVO9710209P9';
-      const wh = (pick(b, ['ALMACEN', 'Almacén']) || 'AZ').toUpperCase();
-      const avail = num(pick(b, ['CANTIDAD DISPONIBLE *', 'CANTIDAD DISPONIBLE']));
-      if (!np) return;
-
-      const key = `${np}__${owner}`;
-      if (!stockByKey[key]) {
-        stockByKey[key] = { np, desc, cat, owner, AZ: 0, FULL: 0, DEV: 0, total: 0, entradas: [] };
-      }
-      if (wh === 'FULL') stockByKey[key].FULL += avail;
-      else if (wh === 'DEV') stockByKey[key].DEV += avail;
-      else stockByKey[key].AZ += avail;
-      stockByKey[key].total += avail;
-      stockByKey[key].entradas.push(b);
-
-      stockByPart[np] = (stockByPart[np] || 0) + avail;
-    });
-
-    // 2. Números de parte enriquecidos con existencia total
-    const numerosDeParte = partes.map((p) => {
-      const np = pick(p, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']);
-      return {
-        np,
+  function hydrateFromSheetsIfAvailable() {
+    const raw = state.raw;
+    const ops = state.ops;
+    if (raw.Numeros_de_parte && raw.Numeros_de_parte.length > 0) {
+      const sheetParts = raw.Numeros_de_parte.map((p) => ({
+        np: pick(p, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']),
         oem: pick(p, ['OEM NUMBER', 'OEM']) || 'N/A',
         desc: pick(p, ['Descripción *', 'Descripción']),
         cat: pick(p, ['Categoria *', 'Categoría', 'Categoria']),
-        unidad: pick(p, ['Unidad *', 'Unidad']) || 'PZ',
-        existencia: stockByPart[np] || 0,
+        unit: pick(p, ['Unidad *', 'Unidad']) || 'PZA',
         r1: pick(p, ['Ritmo 1M']) || '0',
         r3: pick(p, ['Ritmo 3M']) || '0',
         r6: pick(p, ['Ritmo 6M']) || '0',
         r12: pick(p, ['Ritmo 12M']) || '0'
-      };
-    });
-
-    // 3. Órdenes de compra agrupadas desde Base_inicial_HUB
-    const ordersMap = {};
-    base.forEach((b) => {
-      const oc = pick(b, ['ORDEN DE COMPRA']) || 'SIN-OC';
-      const op = pick(b, ['ORDEN DE PAGO']) || 'N/A';
-      const prov = pick(b, ['PROVEEDOR']);
-      const owner = pick(b, ['PROPIETARIO']);
-      const np = pick(b, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']);
-      const ped = num(pick(b, ['CANTIDAD DE PEDIDO']));
-      const rec = num(pick(b, ['CANTIDAD RECIBIDA']));
-      const costo = num(pick(b, ['COSTO NETO MXN (POR PIEZA)', 'PRECIO']));
-      const etapa = pick(b, ['ETAPA']) || 'Ingresado';
-      if (!ordersMap[oc]) {
-        ordersMap[oc] = { oc, op, prov, owner, partidas: [], autorizadas: 0, pedidas: 0, ingresadas: 0, monto: 0, estado: etapa };
+      })).filter((p) => p.np);
+      if (sheetParts.length) ops.parts = sheetParts;
+    }
+    if (raw.Recetario_OMOVA_HUB && raw.Recetario_OMOVA_HUB.length > 0) {
+      const sheetRecipes = raw.Recetario_OMOVA_HUB.map((r, i) => ({
+        id: i + 1,
+        ...r
+      }));
+      if (sheetRecipes.length) {
+        ops.recipes = sheetRecipes;
+        ops.hubImports = buildHubImportsFromRecipes(sheetRecipes);
       }
-      if (np && !ordersMap[oc].partidas.includes(np)) ordersMap[oc].partidas.push(np);
-      ordersMap[oc].autorizadas += ped;
-      ordersMap[oc].pedidas += ped;
-      ordersMap[oc].ingresadas += etapa === 'Ingresado' ? rec : 0;
-      ordersMap[oc].monto += ped * costo;
-      if (etapa !== 'Ingresado') ordersMap[oc].estado = 'ABIERTA';
-      else if (ordersMap[oc].estado !== 'ABIERTA') ordersMap[oc].estado = 'CONSUMIDA';
-    });
-
-    // 4. Releases (Recepción e Ingresos) agrupados por Pedimento/Importación/OC
-    const releasesMap = {};
-    base.forEach((b, idx) => {
-      const pedimento = pick(b, ['PEDIMENTO']) || `REL-${idx + 1}`;
-      const imp = pick(b, ['IMPORTACION']);
-      const oc = pick(b, ['ORDEN DE COMPRA']) || 'N/A';
-      const owner = pick(b, ['PROPIETARIO']);
-      const prov = pick(b, ['PROVEEDOR']);
-      const np = pick(b, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']);
-      const ped = num(pick(b, ['CANTIDAD DE PEDIDO']));
-      const rec = num(pick(b, ['CANTIDAD RECIBIDA']));
-      const etapa = pick(b, ['ETAPA']) || 'Ingresado';
-      const key = `${oc}__${pedimento}`;
-      if (!releasesMap[key]) {
-        releasesMap[key] = {
-          release: imp && imp !== 'N/A' ? `IMP-${imp} (${pedimento})` : `REL-${pedimento}`,
-          oc, owner, prov, partidas: [], pedidas: 0, ingresadas: 0, pendientes: 0, etapa
-        };
-      }
-      if (np && !releasesMap[key].partidas.includes(np)) releasesMap[key].partidas.push(np);
-      releasesMap[key].pedidas += ped;
-      if (etapa === 'Ingresado') releasesMap[key].ingresadas += rec;
-      else releasesMap[key].pendientes += ped;
-    });
-
-    // 5. Movimientos (Kardex derivado de Base_inicial + Traslados + Ventas)
-    const movimientos = [];
-    let movId = 1;
-    base.forEach((b, idx) => {
-      const np = pick(b, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']);
-      const desc = pick(b, ['Descripción *', 'Descripción']);
-      const rec = num(pick(b, ['CANTIDAD RECIBIDA']));
-      const avail = num(pick(b, ['CANTIDAD DISPONIBLE *', 'CANTIDAD DISPONIBLE']));
-      const owner = pick(b, ['PROPIETARIO']);
-      const wh = pick(b, ['ALMACEN']) || 'AZ';
-      const fecha = pick(b, ['FECHA RECEPCIÓN FISICA *', 'FECHA RECEPCIÓN FISICA']);
-      const oc = pick(b, ['ORDEN DE COMPRA']);
-      const etapa = pick(b, ['ETAPA']) || 'Ingresado';
-      if (etapa === 'Ingresado') {
-        movimientos.push({
-          id: `MOV-${String(movId++).padStart(4, '0')}`,
-          fecha: fecha || '2026-10-01',
-          tipo: 'INGRESO',
-          np, desc,
-          entrada: `ENT-${String(idx + 1).padStart(4, '0')}`,
-          owner, wh,
-          cantidad: `+${rec}`,
-          saldo: avail,
-          origen: oc || 'Base inicial'
-        });
-      }
-    });
-    traslados.forEach((t) => {
-      movimientos.push({
-        id: `MOV-${String(movId++).padStart(4, '0')}`,
-        fecha: pick(t, ['Fecha']),
-        tipo: 'TRASLADO',
-        np: pick(t, ['Numero_de_parte']),
-        desc: `${pick(t, ['De'])} → ${pick(t, ['A'])}`,
-        entrada: pick(t, ['Entradas']),
-        owner: 'MOVO9710209P9',
-        wh: `${pick(t, ['De'])}→${pick(t, ['A'])}`,
-        cantidad: pick(t, ['Piezas']),
-        saldo: '—',
-        origen: pick(t, ['Traslado'])
-      });
-    });
-
-    // 6. Componentes de Recetas parseados desde Recetario_OMOVA_HUB
-    const componentes = [];
-    let compId = 1;
-    recetario.forEach((r) => {
-      const idOmova = pick(r, ['ID_Omova']);
-      const recetaStr = pick(r, ['RECETA']);
-      const parts = recetaStr.split(/\||\n/).map((s) => s.trim()).filter(Boolean);
-      parts.forEach((p, idx) => {
-        const [clave, cant] = p.split(',').map((x) => x.trim());
-        if (!clave) return;
-        componentes.push({
-          id: compId++,
-          receta: idOmova,
-          slot: `Slot ${idx + 1}`,
-          indice: idx + 1,
-          clave: clave.split('-')[0] || 'COMP',
-          codigo: clave,
-          cantidad: cant || '1',
-          orden: idx + 1
+    }
+    if (raw.Base_inicial_HUB && raw.Base_inicial_HUB.length > 0) {
+      const sheetEntries = [];
+      raw.Base_inicial_HUB.forEach((b, idx) => {
+        const np = pick(b, ['Número de parte (clave Omova) *', 'Número de parte (clave Omova)']);
+        if (!np) return;
+        const wh = (pick(b, ['ALMACEN']) || 'AZ').toUpperCase();
+        const avail = num(pick(b, ['CANTIDAD DISPONIBLE *', 'CANTIDAD DISPONIBLE']));
+        const cost = num(pick(b, ['COSTO NETO MXN (POR PIEZA)', 'PRECIO']));
+        const rec = num(pick(b, ['CANTIDAD RECIBIDA'])) || avail;
+        sheetEntries.push({
+          id: idx + 1,
+          entryNumber: `ENT-${pad(idx + 1, 6)}`,
+          np,
+          owner: pick(b, ['PROPIETARIO']) || 'MOVO9710209P9',
+          oc: pick(b, ['ORDEN DE COMPRA']) || 'OC-000001',
+          releaseNumber: `REL-${pad(idx + 1, 6)}`,
+          supplier: pick(b, ['PROVEEDOR']) || 'LIYUN TRANSMISSION PARTS',
+          pedimento: pick(b, ['PEDIMENTO']) || 'N/A',
+          receivedAt: pick(b, ['FECHA RECEPCIÓN FISICA *', 'FECHA RECEPCIÓN FISICA']) || '2026-11-24',
+          condition: pick(b, ['CONDICION']) || 'Nuevo',
+          costMxn: cost,
+          costUsd: +(cost / 20).toFixed(2),
+          qtyInitial: rec,
+          stock: {
+            AZ: wh === 'AZ' ? avail : 0,
+            FULL: wh === 'FULL' ? avail : 0,
+            DEV: wh === 'DEV' ? avail : 0
+          }
         });
       });
-    });
-
-    const roles = rolesPermisos.filter((r) => (pick(r, ['Tipo']) || '').toLowerCase() === 'rol');
-    const permisos = rolesPermisos.filter((r) => (pick(r, ['Tipo']) || '').toLowerCase() === 'permiso');
-
-    state.derived = {
-      numerosDeParte,
-      existencias: Object.values(stockByKey),
-      ordenes: Object.values(ordersMap),
-      releases: Object.values(releasesMap),
-      movimientos,
-      recetas: recetario,
-      componentes,
-      listados,
-      traslados,
-      ventas,
-      usuarios,
-      roles,
-      permisos
-    };
+      if (sheetEntries.length) {
+        ops.entries = sheetEntries;
+        ops.seq.ent = sheetEntries.length;
+      }
+    }
+    saveOps();
   }
 
   async function sync(customSheetId) {
-    if (customSheetId) {
-      setSheetId(customSheetId);
-    }
+    if (customSheetId) setSheetId(customSheetId);
     const sheetId = getSheetId();
     state.sheetId = sheetId;
     state.status = 'loading';
@@ -361,46 +1043,754 @@
 
     try {
       const results = await Promise.all(
-        TABS.map((tab) =>
-          fetchTabJsonp(sheetId, tab).then((rows) => ({ tab, rows }))
-        )
+        TABS.map((tab) => fetchTabJsonp(sheetId, tab).then((rows) => ({ tab, rows })))
       );
       results.forEach(({ tab, rows }) => {
         state.raw[tab] = rows;
       });
-      computeDerived();
+      hydrateFromSheetsIfAvailable();
       state.status = 'connected';
       state.lastSync = new Date();
       state.error = null;
     } catch (err) {
-      state.status = 'error';
+      state.status = 'local';
       state.error = err.message || String(err);
-      computeDerived();
     }
     notify();
     return state;
   }
 
-  const listeners = [];
-  function subscribe(fn) {
-    listeners.push(fn);
-  }
-  function notify() {
-    listeners.forEach((fn) => {
-      try { fn(state); } catch (e) { console.error(e); }
+  // ---------- Operaciones Mutables del HUB ----------
+  function addMovement(m) {
+    state.ops.seq.mov += 1;
+    state.ops.movements.unshift({
+      id: `MOV-${pad(state.ops.seq.mov, 4)}`,
+      date: nowIsoFull(),
+      user: 'GOD',
+      condition: 'Nuevo',
+      ...m
     });
   }
+
+  function consumeFifo(np, owner, wh, qtyNeeded) {
+    let remaining = qtyNeeded;
+    const allocations = [];
+    const candidates = [...state.ops.entries]
+      .filter((e) => e.np === np && (!owner || e.owner === owner) && num(e.stock[wh]) > 0)
+      .sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)) || a.id - b.id);
+
+    for (const e of candidates) {
+      if (remaining <= 0) break;
+      const avail = num(e.stock[wh]);
+      const take = Math.min(avail, remaining);
+      if (take > 0) {
+        e.stock[wh] = avail - take;
+        remaining -= take;
+        allocations.push({
+          entryId: e.id,
+          entryNumber: e.entryNumber,
+          np: e.np,
+          qty: take,
+          oc: e.oc,
+          releaseNumber: e.releaseNumber,
+          supplier: e.supplier,
+          pedimento: e.pedimento,
+          receivedAt: e.receivedAt,
+          unitCostMxn: e.costMxn,
+          balanceAfter: e.stock[wh]
+        });
+      }
+    }
+    return { ok: remaining === 0, taken: qtyNeeded - remaining, remaining, allocations };
+  }
+
+  const actions = {
+    // 1. Listados base
+    addListing(tab, payload) {
+      const ops = state.ops;
+      if (tab === 'Entidades fiscales') {
+        ops.fiscalEntities.push({ id: Date.now(), rfc: payload.col1.toUpperCase(), name: payload.col2, relationship: payload.col3 || 'own', active: true });
+      } else if (tab === 'Proveedores') {
+        ops.suppliers.push({ id: Date.now(), taxId: payload.col1.toUpperCase(), name: payload.col2, origin: payload.col3 || 'Nacional', terms: payload.col4 || 'Contado', active: true });
+      } else if (tab === 'Almacenes') {
+        ops.warehouses.push({ id: Date.now(), code: payload.col1.toUpperCase(), name: payload.col2, active: true });
+      } else if (tab === 'Números de importación') {
+        ops.importNumbers.push({ id: Date.now(), number: payload.col1.toUpperCase(), pedimento: payload.col2, description: payload.col3, active: true });
+      }
+      saveOps();
+      notify();
+    },
+    toggleListing(tab, id) {
+      const list = tab === 'Entidades fiscales' ? state.ops.fiscalEntities : tab === 'Proveedores' ? state.ops.suppliers : tab === 'Almacenes' ? state.ops.warehouses : state.ops.importNumbers;
+      const item = list.find((x) => x.id === id);
+      if (item) item.active = !item.active;
+      saveOps();
+      notify();
+    },
+    updateListing(tab, id, payload) {
+      const list = tab === 'Entidades fiscales' ? state.ops.fiscalEntities : tab === 'Proveedores' ? state.ops.suppliers : tab === 'Almacenes' ? state.ops.warehouses : state.ops.importNumbers;
+      const item = list.find((x) => x.id === id);
+      if (!item) return;
+      Object.assign(item, payload);
+      saveOps();
+      notify();
+    },
+    deleteListing(tab, id) {
+      const key = tab === 'Entidades fiscales' ? 'fiscalEntities' : tab === 'Proveedores' ? 'suppliers' : tab === 'Almacenes' ? 'warehouses' : 'importNumbers';
+      state.ops[key] = state.ops[key].filter((x) => x.id !== id);
+      saveOps();
+      notify();
+    },
+
+    // 2. Números de parte
+    savePart(partData, isEdit) {
+      const idx = state.ops.parts.findIndex((p) => p.np === partData.np);
+      if (isEdit && idx >= 0) {
+        state.ops.parts[idx] = { ...state.ops.parts[idx], ...partData };
+      } else if (idx >= 0) {
+        return { ok: false, error: `Ya existe el número de parte ${partData.np}.` };
+      } else {
+        state.ops.parts.unshift({ r1: '0', r3: '0', r6: '0', r12: '0', ...partData });
+      }
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    deletePart(np) {
+      state.ops.parts = state.ops.parts.filter((p) => p.np !== np);
+      saveOps();
+      notify();
+    },
+    importPartsRows(rows) {
+      let added = 0;
+      let updated = 0;
+      rows.forEach((r) => {
+        if (!r.np) return;
+        const idx = state.ops.parts.findIndex((p) => p.np === r.np);
+        if (idx >= 0) {
+          state.ops.parts[idx] = { ...state.ops.parts[idx], ...r };
+          updated++;
+        } else {
+          state.ops.parts.push({ r1: '0', r3: '0', r6: '0', r12: '0', ...r });
+          added++;
+        }
+      });
+      saveOps();
+      notify();
+      return { added, updated };
+    },
+
+    // 3. Órdenes y releases
+    createOrder({ withOc, withOp, supplier, owner, notes, lines }) {
+      if (!withOc && !withOp) return { ok: false, error: 'Marca al menos OC u OP.' };
+      if (!lines || !lines.length) return { ok: false, error: 'Agrega al menos una partida.' };
+      let oc = '';
+      let op = '';
+      if (withOc) { state.ops.seq.oc += 1; oc = `OC-${pad(state.ops.seq.oc, 6)}`; }
+      if (withOp) { state.ops.seq.op += 1; op = `OP-${pad(state.ops.seq.op, 6)}`; }
+      const supObj = state.ops.suppliers.find((s) => s.name === supplier);
+      state.ops.orders.unshift({
+        id: Date.now(),
+        oc: oc || op,
+        op: oc ? op : '',
+        supplier: supplier || 'Sin proveedor previsto',
+        supplierOrigin: supObj ? supObj.origin : 'Nacional',
+        owner: owner || 'MOVO9710209P9',
+        status: 'ABIERTA',
+        notes: notes || '',
+        closedReason: '',
+        lines: lines.map((l) => ({
+          np: l.np,
+          authorized: num(l.authorized),
+          costMxn: num(l.costMxn),
+          ordered: 0,
+          closedShort: 0
+        }))
+      });
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    assignOrderNumber(orderId, type) {
+      const o = state.ops.orders.find((x) => x.id === orderId);
+      if (!o) return;
+      if (type === 'oc' && !String(o.oc).startsWith('OC-')) {
+        state.ops.seq.oc += 1;
+        o.oc = `OC-${pad(state.ops.seq.oc, 6)}`;
+      }
+      if (type === 'op' && !o.op) {
+        state.ops.seq.op += 1;
+        o.op = `OP-${pad(state.ops.seq.op, 6)}`;
+      }
+      saveOps();
+      notify();
+    },
+    amendOrder(orderId, newLines) {
+      const o = state.ops.orders.find((x) => x.id === orderId);
+      if (!o) return;
+      newLines.forEach((l) => {
+        o.lines.push({ np: l.np, authorized: num(l.authorized), costMxn: num(l.costMxn), ordered: 0, closedShort: 0 });
+      });
+      saveOps();
+      notify();
+    },
+    createRelease(orderId, { supplier, importNumber, confirmedAt, lineQtys }) {
+      const o = state.ops.orders.find((x) => x.id === orderId);
+      if (!o) return { ok: false, error: 'Orden no encontrada.' };
+      const supObj = state.ops.suppliers.find((s) => s.name === supplier);
+      const impObj = state.ops.importNumbers.find((i) => i.number === importNumber);
+      const relLines = [];
+      lineQtys.forEach((lq) => {
+        const line = o.lines.find((x) => x.np === lq.np);
+        const qty = num(lq.qty);
+        if (line && qty > 0) {
+          line.ordered += qty;
+          relLines.push({ np: line.np, ordered: qty, ingressed: 0, costMxn: line.costMxn });
+        }
+      });
+      if (!relLines.length) return { ok: false, error: 'Indica al menos 1 pieza para el release.' };
+
+      state.ops.seq.rel += 1;
+      state.ops.releases.unshift({
+        id: Date.now(),
+        number: `REL-${pad(state.ops.seq.rel, 6)}`,
+        oc: o.oc,
+        owner: o.owner,
+        supplier,
+        supplierOrigin: supObj ? supObj.origin : 'Nacional',
+        importNumber: supObj && supObj.origin === 'Internacional' ? (importNumber || '') : '',
+        pedimento: impObj ? impObj.pedimento : '',
+        invoiceFolio: '',
+        confirmedAt: confirmedAt || todayIso(),
+        arrivedAt: '',
+        warehouse: 'AZ',
+        stage: 'to_receive',
+        closedWithShortage: false,
+        lines: relLines
+      });
+
+      const allOrdered = o.lines.every((l) => l.ordered + l.closedShort >= l.authorized);
+      o.status = allOrdered ? 'CONSUMIDA' : 'PARCIAL';
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    closeOrder(orderId, reason) {
+      const o = state.ops.orders.find((x) => x.id === orderId);
+      if (!o) return;
+      o.lines.forEach((l) => {
+        const pending = Math.max(0, l.authorized - l.ordered);
+        l.closedShort += pending;
+      });
+      o.status = 'CERRADA';
+      o.closedReason = reason;
+      saveOps();
+      notify();
+    },
+    deleteOrder(orderId) {
+      state.ops.orders = state.ops.orders.filter((o) => o.id !== orderId);
+      saveOps();
+      notify();
+    },
+
+    // 4. Recepción de material e Ingresos
+    receiveRelease(releaseId, { warehouse, arrivedAt, pedimento, invoiceFolio, closeWithShortage }) {
+      const r = state.ops.releases.find((x) => x.id === releaseId);
+      if (!r) return;
+      r.warehouse = warehouse || 'AZ';
+      r.arrivedAt = arrivedAt || todayIso();
+      if (pedimento) r.pedimento = pedimento;
+      if (invoiceFolio) r.invoiceFolio = invoiceFolio;
+      r.closedWithShortage = !!closeWithShortage;
+      r.stage = 'to_ingress';
+      saveOps();
+      notify();
+    },
+    ingressRelease(releaseId, items) {
+      const r = state.ops.releases.find((x) => x.id === releaseId);
+      if (!r) return;
+      items.forEach((it) => {
+        const q = num(it.qty);
+        if (q <= 0) return;
+        const line = r.lines.find((l) => l.np === it.np);
+        if (line) line.ingressed += q;
+        state.ops.seq.ent += 1;
+        const entryNumber = `ENT-${pad(state.ops.seq.ent, 6)}`;
+        const wh = it.warehouse || r.warehouse || 'AZ';
+        const stock = { AZ: 0, FULL: 0, DEV: 0 };
+        stock[wh] = q;
+        const costMxn = num(it.costMxn);
+        state.ops.entries.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          entryNumber,
+          np: it.np,
+          owner: r.owner,
+          oc: r.oc,
+          releaseNumber: r.number,
+          supplier: r.supplier,
+          pedimento: r.pedimento || r.invoiceFolio || 'N/A',
+          receivedAt: r.arrivedAt || todayIso(),
+          condition: it.condition || 'Nuevo',
+          costMxn,
+          costUsd: +(costMxn / 20).toFixed(2),
+          qtyInitial: q,
+          stock
+        });
+        addMovement({
+          type: 'INGRESO',
+          np: it.np,
+          entryNumber,
+          owner: r.owner,
+          wh,
+          qty: q,
+          balanceBefore: 0,
+          balanceAfter: q,
+          origin: r.number,
+          condition: it.condition || 'Nuevo',
+          supplier: r.supplier,
+          reason: 'Ingreso a stock desde recepción'
+        });
+      });
+      r.stage = 'complete';
+      saveOps();
+      notify();
+    },
+    historicIngress({ owner, supplier, np, qty, warehouse, condition, costMxn, pedimento, date }) {
+      const q = num(qty);
+      state.ops.seq.rel += 1;
+      const relNum = `REL-H${pad(state.ops.seq.rel, 5)}`;
+      state.ops.releases.unshift({
+        id: Date.now(),
+        number: relNum,
+        oc: 'CARGA-HIST',
+        owner,
+        supplier: supplier || 'Histórico',
+        supplierOrigin: 'Nacional',
+        importNumber: '',
+        pedimento: pedimento || 'HISTÓRICO',
+        invoiceFolio: pedimento || 'HISTÓRICO',
+        confirmedAt: date || todayIso(),
+        arrivedAt: date || todayIso(),
+        warehouse,
+        stage: 'complete',
+        closedWithShortage: false,
+        lines: [{ np, ordered: q, ingressed: q, costMxn: num(costMxn) }]
+      });
+      state.ops.seq.ent += 1;
+      const entryNumber = `ENT-${pad(state.ops.seq.ent, 6)}`;
+      const stock = { AZ: 0, FULL: 0, DEV: 0 };
+      stock[warehouse] = q;
+      state.ops.entries.push({
+        id: Date.now() + 1,
+        entryNumber,
+        np,
+        owner,
+        oc: 'CARGA-HIST',
+        releaseNumber: relNum,
+        supplier: supplier || 'Histórico',
+        pedimento: pedimento || 'HISTÓRICO',
+        receivedAt: date || todayIso(),
+        condition: condition || 'Nuevo',
+        costMxn: num(costMxn),
+        costUsd: +(num(costMxn) / 20).toFixed(2),
+        qtyInitial: q,
+        stock
+      });
+      addMovement({
+        type: 'CARGA INICIAL',
+        np,
+        entryNumber,
+        owner,
+        wh: warehouse,
+        qty: q,
+        balanceBefore: 0,
+        balanceAfter: q,
+        origin: relNum,
+        condition: condition || 'Nuevo',
+        supplier: supplier || 'Histórico',
+        reason: 'Carga histórica directa'
+      });
+      saveOps();
+      notify();
+    },
+    updateEntry(entryId, { condition, costUsd }) {
+      const e = state.ops.entries.find((x) => x.id === entryId);
+      if (!e) return;
+      e.condition = condition;
+      e.costUsd = num(costUsd);
+      e.costMxn = +(num(costUsd) * 20).toFixed(2);
+      saveOps();
+      notify();
+    },
+
+    // 5. Traslados
+    createTransfer({ np, from, to, qty, owner, reason }) {
+      const q = num(qty);
+      if (from === to) return { ok: false, error: 'El almacén origen y destino no pueden ser iguales.' };
+      if (q <= 0) return { ok: false, error: 'Cantidad inválida.' };
+      const res = consumeFifo(np, owner, from, q);
+      if (!res.ok) {
+        // Revertir si faltó stock
+        res.allocations.forEach((a) => {
+          const e = state.ops.entries.find((x) => x.id === a.entryId);
+          if (e) e.stock[from] += a.qty;
+        });
+        return { ok: false, error: `Existencia insuficiente en ${from} para ${np}.` };
+      }
+      res.allocations.forEach((a) => {
+        const e = state.ops.entries.find((x) => x.id === a.entryId);
+        if (e) e.stock[to] = num(e.stock[to]) + a.qty;
+      });
+      state.ops.seq.tr += 1;
+      const code = `TR-${pad(state.ops.seq.tr, 6)}`;
+      state.ops.transfers.unshift({
+        id: Date.now(),
+        code,
+        date: nowIsoFull().slice(0, 16),
+        np,
+        owner: owner || (res.allocations[0] && res.allocations[0].owner) || 'MOVO9710209P9',
+        from,
+        to,
+        qty: q,
+        entriesText: res.allocations.map((a) => `${a.entryNumber} (${a.qty})`).join(', '),
+        allocations: res.allocations.map((a) => ({ entryNumber: a.entryNumber, qty: a.qty })),
+        reason,
+        user: 'GOD',
+        cancelled: false
+      });
+      res.allocations.forEach((a) => {
+        addMovement({
+          type: 'TRASLADO',
+          np,
+          entryNumber: a.entryNumber,
+          owner: owner || 'MOVO9710209P9',
+          wh: `${from} → ${to}`,
+          qty: -a.qty,
+          balanceBefore: a.balanceAfter + a.qty,
+          balanceAfter: a.balanceAfter,
+          origin: code,
+          supplier: a.supplier,
+          reason
+        });
+      });
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    cancelTransfer(transferId) {
+      const tr = state.ops.transfers.find((t) => t.id === transferId);
+      if (!tr || tr.cancelled) return;
+      (tr.allocations || []).forEach((a) => {
+        const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
+        if (e) {
+          const before = num(e.stock[tr.to]);
+          e.stock[tr.to] = Math.max(0, before - a.qty);
+          e.stock[tr.from] = num(e.stock[tr.from]) + a.qty;
+          addMovement({
+            type: 'CANCELACIÓN',
+            np: tr.np,
+            entryNumber: a.entryNumber,
+            owner: tr.owner,
+            wh: `${tr.to} → ${tr.from}`,
+            qty: a.qty,
+            balanceBefore: num(e.stock[tr.from]) - a.qty,
+            balanceAfter: num(e.stock[tr.from]),
+            origin: tr.code,
+            supplier: e.supplier,
+            reason: `Cancelación de traslado ${tr.code}`
+          });
+        }
+      });
+      tr.cancelled = true;
+      saveOps();
+      notify();
+    },
+
+    // 6. Omova Hub imports
+    uploadHubImport(fileName, rawRecipes) {
+      const built = buildHubRowsFromRecipes(rawRecipes);
+      state.ops.seq.imp += 1;
+      const newImp = {
+        id: state.ops.seq.imp,
+        fileName,
+        status: 'validated',
+        uploadedBy: 'GOD',
+        createdAt: nowIsoFull(),
+        finishedAt: '',
+        totalRows: built.rows.length,
+        validRows: built.rows.filter((x) => x.errorsCount === 0).length,
+        invalidRows: built.rows.filter((x) => x.errorsCount > 0).length,
+        withWarningRows: built.rows.filter((x) => x.warningsCount > 0).length,
+        errorsCount: built.issues.filter((x) => x.severity === 'error').length,
+        warningsCount: built.issues.filter((x) => x.severity === 'warning').length,
+        rows: built.rows,
+        issues: built.issues,
+        rawRecipes
+      };
+      state.ops.hubImports.unshift(newImp);
+      saveOps();
+      notify();
+      return newImp;
+    },
+    confirmHubImport(importId) {
+      const imp = state.ops.hubImports.find((i) => i.id === importId);
+      if (!imp || imp.status === 'confirmed') return false;
+      imp.status = 'confirmed';
+      imp.finishedAt = nowIsoFull();
+      if (imp.rawRecipes && imp.rawRecipes.length) {
+        state.ops.recipes = imp.rawRecipes.map((r, i) => ({ id: i + 1, ...r }));
+      }
+      saveOps();
+      notify();
+      return true;
+    },
+    addInitialImportLog(fileName, type, rows) {
+      state.ops.initialImports.unshift({
+        id: Date.now(),
+        fileName,
+        type,
+        status: 'VALIDADO',
+        rows,
+        date: nowIsoFull().slice(0, 16)
+      });
+      saveOps();
+      notify();
+    },
+
+    // 7. Ventas
+    createSale({ channel, channelLabel, ownerId, number, full, deliveryDate, deliveryTime, pubs }) {
+      const ownerObj = state.ops.fiscalEntities.find((f) => f.id === Number(ownerId)) || state.ops.fiscalEntities[0];
+      const items = [];
+      for (const pub of pubs) {
+        const cleanPub = String(pub || '').trim();
+        if (!cleanPub) continue;
+        const match = state.ops.recipes.find((r) =>
+          String(r['#_Publicación_ML'] || '').toLowerCase() === cleanPub.toLowerCase() ||
+          String(r['#_ASIN_AMZ'] || '').toLowerCase() === cleanPub.toLowerCase() ||
+          String(r.ID_Web_AFZ || '').toLowerCase() === cleanPub.toLowerCase() ||
+          String(r.ID_Omova || '').toLowerCase() === cleanPub.toLowerCase()
+        ) || state.ops.recipes[0];
+        const comps = parseRecipeComponents(match ? match.RECETA : 'OMF-006, 1').map((c) => ({
+          np: c.codigo,
+          qty: num(c.cantidad) || 1,
+          scanned: 0
+        }));
+        items.push({
+          pubCode: cleanPub,
+          idOmova: match ? match.ID_Omova : 'KFT-0001',
+          classification: match ? match.Clasificación_Producto : 'KF',
+          title: match ? `${match.Clasificación_Producto} ${match.Marca_Auto} ${match.Modelo_Auto} (${match.Transmisión})` : `Publicación ${cleanPub}`,
+          price: match ? num(match.Precio_lista) : 950,
+          components: comps
+        });
+      }
+      if (!items.length) return { ok: false, error: 'Agrega al menos una publicación válida.' };
+      state.ops.seq.sale += 1;
+      state.ops.sales.unshift({
+        id: state.ops.seq.sale,
+        number: String(number).trim(),
+        channel,
+        channelLabel,
+        ownerId: ownerObj ? ownerObj.id : 1,
+        owner: ownerObj ? ownerObj.rfc : 'MOVO9710209P9',
+        full: channel === 'mercado_libre' && !!full,
+        loadedAt: nowDisplay(),
+        deliveryAt: `${deliveryDate.slice(5)} · ${deliveryTime}`,
+        deliveryRaw: `${deliveryDate} ${deliveryTime}`,
+        status: 'loaded',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items
+      });
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    sendSalesToFulfillment(ids) {
+      state.ops.sales.forEach((s) => {
+        if (ids.includes(s.id) && s.status === 'loaded') {
+          s.status = s.full ? 'fulfilled' : 'in_fulfillment';
+          if (s.full) {
+            s.printed = true;
+            s.reviewStatus = 'authorized';
+          }
+        }
+      });
+      saveOps();
+      notify();
+    },
+    cancelSales(ids, reason) {
+      state.ops.sales.forEach((s) => {
+        if (ids.includes(s.id)) {
+          s.status = 'cancelled';
+          s.reportType = 'cancelled';
+          s.reportNote = reason;
+        }
+      });
+      saveOps();
+      notify();
+    },
+    deleteSale(id) {
+      state.ops.sales = state.ops.sales.filter((s) => s.id !== id);
+      saveOps();
+      notify();
+    },
+    markPrinted(ids) {
+      state.ops.sales.forEach((s) => {
+        if (ids.includes(s.id)) s.printed = true;
+      });
+      saveOps();
+      notify();
+    },
+    confirmFulfillment(saleId, itemsWithScans) {
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      if (!s) return;
+      s.items = itemsWithScans;
+      s.status = 'fulfilled';
+      s.pendingStock = false;
+      s.reviewStatus = 'pending';
+      saveOps();
+      notify();
+    },
+    reportFulfillmentIssue(saleId, type, note) {
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      if (!s) return;
+      if (type === 'out_of_stock') {
+        s.pendingStock = true;
+        s.reportType = 'out_of_stock';
+        s.reportNote = note || 'Sin stock físico';
+      } else {
+        s.status = 'cancelled';
+        s.reportType = 'cancelled';
+        s.reportNote = note;
+      }
+      saveOps();
+      notify();
+    },
+    setSaleReview(ids, decision) {
+      state.ops.sales.forEach((s) => {
+        if (ids.includes(s.id) && !s.exited) {
+          s.reviewStatus = decision;
+        }
+      });
+      saveOps();
+      notify();
+    },
+    exitSalesFromWarehouse(ids) {
+      const errors = [];
+      ids.forEach((id) => {
+        const s = state.ops.sales.find((x) => x.id === id);
+        if (!s || s.exited || s.reviewStatus !== 'authorized') return;
+        const wh = s.full ? 'FULL' : 'AZ';
+        const allocs = [];
+        for (const it of s.items) {
+          for (const c of it.components) {
+            const res = consumeFifo(c.np, s.owner, wh, c.qty);
+            allocs.push(...res.allocations);
+            res.allocations.forEach((a) => {
+              addMovement({
+                type: 'VENTA',
+                np: c.np,
+                entryNumber: a.entryNumber,
+                owner: s.owner,
+                wh,
+                qty: -a.qty,
+                balanceBefore: a.balanceAfter + a.qty,
+                balanceAfter: a.balanceAfter,
+                origin: s.number,
+                supplier: a.supplier,
+                reason: `Salida de almacén por venta ${s.number}`
+              });
+            });
+            if (!res.ok) errors.push(`${s.number}: falta stock de ${c.np} en ${wh}`);
+          }
+        }
+        s.exited = true;
+        s.exitedAt = nowIsoFull().slice(0, 16);
+        s.exitedWarehouse = wh;
+        s.allocations = allocs;
+      });
+      saveOps();
+      notify();
+      return errors;
+    },
+    returnSale(saleId, reason) {
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      if (!s || !s.exited || s.returned) return;
+      (s.allocations || []).forEach((a) => {
+        const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
+        if (e) {
+          const before = num(e.stock.DEV);
+          e.stock.DEV = before + a.qty;
+          addMovement({
+            type: 'DEVOLUCIÓN',
+            np: a.np,
+            entryNumber: a.entryNumber,
+            owner: s.owner,
+            wh: 'DEV',
+            qty: a.qty,
+            balanceBefore: before,
+            balanceAfter: e.stock.DEV,
+            origin: s.number,
+            supplier: e.supplier,
+            reason
+          });
+        }
+      });
+      s.returned = true;
+      s.returnReason = reason;
+      saveOps();
+      notify();
+    },
+
+    // 8. Recursos Nova (CRUD en prototipo)
+    createNovaRecord(resource, payload) {
+      if (resource === 'recipes') {
+        state.ops.recipes.unshift({ id: Date.now(), ...payload });
+      } else if (resource === 'users') {
+        state.ops.users.unshift({ id: state.ops.users.length + 1, fechaRegistro: todayIso(), nivel: 'Sin nivel', descuento: '0%', ...payload });
+      } else if (resource === 'roles') {
+        state.ops.roles.unshift({ id: state.ops.roles.length + 1, createdAt: nowIsoFull(), updatedAt: nowIsoFull(), permissionsCount: 0, ...payload });
+      } else if (resource === 'permissions') {
+        state.ops.permissions.unshift({ id: state.ops.permissions.length + 1, createdAt: nowIsoFull(), updatedAt: nowIsoFull(), ...payload });
+      }
+      saveOps();
+      notify();
+    },
+    deleteNovaRecord(resource, id) {
+      if (resource === 'recipes') state.ops.recipes = state.ops.recipes.filter((r) => String(r.id) !== String(id));
+      if (resource === 'users') state.ops.users = state.ops.users.filter((r) => String(r.id) !== String(id));
+      if (resource === 'roles') state.ops.roles = state.ops.roles.filter((r) => String(r.id) !== String(id));
+      if (resource === 'permissions') state.ops.permissions = state.ops.permissions.filter((r) => String(r.id) !== String(id));
+      saveOps();
+      notify();
+    }
+  };
+
+  computeDerived();
 
   global.HubDB = {
     DEFAULT_SHEET_ID,
     TABS,
     state,
+    actions,
     getSheetId,
     setSheetId,
     getSheetUrl,
     sync,
+    resetDemoData,
     subscribe,
     pick,
-    num
+    num,
+    parseRecipeComponents
   };
 })(window);

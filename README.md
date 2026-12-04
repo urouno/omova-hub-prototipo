@@ -1,16 +1,16 @@
-# Omova HUB — Prototipo Visual (HTML + CSS + Google Sheets)
+# Omova HUB — Prototipo Visual 1:1
 
-Réplica visual fiel en HTML y CSS de los módulos inherentes a **Omova HUB** (incluyendo **Usuarios, Roles y Permisos**), diseñada para hacer pruebas rápidas y solicitar cambios desde la nube.
+Réplica visual y funcional 1:1 de **Omova HUB** (`omova-comercializadora.com`), lista para pruebas de operación, validación de flujos y referencia de diseño.
 
-## Pantallas incluidas (20 módulos + Panel de Control)
-- **Omova Hub:** herramienta principal (`Omova Hub`) y recursos (`Recetas`, `Componentes`, `Importaciones`, `Errores`)
-- **Inventario:** `Listados base` (4 pestañas), `Números de parte`, `Movimientos`, `Carga inicial`, `Órdenes y releases`, `Recepción de material`, `Ingresos`, `Existencias`, `Traslados`
-- **Ventas:** `Cargar ventas`, `Panel de surtido`, `Ver ventas`
-- **Accesos:** `Usuarios`, `Roles`, `Permisos`
+## Estructura replicada 1:1
+- **Barra lateral izquierda completa (`220px`):** `Panel de Control`, `Recursos` (los 10 grupos desplegables en el mismo orden, con los módulos externos marcados únicamente como referencia visual), `Productos` (referencia), `Inventario` (9 pantallas funcionales), `Omova Hub` (herramienta principal), `Ventas` (3 pantallas funcionales), `Carrito de Compra` (referencia), `Políticas de Privacidad` (referencia) y acceso WhatsApp (referencia).
+- **Barra superior (`60px`):** enlace `OMOVA`, buscador global (`/`), etiqueta `Sin nivel`, carrito y menú de usuario `GOD`.
+- **Pantallas funcionales del HUB:**
+  - `Omova Hub` (`/omova-hub`): carga y validación de recetarios `.xlsx`, 7 tarjetas de resumen, corroboración de 11 columnas, detalle de fila con cabecera + receta y componentes, tabla de issues y descarga CSV, e historial de importaciones.
+  - `Inventario`: `Listados base` (4 pestañas), `Números de parte` (alta, edición, importación/descarga `.xlsx`), `Movimientos` (kardex con detalle y trazabilidad), `Carga inicial` (vista previa de encabezados `.xlsx`), `Órdenes y releases` (OC/OP automáticas, ampliar, releases con importación, cierre), `Recepción de material`, `Ingresos` (ingreso a stock y carga histórica), `Existencias` (FIFO con etiqueta *Primera para tomar* y modal *Trazabilidad* de 5 pasos) y `Traslados` (con cancelación).
+  - `Ventas`: `Cargar ventas` (5 canales, switch *Full*, envío a surtido y cancelación), `Panel de surtido` (selector QZ Tray, impresión de comandas, escaneo y reporte), `Ver ventas` (revisión, drawer *Ver detalle*, salida FIFO de almacén, *Trazabilidad* y *Devolución* a `DEV`).
+  - `Recursos Nova del HUB`: `Recetas`, `Componentes`, `Importaciones`, `Errores`, `Usuarios`, `Roles` y `Permisos`.
 
-## Base de datos en Google Sheets (sin datos fijos en el HTML)
-Toda la información se lee en vivo desde Google Sheets usando las 3 plantillas oficiales (`Numeros_de_parte`, `Base_inicial_HUB` y `Recetario_OMOVA_HUB`) más las pestañas operativas (`Listados_base`, `Traslados`, `Ventas`, `Usuarios`, `Roles_Permisos`).
-
-- **Hoja de cálculo:** `https://docs.google.com/spreadsheets/d/1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY/edit`
-- Para que el prototipo en GitHub Pages lea los datos en vivo, asegúrate de compartir la hoja como **Cualquier persona con el enlace (Lector)**.
-- También puedes cambiar de hoja desde el botón **Google Sheets** en la barra superior o pasando `?sheet=TU_ID` en la URL.
+## Datos y Google Sheets
+- Funciona de inmediato con datos de prueba operativos guardados localmente en el navegador (`localStorage`), incluyendo trazabilidad completa PEPS/FIFO.
+- Se conecta también en vivo con Google Sheets (`1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY`) desde el menú `GOD → Google Sheets (Base)`.

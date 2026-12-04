@@ -1,0 +1,1008 @@
+// Vistas de Panel de Control, Omova Hub (/omova-hub), Recursos Nova y Referencias del Sidebar
+(function (global) {
+  'use strict';
+
+  const esc = (s) =>
+    String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const money = (n) =>
+    '$' +
+    Number(n || 0).toLocaleString('es-MX', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+  const searchSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-labelledby="search" role="presentation" class="fill-current absolute search-icon-center ml-3 text-70"><path fill-rule="nonzero" d="M14.32 12.906l5.387 5.387a1 1 0 0 1-1.414 1.414l-5.387-5.387a8 8 0 1 1 1.414-1.414zM8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z"></path></svg>';
+
+  const eyeSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="18" viewBox="0 0 22 16" aria-labelledby="view" role="presentation" class="fill-current"><path d="M16.56 13.66a8 8 0 0 1-11.32 0L.3 8.7a1 1 0 0 1 0-1.42l4.95-4.95a8 8 0 0 1 11.32 0l4.95 4.95a1 1 0 0 1 0 1.42l-4.95 4.95-.01.01zm-9.9-1.42a6 6 0 0 0 8.48 0L19.38 8l-4.24-4.24a6 6 0 0 0-8.48 0L2.4 8l4.25 4.24h.01zM10.9 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"></path></svg>';
+
+  const editSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-labelledby="edit" role="presentation" class="fill-current"><path d="M4.3 10.3l10-10a1 1 0 0 1 1.4 0l4 4a1 1 0 0 1 0 1.4l-10 10a1 1 0 0 1-.7.3H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 .3-.7zM6 14h2.59l9-9L15 2.41l-9 9V14zm10-2a1 1 0 0 1 2 0v6a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V4c0-1.1.9-2 2-2h6a1 1 0 1 1 0 2H2v14h14v-6z"></path></svg>';
+
+  const trashSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-labelledby="delete" role="presentation" class="fill-current"><path fill-rule="nonzero" d="M6 4V2a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2h5a1 1 0 0 1 0 2h-1v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6H1a1 1 0 1 1 0-2h5zM4 6v12h12V6H4zm8-2V2H8v2h4zM8 8a1 1 0 0 1 1 1v6a1 1 0 0 1-2 0V9a1 1 0 0 1 1-1zm4 0a1 1 0 0 1 1 1v6a1 1 0 0 1-2 0V9a1 1 0 0 1 1-1z"></path></svg>';
+
+  const filterSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-labelledby="filter" role="presentation" class="fill-current text-80"><path fill-rule="nonzero" d="M.293 5.707A1 1 0 0 1 0 4.999V1A1 1 0 0 1 1 0h18a1 1 0 0 1 1 1v4a1 1 0 0 1-.293.707L13 12.413v2.585a1 1 0 0 1-.293.708l-4 4c-.63.629-1.707.183-1.707-.708v-6.585L.293 5.707zM2 2v2.585l6.707 6.707a1 1 0 0 1 .293.707v4.585l2-2V12a1 1 0 0 1 .293-.707L18 4.585V2H2z"></path></svg>';
+
+  const arrowDownSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6" class="ml-2"><path fill="var(--90)" d="M8.292893.292893c.390525-.390524 1.023689-.390524 1.414214 0 .390524.390525.390524 1.023689 0 1.414214l-4 4c-.390525.390524-1.023689.390524-1.414214 0l-4-4c-.390524-.390525-.390524-1.023689 0-1.414214.390525-.390524 1.023689-.390524 1.414214 0L5 3.585786 8.292893.292893z"></path></svg>';
+
+  // Estado UI de /omova-hub
+  const hubState = {
+    selectedImportId: null,
+    selectedRowNumber: null,
+    rowFilter: 'all', // all | valid | invalid | warning
+    issueFilter: 'all', // all | error | warning
+    rowsPerPage: 25,
+    rowsPage: 1,
+    issuesPage: 1,
+    issuesPerPage: 25,
+    importsPerPage: 10,
+    importsPage: 1,
+    message: '',
+    novaQuery: '',
+    novaPage: 1,
+    novaPerPage: 25,
+    revealedRaw: {}
+  };
+
+  // =========================================================================
+  // 1. PANEL DE CONTROL (/dashboards/main) — 1:1 con producción
+  // =========================================================================
+  function renderDashboard() {
+    return `<div dusk="dashboard-main"><div class="mb-3"></div></div>`;
+  }
+
+  // =========================================================================
+  // 2. VISTAS DE REFERENCIA DEL SIDEBAR (#/ref/...)
+  // =========================================================================
+  const REF_LABELS = {
+    '/ref/products': 'Productos',
+    '/ref/shopping-cart': 'Carrito de Compra',
+    '/ref/policy-privacy': 'Políticas de Privacidad',
+    '/ref/whatsapp': 'Contacto por WhatsApp',
+    '/ref/resources/afinazone-orders': 'Afinazone · Afinazone Ordenes',
+    '/ref/resources/carters': 'Afinazone · Carter',
+    '/ref/resources/descuentos': 'Afinazone · Descuentos',
+    '/ref/resources/enfriadors': 'Afinazone · Enfriador',
+    '/ref/resources/marca-afinazones': 'Afinazone · Marcas Afinazone',
+    '/ref/resources/modelo-afinazones': 'Afinazone · Modelos Afinazone',
+    '/ref/resources/best-sellers': 'Afinazone · Más Vendidos',
+    '/ref/resources/variante-afinazones': 'Afinazone · Variantes Afinazone',
+    '/ref/resources/afinazone-aceites': 'Afinazone Items · Aceite Afinazone',
+    '/ref/resources/afinazone-carters': 'Afinazone Items · Cárter Afinazone',
+    '/ref/resources/afinazone-enfriadors': 'Afinazone Items · Enfriador Afinazone',
+    '/ref/resources/technical-sheets': 'Afinazone Items · Fichas técnicas',
+    '/ref/resources/afinazone-kats': 'Afinazone Items · Kat Afinazone',
+    '/ref/resources/caracteristicas': 'Categoria Aceites · Caracteristica',
+    '/ref/resources/marcas': 'Categoria Aceites · Marca',
+    '/ref/resources/tipo-productos': 'Categoria Aceites · Tipo Producto',
+    '/ref/resources/unidads': 'Categoria Aceites · Unidad',
+    '/ref/resources/medio-mayorista-base-costs': 'Medio Mayorista · Costos Base Medio Mayorista',
+    '/ref/resources/medio-mayorista-fibers': 'Medio Mayorista · Fibra',
+    '/ref/resources/medio-mayorista-flakes': 'Medio Mayorista · Flakes',
+    '/ref/resources/medio-mayorista-resins': 'Medio Mayorista · Resina',
+    '/ref/resources/pricing-configs': 'Minorista · Configuraciones de Precio',
+    '/ref/resources/base-costs': 'Minorista · Costos Base Minorista',
+    '/ref/resources/flakes': 'Minorista · Flakes',
+    '/ref/resources/kit-omova-presets': 'Minorista · Presets Kit Omova',
+    '/ref/resources/carbon-fiber-products': 'Minorista · Productos de Fibra de Carbono',
+    '/ref/resources/resins': 'Minorista · Resinas',
+    '/ref/resources/area-price-tabulators': 'Minorista · Tabuladores de Precio por Área',
+    '/ref/resources/categories': 'OMOVA · Categorías',
+    '/ref/resources/quotes': 'OMOVA · Cotizaciones',
+    '/ref/resources/brands': 'OMOVA · Marcas',
+    '/ref/resources/products': 'OMOVA · Productos',
+    '/ref/resources/sectors': 'OMOVA · Sectores',
+    '/ref/resources/orders': 'OMOVA · Órdenes',
+    '/ref/resources/ecommerce-orders': 'Ventas Ecommerce · Pedidos Ecommerce',
+    '/ref/resources/ecommerce-order-items': 'Ventas Ecommerce · Productos de Pedidos Ecommerce'
+  };
+
+  function renderReferenceView(route) {
+    const label = REF_LABELS[route] || 'Módulo del portal OMOVA';
+    return `
+      <div class="hub-ref-card">
+        <span class="hub-ref-badge">Referencia visual de menú lateral</span>
+        <h1 class="text-90 font-normal text-2xl mb-3" style="margin-top:0;">${esc(label)}</h1>
+        <p style="color:#60718a;line-height:1.55;margin:0 0 18px 0;">
+          Esta sección pertenece al portal general de OMOVA y aparece en la barra lateral izquierda únicamente como referencia visual para mantener la estructura exacta de la plataforma en línea.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <button type="button" class="btn btn-default btn-primary" onclick="HubApp.go('/omova-hub')">Ir a Omova Hub</button>
+          <button type="button" class="hub-btn-sm" onclick="HubApp.go('/inventario/numeros-de-parte')">Ir a Inventario</button>
+          <button type="button" class="hub-btn-sm" onclick="HubApp.go('/ventas/cargar')">Ir a Ventas</button>
+        </div>
+      </div>`;
+  }
+
+  // =========================================================================
+  // 3. HERRAMIENTA PRINCIPAL OMOVAHUB (/omova-hub) — data-v-9aff52a8
+  // =========================================================================
+  function renderOmovaHubTool(db) {
+    const imports = (db.derived && db.derived.hubImports) || [];
+    const currentImport =
+      imports.find((i) => i.id === hubState.selectedImportId) || imports[0] || {
+        id: 0,
+        fileName: 'Sin archivo',
+        status: 'pending',
+        totalRows: 0,
+        validRows: 0,
+        invalidRows: 0,
+        withWarningRows: 0,
+        errorsCount: 0,
+        warningsCount: 0,
+        rows: [],
+        issues: []
+      };
+
+    if (!hubState.selectedImportId && currentImport.id) {
+      hubState.selectedImportId = currentImport.id;
+    }
+
+    const filteredRows = (currentImport.rows || []).filter((r) => {
+      if (hubState.rowFilter === 'valid') return r.errorsCount === 0;
+      if (hubState.rowFilter === 'invalid') return r.errorsCount > 0;
+      if (hubState.rowFilter === 'warning') return r.warningsCount > 0;
+      return true;
+    });
+
+    const totalRowPages = Math.max(1, Math.ceil(filteredRows.length / hubState.rowsPerPage));
+    if (hubState.rowsPage > totalRowPages) hubState.rowsPage = totalRowPages;
+    const startRow = (hubState.rowsPage - 1) * hubState.rowsPerPage;
+    const pageRows = filteredRows.slice(startRow, startRow + hubState.rowsPerPage);
+
+    const selectedRow =
+      (currentImport.rows || []).find((r) => r.rowNumber === hubState.selectedRowNumber) ||
+      pageRows[0] ||
+      (currentImport.rows || [])[0] ||
+      null;
+
+    if (selectedRow && !hubState.selectedRowNumber) {
+      hubState.selectedRowNumber = selectedRow.rowNumber;
+    }
+
+    const filteredIssues = (currentImport.issues || []).filter((iss) => {
+      if (hubState.issueFilter === 'error') return iss.severity === 'error';
+      if (hubState.issueFilter === 'warning') return iss.severity === 'warning';
+      return true;
+    });
+    const totalIssuePages = Math.max(1, Math.ceil(filteredIssues.length / hubState.issuesPerPage));
+    if (hubState.issuesPage > totalIssuePages) hubState.issuesPage = totalIssuePages;
+    const startIssue = (hubState.issuesPage - 1) * hubState.issuesPerPage;
+    const pageIssues = filteredIssues.slice(startIssue, startIssue + hubState.issuesPerPage);
+
+    const totalImpPages = Math.max(1, Math.ceil(imports.length / hubState.importsPerPage));
+    if (hubState.importsPage > totalImpPages) hubState.importsPage = totalImpPages;
+    const startImp = (hubState.importsPage - 1) * hubState.importsPerPage;
+    const pageImports = imports.slice(startImp, startImp + hubState.importsPerPage);
+
+    const statusBanner =
+      currentImport.status === 'confirmed'
+        ? `<div class="panel success-panel">
+            <div>
+              <h2>Importación confirmada</h2>
+              <p>La importación ya terminó. Te redirigiré a <code>Recetas Omova Hub</code>.</p>
+            </div>
+            <button type="button" class="secondary-button" onclick="HubApp.go('/resources/omova-hub-recipes')">IR A RECETAS</button>
+          </div>`
+        : currentImport.validRows > 0
+        ? `<div class="actions">
+            <button type="button" class="confirm-button" onclick="HubViewsHub.confirmImport(${currentImport.id})">CONFIRMAR IMPORTACIÓN</button>
+          </div>`
+        : '';
+
+    const detailHtml = selectedRow
+      ? `<div class="panel">
+          <h2>Detalle fila ${selectedRow.rowNumber}</h2>
+          <div class="detail-grid">
+            <div class="detail-card">
+              <h3>Cabecera</h3>
+              <ul class="detail-list">
+                <li><strong>ID Omova:</strong> ${esc(selectedRow.idOmova || '—')}</li>
+                <li><strong>Publicación ML:</strong> ${esc(selectedRow.pubMl || '—')}</li>
+                <li><strong>ASIN:</strong> ${esc(selectedRow.asin || '—')}</li>
+                <li><strong>Clasificación:</strong> ${esc(selectedRow.classification || '—')}</li>
+                <li><strong>Transmisión:</strong> ${esc(selectedRow.transmission || '—')}</li>
+                <li><strong>Marca:</strong> ${esc(selectedRow.brand || '—')}</li>
+                <li><strong>Modelo:</strong> ${esc(selectedRow.model || '—')}</li>
+                <li><strong>Años:</strong> ${esc(selectedRow.years || '—')}</li>
+                <li><strong>Final producción:</strong> ${esc(selectedRow.endProduction || '—')}</li>
+                <li><strong>Volumen:</strong> ${esc(selectedRow.volume || '—')}</li>
+                <li><strong>Cilindros:</strong> ${esc(selectedRow.cylinders || '—')}</li>
+                <li><strong>Detalle cilindros:</strong> ${esc(selectedRow.cylDetail || '—')}</li>
+                <li><strong>Precio lista:</strong> ${money(selectedRow.price)}</li>
+              </ul>
+            </div>
+            <div class="detail-card">
+              <h3>Receta y componentes</h3>
+              <div class="recipe-raw">${esc(selectedRow.recipeRaw || 'Sin receta')}</div>
+              <table class="inner-table">
+                <thead>
+                  <tr><th>Slot</th><th>Clave</th><th>Código</th><th>Cantidad</th></tr>
+                </thead>
+                <tbody>
+                  ${(selectedRow.components || []).length
+                    ? selectedRow.components
+                        .map(
+                          (c) => `<tr>
+                            <td>${esc(c.slot)}</td>
+                            <td>${esc(c.clave)}</td>
+                            <td><strong>${esc(c.codigo)}</strong></td>
+                            <td>${esc(c.cantidad)}</td>
+                          </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="4">Sin componentes detectados.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`
+      : '';
+
+    return {
+      scope: 'data-v-9aff52a8',
+      html: `
+        <div class="omova-page">
+          <div class="toolbar">
+            <div class="title-block">
+              <h1>Omova Hub</h1>
+              <p>Carga, valida, corrobora y confirma recetarios masivos.</p>
+            </div>
+            <div class="toolbar-actions">
+              ${(currentImport.issues || []).length ? `<a href="javascript:void(0)" class="secondary-button" onclick="HubViewsHub.downloadIssuesCsv(${currentImport.id})">DESCARGAR ISSUES</a>` : ''}
+              <label class="upload-button">
+                <span>SUBIR ARCHIVO</span>
+                <input type="file" accept=".xlsx,.csv" onchange="HubViewsHub.handleUpload(this)">
+              </label>
+            </div>
+          </div>
+
+          ${hubState.message ? `<div class="message">${esc(hubState.message)}</div>` : ''}
+
+          <div class="summary-grid">
+            <div class="summary-card"><span>Total filas</span><strong>${currentImport.totalRows}</strong></div>
+            <div class="summary-card"><span>Válidas</span><strong>${currentImport.validRows}</strong></div>
+            <div class="summary-card"><span>Inválidas</span><strong>${currentImport.invalidRows}</strong></div>
+            <div class="summary-card"><span>Con warning</span><strong>${currentImport.withWarningRows}</strong></div>
+            <div class="summary-card"><span>Errores</span><strong>${currentImport.errorsCount}</strong></div>
+            <div class="summary-card"><span>Warnings</span><strong>${currentImport.warningsCount}</strong></div>
+            <div class="summary-card"><span>Estatus</span><strong>${esc(currentImport.status)}</strong></div>
+          </div>
+
+          ${statusBanner}
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Corroboración</h2>
+              <div class="table-controls">
+                <div class="filters">
+                  <button type="button" class="filter-button ${hubState.rowFilter === 'all' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('all')">Todas</button>
+                  <button type="button" class="filter-button ${hubState.rowFilter === 'valid' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('valid')">Válidas</button>
+                  <button type="button" class="filter-button ${hubState.rowFilter === 'invalid' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('invalid')">Inválidas</button>
+                  <button type="button" class="filter-button ${hubState.rowFilter === 'warning' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('warning')">Con warning</button>
+                </div>
+                <label class="per-page-control">
+                  <span>Mostrar</span>
+                  <select onchange="HubViewsHub.setRowsPerPage(this.value)">
+                    <option value="25" ${hubState.rowsPerPage === 25 ? 'selected' : ''}>25</option>
+                    <option value="50" ${hubState.rowsPerPage === 50 ? 'selected' : ''}>50</option>
+                    <option value="100" ${hubState.rowsPerPage === 100 ? 'selected' : ''}>100</option>
+                  </select>
+                  <span>filas</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="omova-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fila</th>
+                    <th>ID Omova</th>
+                    <th>Clasificación</th>
+                    <th>Transmisión</th>
+                    <th>Marca</th>
+                    <th>Modelo</th>
+                    <th>Precio</th>
+                    <th>Componentes</th>
+                    <th>Errores</th>
+                    <th>Warnings</th>
+                    <th>Estatus</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pageRows.length
+                    ? pageRows
+                        .map(
+                          (r) => `<tr class="${selectedRow && selectedRow.rowNumber === r.rowNumber ? 'selected' : ''}" onclick="HubViewsHub.selectRow(${r.rowNumber})">
+                            <td>${r.rowNumber}</td>
+                            <td><strong>${esc(r.idOmova)}</strong></td>
+                            <td>${esc(r.classification)}</td>
+                            <td>${esc(r.transmission)}</td>
+                            <td>${esc(r.brand)}</td>
+                            <td>${esc(r.model)}</td>
+                            <td>${money(r.price)}</td>
+                            <td>${(r.components || []).length}</td>
+                            <td>${r.errorsCount}</td>
+                            <td>${r.warningsCount}</td>
+                            <td class="${r.status === 'OK' ? 'ok' : 'error'}">${esc(r.status)}</td>
+                          </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="11" style="text-align:center;color:#6b7280;padding:24px;">Sin filas para este filtro.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+
+            ${filteredRows.length > 0
+              ? `<div class="pagination">
+                  <span>Mostrando ${startRow + 1}–${Math.min(startRow + pageRows.length, filteredRows.length)} de ${filteredRows.length} filas</span>
+                  <div>
+                    <button type="button" class="secondary-button" ${hubState.rowsPage <= 1 ? 'disabled' : ''} onclick="HubViewsHub.setRowsPage(${hubState.rowsPage - 1})">Anterior</button>
+                    <span>Página ${hubState.rowsPage} de ${totalRowPages}</span>
+                    <button type="button" class="secondary-button" ${hubState.rowsPage >= totalRowPages ? 'disabled' : ''} onclick="HubViewsHub.setRowsPage(${hubState.rowsPage + 1})">Siguiente</button>
+                  </div>
+                </div>`
+              : ''}
+          </div>
+
+          ${detailHtml}
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Issues</h2>
+              <div class="filters">
+                <button type="button" class="filter-button ${hubState.issueFilter === 'all' ? 'active' : ''}" onclick="HubViewsHub.setIssueFilter('all')">Todos</button>
+                <button type="button" class="filter-button ${hubState.issueFilter === 'error' ? 'active' : ''}" onclick="HubViewsHub.setIssueFilter('error')">Errores</button>
+                <button type="button" class="filter-button ${hubState.issueFilter === 'warning' ? 'active' : ''}" onclick="HubViewsHub.setIssueFilter('warning')">Warnings</button>
+              </div>
+            </div>
+            <div class="omova-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fila</th>
+                    <th>Severidad</th>
+                    <th>Rule</th>
+                    <th>Campo</th>
+                    <th>Mensaje</th>
+                    <th>Valor raw</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pageIssues.length
+                    ? pageIssues
+                        .map(
+                          (iss) => `<tr>
+                            <td>${iss.row}</td>
+                            <td class="${iss.severity === 'error' ? 'error' : 'warning'}">${esc(iss.severity)}</td>
+                            <td><code>${esc(iss.rule)}</code></td>
+                            <td>${esc(iss.field)}</td>
+                            <td>${esc(iss.message)}</td>
+                            <td>${esc(iss.raw || '—')}</td>
+                          </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="6" style="text-align:center;color:#6b7280;padding:24px;">Sin issues para este filtro.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+            ${filteredIssues.length > hubState.issuesPerPage
+              ? `<div class="pagination">
+                  <span>Mostrando ${startIssue + 1}–${Math.min(startIssue + pageIssues.length, filteredIssues.length)} de ${filteredIssues.length} issues</span>
+                  <div>
+                    <button type="button" class="secondary-button" ${hubState.issuesPage <= 1 ? 'disabled' : ''} onclick="HubViewsHub.setIssuesPage(${hubState.issuesPage - 1})">Anterior</button>
+                    <span>Página ${hubState.issuesPage} de ${totalIssuePages}</span>
+                    <button type="button" class="secondary-button" ${hubState.issuesPage >= totalIssuePages ? 'disabled' : ''} onclick="HubViewsHub.setIssuesPage(${hubState.issuesPage + 1})">Siguiente</button>
+                  </div>
+                </div>`
+              : ''}
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Historial de importaciones</h2>
+              <label class="per-page-control">
+                <span>Mostrar</span>
+                <select onchange="HubViewsHub.setImportsPerPage(this.value)">
+                  <option value="10" ${hubState.importsPerPage === 10 ? 'selected' : ''}>10</option>
+                  <option value="25" ${hubState.importsPerPage === 25 ? 'selected' : ''}>25</option>
+                  <option value="50" ${hubState.importsPerPage === 50 ? 'selected' : ''}>50</option>
+                  <option value="100" ${hubState.importsPerPage === 100 ? 'selected' : ''}>100</option>
+                </select>
+                <span>por página</span>
+              </label>
+            </div>
+            <div class="omova-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Archivo</th>
+                    <th>Estatus</th>
+                    <th>Válidas</th>
+                    <th>Inválidas</th>
+                    <th>Warnings</th>
+                    <th>Creado</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pageImports
+                    .map(
+                      (imp) => `<tr class="${imp.id === currentImport.id ? 'selected' : ''}">
+                        <td>${imp.id}</td>
+                        <td><strong>${esc(imp.fileName)}</strong></td>
+                        <td>${esc(imp.status)}</td>
+                        <td>${imp.validRows}</td>
+                        <td>${imp.invalidRows}</td>
+                        <td>${imp.warningsCount}</td>
+                        <td>${esc(imp.createdAt)}</td>
+                        <td><button type="button" class="link-button" onclick="HubViewsHub.selectImport(${imp.id})">Ver</button></td>
+                      </tr>`
+                    )
+                    .join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span>Mostrando ${startImp + 1}–${Math.min(startImp + pageImports.length, imports.length)} de ${imports.length} importaciones</span>
+              <div>
+                <button type="button" class="secondary-button" ${hubState.importsPage <= 1 ? 'disabled' : ''} onclick="HubViewsHub.setImportsPage(${hubState.importsPage - 1})">Anterior</button>
+                <span>Página ${hubState.importsPage} de ${totalImpPages}</span>
+                <button type="button" class="secondary-button" ${hubState.importsPage >= totalImpPages ? 'disabled' : ''} onclick="HubViewsHub.setImportsPage(${hubState.importsPage + 1})">Siguiente</button>
+              </div>
+            </div>
+          </div>
+        </div>`
+    };
+  }
+
+  // =========================================================================
+  // 4. RECURSOS LARAVEL NOVA (4 Omova Hub + Usuarios + Roles + Permisos)
+  // =========================================================================
+  function getNovaResourceConfig(baseRoute, db) {
+    const d = db.derived || {};
+    if (baseRoute === '/resources/omova-hub-recipes') {
+      return {
+        key: 'recipes',
+        title: 'Recetas Omova Hub',
+        singular: 'Receta Omova Hub',
+        createLabel: 'Crear Receta Omova Hub',
+        columns: ['ID', 'ID Omova', 'Publicación ML', 'ASIN Amazon', 'ID Web Afinazone', 'Directo', 'Clasificación', 'Transmisión', 'Marca Auto', 'Modelo Auto', 'Año Inicio', 'Año Final', 'Final Producción', 'Marca Aceite', 'Especificación Aceite', 'Precio Lista'],
+        items: (d.recetas || []).map((r) => ({
+          id: r.id,
+          raw: r,
+          cells: [
+            r.id,
+            `<strong>${esc(r.ID_Omova)}</strong>`,
+            esc(r['#_Publicación_ML'] || '—'),
+            esc(r['#_ASIN_AMZ'] || '—'),
+            esc(r.ID_Web_AFZ || '—'),
+            esc(r.Directo || '—'),
+            esc(r.Clasificación_Producto || '—'),
+            esc(r.Transmisión || '—'),
+            esc(r.Marca_Auto || '—'),
+            esc(r.Modelo_Auto || '—'),
+            esc(r.Año_Inicio || '—'),
+            esc(r.Año_Final || '—'),
+            esc(r.Final_Producción || '—'),
+            esc(r.Marca_Aceite || '—'),
+            esc(r.Especificación_Aceite || '—'),
+            money(HubDB.num(r.Precio_lista))
+          ]
+        }))
+      };
+    }
+
+    if (baseRoute === '/resources/omova-hub-recipe-components') {
+      return {
+        key: 'components',
+        title: 'Componentes Omova Hub',
+        singular: 'Componente Omova Hub',
+        createLabel: 'Crear Componente Omova Hub',
+        columns: ['ID', 'Receta', 'Slot', 'Índice Item', 'Clave Componente', 'Código Componente', 'Cantidad', 'Orden'],
+        items: (d.componentes || []).map((c) => ({
+          id: c.id,
+          raw: c,
+          cells: [c.id, `<strong>${esc(c.receta)}</strong>`, esc(c.slot), c.indice, esc(c.clave), `<strong>${esc(c.codigo)}</strong>`, esc(c.cantidad), c.orden]
+        }))
+      };
+    }
+
+    if (baseRoute === '/resources/omova-hub-import-errors') {
+      return {
+        key: 'errors',
+        title: 'Errores Omova Hub',
+        singular: 'Error Omova Hub',
+        createLabel: 'Crear Error Omova Hub',
+        columns: ['ID', 'Importación', 'Hoja', 'Fila', 'Severidad', 'Rule Code', 'Campo'],
+        items: (d.hubErrors || []).map((e) => ({
+          id: e.id,
+          raw: e,
+          cells: [e.id, `Importación #${e.importId}`, esc(e.sheet), e.row, `<span class="nova-resource-badge ${e.severity === 'error' ? 'red' : 'amber'}">${esc(e.severity)}</span>`, `<code>${esc(e.ruleCode)}</code>`, esc(e.field)]
+        }))
+      };
+    }
+
+    if (baseRoute === '/resources/omova-hub-imports') {
+      return {
+        key: 'imports',
+        title: 'Importaciones Omova Hub',
+        singular: 'Importación Omova Hub',
+        createLabel: 'Crear Importación Omova Hub',
+        columns: ['ID', 'Archivo', 'Estatus', 'Subido Por', 'Total Filas', 'Filas Válidas', 'Filas Inválidas', 'Finalizado'],
+        items: (d.hubImports || []).map((i) => ({
+          id: i.id,
+          raw: i,
+          cells: [i.id, `<strong>${esc(i.fileName)}</strong>`, `<span class="nova-resource-badge ${i.status === 'confirmed' ? 'green' : 'amber'}">${esc(i.status)}</span>`, esc(i.uploadedBy), i.totalRows, i.validRows, i.invalidRows, esc(i.finishedAt || '—')]
+        }))
+      };
+    }
+
+    if (baseRoute === '/resources/users') {
+      return {
+        key: 'users',
+        title: 'Usuarios',
+        singular: 'Usuario',
+        createLabel: 'Crear Usuario',
+        columns: ['ID', '', 'ALIAS', 'EMAIL', 'NOMBRE', 'PRIMER APELLIDO', 'SEGUNDO APELLIDO', 'Teléfono', 'Whatsapp', 'FECHA DE REGISTRO', 'DESCUENTO', 'Nivel', 'RFC', 'CURP', 'CODIGO POSTAL', 'CALLE', 'COLONIA', 'CIUDAD', 'LOCALIDAD', 'ESTADO', 'NUMERO EXTERIOR', 'NUMERO INTERIOR', 'REGIMEN', 'USO DE CFDI', 'FORMA DE PAGO', 'Sector', 'Agente', 'MÉTODO DE PAGO', 'CONDICION DE CREDITO'],
+        items: (d.users || []).map((u) => ({
+          id: u.id,
+          raw: u,
+          cells: [
+            u.id,
+            `<img src="https://secure.gravatar.com/avatar/3628b323eabcbf76e66baf61712fda51?size=64" class="rounded-full w-8 h-8" alt="${esc(u.alias)}">`,
+            `<strong>${esc(u.alias)}</strong>`,
+            esc(u.email),
+            esc(u.nombre),
+            esc(u.primerApellido),
+            esc(u.segundoApellido),
+            esc(u.telefono),
+            esc(u.whatsapp),
+            esc(u.fechaRegistro),
+            esc(u.descuento),
+            esc(u.nivel),
+            esc(u.rfc),
+            esc(u.curp),
+            esc(u.cp),
+            esc(u.calle),
+            esc(u.colonia),
+            esc(u.ciudad),
+            esc(u.localidad),
+            esc(u.estado),
+            esc(u.numExt),
+            esc(u.numInt),
+            esc(u.regimen),
+            esc(u.usoCfdi),
+            esc(u.formaPago),
+            esc(u.sector),
+            esc(u.agente),
+            esc(u.metodoPago),
+            esc(u.credito)
+          ]
+        }))
+      };
+    }
+
+    if (baseRoute === '/resources/roles') {
+      return {
+        key: 'roles',
+        title: 'Roles',
+        singular: 'Rol',
+        createLabel: 'Crear Rol',
+        columns: ['ID', 'Nombre', 'Nombre de guardia', 'Fecha de creación', 'Fecha de actualización', 'Permisos'],
+        items: (d.roles || []).map((r) => ({
+          id: r.id,
+          raw: r,
+          cells: [r.id, `<strong>${esc(r.name)}</strong>`, `<span class="nova-resource-badge">${esc(r.guard)}</span>`, esc(r.createdAt), esc(r.updatedAt), `<a href="#/resources/permissions" class="text-primary font-bold no-underline">Ver (${r.permissionsCount})</a>`]
+        }))
+      };
+    }
+
+    if (baseRoute === '/resources/permissions') {
+      return {
+        key: 'permissions',
+        title: 'Permisos',
+        singular: 'Permiso',
+        createLabel: 'Crear Permiso',
+        columns: ['ID', 'Nombre', 'Nombre de guardia', 'Fecha de creación', 'Fecha de actualización', 'Roles'],
+        items: (d.permissions || []).map((p) => ({
+          id: p.id,
+          raw: p,
+          cells: [p.id, `<code>${esc(p.name)}</code>`, `<span class="nova-resource-badge">${esc(p.guard)}</span>`, esc(p.createdAt), esc(p.updatedAt), `<a href="#/resources/roles" class="text-primary font-bold no-underline">Ver</a>`]
+        }))
+      };
+    }
+
+    return null;
+  }
+
+  function renderNovaResourceRoute(route, db) {
+    const parts = route.split('/').filter(Boolean); // ['resources', 'slug', idOrNew?]
+    const baseRoute = `/${parts[0]}/${parts[1]}`;
+    const subId = parts[2] || '';
+    const cfg = getNovaResourceConfig(baseRoute, db);
+    if (!cfg) return renderReferenceView(route);
+
+    // Vista detalle (/resources/{slug}/{id})
+    if (subId && subId !== 'new') {
+      const item = cfg.items.find((x) => String(x.id) === String(subId));
+      if (!item) return renderNovaIndex(cfg, baseRoute);
+      return renderNovaDetail(cfg, baseRoute, item, db);
+    }
+
+    // Vista creación (/resources/{slug}/new)
+    if (subId === 'new') {
+      return renderNovaCreate(cfg, baseRoute);
+    }
+
+    return renderNovaIndex(cfg, baseRoute);
+  }
+
+  function renderNovaIndex(cfg, baseRoute) {
+    const q = hubState.novaQuery.trim().toLowerCase();
+    const filtered = cfg.items.filter((it) => !q || it.cells.join(' ').toLowerCase().includes(q));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / hubState.novaPerPage));
+    if (hubState.novaPage > totalPages) hubState.novaPage = totalPages;
+    const start = (hubState.novaPage - 1) * hubState.novaPerPage;
+    const pageItems = filtered.slice(start, start + hubState.novaPerPage);
+
+    return `
+      <div>
+        <div class="flex items-center mb-3">
+          <h1 class="text-90 font-normal text-2xl">${esc(cfg.title)}</h1>
+        </div>
+        <div class="flex mb-6 items-center justify-between flex-wrap" style="gap:0.75rem;">
+          <div class="relative h-9 flex items-center" style="min-width:260px;">
+            ${searchSvg}
+            <input id="nova-resource-search" type="search" placeholder="Buscar" value="${esc(hubState.novaQuery)}" class="appearance-none form-search w-search pl-search shadow" oninput="HubViewsHub.setNovaQuery(this.value)">
+          </div>
+          <div class="flex items-center">
+            <a href="#${baseRoute}/new" class="btn btn-default btn-primary no-underline">${esc(cfg.createLabel)}</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="py-3 flex items-center border-b border-50 px-4">
+            <div class="flex items-center" dusk="select-all-dropdown">
+              <input type="checkbox" class="checkbox mr-2" aria-label="Seleccionar todo">
+              ${arrowDownSvg}
+            </div>
+            <div class="ml-auto flex items-center" dusk="filter-selector">
+              ${filterSvg}
+              ${arrowDownSvg}
+            </div>
+          </div>
+
+          <div class="nova-table-scroll">
+            <table class="table w-full" cellpadding="0" cellspacing="0">
+              <thead>
+                <tr>
+                  <th class="w-16">&nbsp;</th>
+                  ${cfg.columns.map((c) => `<th class="text-left"><span>${esc(c)}</span></th>`).join('')}
+                  <th>&nbsp;</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${pageItems.length
+                  ? pageItems
+                      .map(
+                        (it) => `<tr>
+                          <td class="w-16"><input type="checkbox" class="checkbox"></td>
+                          ${it.cells.map((c) => `<td>${c}</td>`).join('')}
+                          <td class="td-fit text-right pr-6 align-middle">
+                            <div class="inline-flex items-center">
+                              <a href="#${baseRoute}/${it.id}" title="Ver" class="nova-icon-btn mr-2">${eyeSvg}</a>
+                              <a href="#${baseRoute}/${it.id}" title="Editar" class="nova-icon-btn mr-2">${editSvg}</a>
+                              <button type="button" title="Eliminar" class="nova-icon-btn danger" onclick="HubViewsHub.deleteNova('${cfg.key}', '${it.id}')">${trashSvg}</button>
+                            </div>
+                          </td>
+                        </tr>`
+                      )
+                      .join('')
+                  : `<tr><td colspan="${cfg.columns.length + 2}" style="text-align:center;color:#64748b;padding:28px;">No se encontraron registros.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-20 rounded-b">
+            <nav class="flex justify-between items-center">
+              <button type="button" class="btn btn-link py-3 px-4 ${hubState.novaPage <= 1 ? 'text-80 opacity-50' : 'text-primary'}" ${hubState.novaPage <= 1 ? 'disabled' : ''} onclick="HubViewsHub.setNovaPage(${hubState.novaPage - 1})">Anterior</button>
+              <span class="text-sm text-80 px-4">${filtered.length ? `${start + 1}-${start + pageItems.length} de ${filtered.length}` : '0-0 de 0'}</span>
+              <button type="button" class="btn btn-link py-3 px-4 ${hubState.novaPage >= totalPages ? 'text-80 opacity-50' : 'text-primary'}" ${hubState.novaPage >= totalPages ? 'disabled' : ''} onclick="HubViewsHub.setNovaPage(${hubState.novaPage + 1})">Siguiente</button>
+            </nav>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderNovaDetail(cfg, baseRoute, item, db) {
+    const raw = item.raw || {};
+    const fields = [];
+    if (cfg.key === 'recipes') {
+      const comps = HubDB.parseRecipeComponents(raw.RECETA);
+      fields.push(
+        ['ID', raw.id],
+        ['ID Omova', raw.ID_Omova],
+        ['Publicación ML', raw['#_Publicación_ML'] || '—'],
+        ['ASIN Amazon', raw['#_ASIN_AMZ'] || '—'],
+        ['ID Web Afinazone', raw.ID_Web_AFZ || '—'],
+        ['Directo', raw.Directo || '—'],
+        ['URL OCF', raw.URL_OCF || '—'],
+        ['Clasificación', raw.Clasificación_Producto || '—'],
+        ['Transmisión', raw.Transmisión || '—'],
+        ['Marca Auto', raw.Marca_Auto || '—'],
+        ['Modelo Auto', raw.Modelo_Auto || '—'],
+        ['Año Inicio', raw.Año_Inicio || '—'],
+        ['Año Final', raw.Año_Final || '—'],
+        ['Final Producción', raw.Final_Producción || '—'],
+        ['Volumen Cilindros', raw.Volumen_Cilindros || '—'],
+        ['Cantidad Cilindros', raw.Cantidad_Cilindros || '—'],
+        ['Detalle Cilindros', raw.Detalle_Cilindros || '—'],
+        ['Marca Aceite', raw.Marca_Aceite || '—'],
+        ['Especificación Aceite', raw.Especificación_Aceite || '—'],
+        ['Precio Lista', money(HubDB.num(raw.Precio_lista))]
+      );
+      const rawKey = `rec_${raw.id}`;
+      const isShown = !!hubState.revealedRaw[rawKey];
+      return `
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h1 class="text-90 font-normal text-2xl">Detalle de ${esc(cfg.singular)}: ${esc(raw.ID_Omova)}</h1>
+            <a href="#${baseRoute}" class="hub-btn-sm">← Volver</a>
+          </div>
+          <div class="card mb-6">
+            ${fields.map(([k, v]) => `<div class="nova-detail-row"><div class="nova-detail-label">${esc(k)}</div><div class="nova-detail-val">${esc(v)}</div></div>`).join('')}
+            <div class="nova-detail-row">
+              <div class="nova-detail-label">Receta Raw</div>
+              <div class="nova-detail-val">
+                <button type="button" class="link-button font-bold text-primary" onclick="HubViewsHub.toggleRaw('${rawKey}')">${isShown ? 'Ocultar Contenido' : 'Mostrar Contenido'}</button>
+                ${isShown ? `<pre style="background:#f8fafc;padding:12px;border-radius:8px;margin-top:8px;">${esc(raw.RECETA)}</pre>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-90 font-normal text-xl">Componentes</h2>
+            <a href="#/resources/omova-hub-recipe-components/new" class="btn btn-default btn-primary no-underline">Crear Componente Omova Hub</a>
+          </div>
+          <div class="card">
+            <div class="nova-table-scroll">
+              <table class="table w-full">
+                <thead><tr><th>Slot</th><th>Índice</th><th>Clave</th><th>Código</th><th>Cantidad</th><th>Orden</th></tr></thead>
+                <tbody>
+                  ${comps.map((c) => `<tr><td>${esc(c.slot)}</td><td>${c.indice}</td><td>${esc(c.clave)}</td><td><strong>${esc(c.codigo)}</strong></td><td>${esc(c.cantidad)}</td><td>${c.orden}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    Object.keys(raw).forEach((k) => {
+      if (k === 'rows' || k === 'issues' || k === 'rawRecipes') return;
+      fields.push([k, raw[k]]);
+    });
+    return `
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h1 class="text-90 font-normal text-2xl">Detalle de ${esc(cfg.singular)} #${esc(item.id)}</h1>
+          <a href="#${baseRoute}" class="hub-btn-sm">← Volver</a>
+        </div>
+        <div class="card">
+          ${fields.map(([k, v]) => `<div class="nova-detail-row"><div class="nova-detail-label">${esc(k)}</div><div class="nova-detail-val">${esc(v)}</div></div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function renderNovaCreate(cfg, baseRoute) {
+    let fieldsHtml = '';
+    if (cfg.key === 'recipes') {
+      fieldsHtml = `
+        <div class="nova-field-row"><label>ID Omova *</label><input id="nc-id-omova" required placeholder="Ej. KFT-0099"></div>
+        <div class="nova-field-row"><label>Publicación ML</label><input id="nc-ml" placeholder="Ej. 1842905512"></div>
+        <div class="nova-field-row"><label>ASIN Amazon</label><input id="nc-asin" placeholder="Ej. B09X1KFT99"></div>
+        <div class="nova-field-row"><label>Clasificación *</label><input id="nc-clas" required value="KAT"></div>
+        <div class="nova-field-row"><label>Transmisión</label><input id="nc-trans" value="JF011E"></div>
+        <div class="nova-field-row"><label>Marca Auto</label><input id="nc-marca" value="NISSAN"></div>
+        <div class="nova-field-row"><label>Modelo Auto</label><input id="nc-modelo" value="SENTRA"></div>
+        <div class="nova-field-row"><label>Precio Lista</label><input id="nc-precio" type="number" value="1490"></div>
+        <div class="nova-field-row"><label>Receta (Componentes) *</label><input id="nc-receta" required value="OMF-006, 1 | OMJ-011, 1"></div>`;
+    } else if (cfg.key === 'users') {
+      fieldsHtml = `
+        <div class="nova-field-row"><label>Alias *</label><input id="nc-alias" required></div>
+        <div class="nova-field-row"><label>Email *</label><input id="nc-email" type="email" required></div>
+        <div class="nova-field-row"><label>Nombre *</label><input id="nc-nombre" required></div>
+        <div class="nova-field-row"><label>Primer Apellido</label><input id="nc-ap1"></div>
+        <div class="nova-field-row"><label>Rol</label><select id="nc-rol"><option>admin</option><option>Submaster</option><option>Contabilidad</option><option>Operador de inventario</option><option>Despachador</option></select></div>`;
+    } else {
+      fieldsHtml = `
+        <div class="nova-field-row"><label>Nombre *</label><input id="nc-name" required></div>
+        <div class="nova-field-row"><label>Nombre de guardia</label><input id="nc-guard" value="web"></div>`;
+    }
+
+    return `
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h1 class="text-90 font-normal text-2xl">${esc(cfg.createLabel)}</h1>
+          <a href="#${baseRoute}" class="hub-btn-sm">Cancelar</a>
+        </div>
+        <form class="card" onsubmit="event.preventDefault(); HubViewsHub.submitNovaCreate('${cfg.key}', '${baseRoute}');">
+          <div class="nova-field-group">${fieldsHtml}</div>
+          <div class="bg-20 px-6 py-3 flex justify-end gap-3">
+            <a href="#${baseRoute}" class="hub-btn-sm">Cancelar</a>
+            <button type="submit" class="btn btn-default btn-primary">${esc(cfg.createLabel)}</button>
+          </div>
+        </form>
+      </div>`;
+  }
+
+  // ---------- Handlers públicos del módulo HUB ----------
+  const HubViewsHub = {
+    selectImport(id) {
+      hubState.selectedImportId = id;
+      hubState.selectedRowNumber = null;
+      hubState.rowsPage = 1;
+      hubState.issuesPage = 1;
+      hubState.message = '';
+      HubApp.render();
+    },
+    selectRow(rowNumber) {
+      hubState.selectedRowNumber = rowNumber;
+      HubApp.render();
+    },
+    setRowFilter(f) {
+      hubState.rowFilter = f;
+      hubState.rowsPage = 1;
+      HubApp.render();
+    },
+    setRowsPerPage(val) {
+      hubState.rowsPerPage = Number(val) || 25;
+      hubState.rowsPage = 1;
+      HubApp.render();
+    },
+    setRowsPage(p) {
+      hubState.rowsPage = Math.max(1, p);
+      HubApp.render();
+    },
+    setIssueFilter(f) {
+      hubState.issueFilter = f;
+      hubState.issuesPage = 1;
+      HubApp.render();
+    },
+    setIssuesPage(p) {
+      hubState.issuesPage = Math.max(1, p);
+      HubApp.render();
+    },
+    setImportsPerPage(val) {
+      hubState.importsPerPage = Number(val) || 10;
+      hubState.importsPage = 1;
+      HubApp.render();
+    },
+    setImportsPage(p) {
+      hubState.importsPage = Math.max(1, p);
+      HubApp.render();
+    },
+    handleUpload(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        hubState.message = 'No se pudo cargar el lector de Excel en este momento.';
+        HubApp.render();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const wb = XLSX.read(e.target.result, { type: 'array' });
+          const sheetName = wb.SheetNames.includes('OMOVA HUB') ? 'OMOVA HUB' : wb.SheetNames[0];
+          const json = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+          if (!json.length) {
+            hubState.message = `El archivo ${file.name} no contiene filas.`;
+            HubApp.render();
+            return;
+          }
+          const imp = HubDB.actions.uploadHubImport(file.name, json);
+          hubState.selectedImportId = imp.id;
+          hubState.selectedRowNumber = null;
+          hubState.rowsPage = 1;
+          hubState.message = `Archivo "${file.name}" validado: ${imp.validRows} válidas, ${imp.invalidRows} inválidas, ${imp.warningsCount} warnings.`;
+          HubApp.render();
+        } catch (err) {
+          hubState.message = `Error al leer ${file.name}: ${err.message}`;
+          HubApp.render();
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    },
+    confirmImport(id) {
+      const ok = HubDB.actions.confirmHubImport(id);
+      if (ok) {
+        hubState.message = 'Importación confirmada correctamente. Redirigiendo a Recetas Omova Hub…';
+        HubApp.render();
+        setTimeout(() => HubApp.go('/resources/omova-hub-recipes'), 900);
+      }
+    },
+    downloadIssuesCsv(id) {
+      const imp = (HubDB.state.derived.hubImports || []).find((x) => x.id === id);
+      if (!imp || !(imp.issues || []).length) return;
+      const lines = ['Fila,Severidad,Rule,Campo,Mensaje,Valor_raw'];
+      imp.issues.forEach((iss) => {
+        lines.push([iss.row, iss.severity, iss.rule, iss.field, iss.message, iss.raw].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `issues-importacion-${id}.csv`;
+      a.click();
+    },
+    setNovaQuery(q) {
+      hubState.novaQuery = q;
+      hubState.novaPage = 1;
+      HubApp.render();
+    },
+    setNovaPage(p) {
+      hubState.novaPage = Math.max(1, p);
+      HubApp.render();
+    },
+    toggleRaw(key) {
+      hubState.revealedRaw[key] = !hubState.revealedRaw[key];
+      HubApp.render();
+    },
+    deleteNova(key, id) {
+      HubDB.actions.deleteNovaRecord(key, id);
+    },
+    submitNovaCreate(key, baseRoute) {
+      if (key === 'recipes') {
+        HubDB.actions.createNovaRecord('recipes', {
+          ID_Omova: document.getElementById('nc-id-omova').value.trim(),
+          Entidad_Fiscal: 'MOVO9710209P9',
+          '#_Publicación_ML': document.getElementById('nc-ml').value.trim(),
+          '#_ASIN_AMZ': document.getElementById('nc-asin').value.trim(),
+          Clasificación_Producto: document.getElementById('nc-clas').value.trim(),
+          Transmisión: document.getElementById('nc-trans').value.trim(),
+          Marca_Auto: document.getElementById('nc-marca').value.trim(),
+          Modelo_Auto: document.getElementById('nc-modelo').value.trim(),
+          Precio_lista: document.getElementById('nc-precio').value,
+          RECETA: document.getElementById('nc-receta').value.trim()
+        });
+      } else if (key === 'users') {
+        HubDB.actions.createNovaRecord('users', {
+          alias: document.getElementById('nc-alias').value.trim(),
+          email: document.getElementById('nc-email').value.trim(),
+          nombre: document.getElementById('nc-nombre').value.trim(),
+          primerApellido: document.getElementById('nc-ap1').value.trim(),
+          segundoApellido: '—',
+          rol: document.getElementById('nc-rol').value,
+          activo: 'Activo'
+        });
+      } else {
+        HubDB.actions.createNovaRecord(key, {
+          name: document.getElementById('nc-name').value.trim(),
+          guard: document.getElementById('nc-guard').value.trim() || 'web',
+          roles: 'admin'
+        });
+      }
+      HubApp.go(baseRoute);
+    }
+  };
+
+  global.HubViewsHub = Object.assign(HubViewsHub, {
+    esc,
+    money,
+    renderDashboard,
+    renderReferenceView,
+    renderOmovaHubTool,
+    renderNovaResourceRoute
+  });
+})(window);

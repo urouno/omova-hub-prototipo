@@ -3,83 +3,175 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Omova HUB | Prototipo</title>
+  <title>OMOVA</title>
 
   <!-- Tipografía y hojas de estilo reales de Laravel Nova + Omova HUB -->
   <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/84d36df2-e079-42ef-9794-e0ae9e4ba4c1/vendor/nova/app.css?id=64677f827b92240de3a7">
   <link rel="stylesheet" href="css/hub-real.css">
   <link rel="stylesheet" href="css/prototype-tweaks.css">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
   <div id="nova">
     <div class="flex min-h-screen">
-      <!-- SIDEBAR (solo módulos inherentes a Omova HUB + Usuarios, Roles y Permisos) -->
+      <!-- SIDEBAR IZQUIERDO 1:1 CON PRODUCCIÓN -->
       <div class="flex-none pt-header min-h-screen w-sidebar bg-grad-sidebar px-6 relative">
-        <a href="#/dashboards/main" class="no-underline">
+        <a href="#/dashboards/main" class="no-underline" onclick="HubApp.go('/dashboards/main'); return false;">
           <div class="absolute pin-t pin-l pin-r flex items-center w-sidebar px-6 text-white bg-logo" style="height: 7rem;">
             <img
               src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/Logo%20Omova%2FLOGO%20OCF%20ENCABEZADO.png?alt=media&amp;token=1dd0241a-fda9-4311-a5c3-be9d5b99c986"
               alt="OMOVA"
-              style="height: 100%; width: auto; object-fit: contain; display: block; margin: 0 auto;"
+              style="height: 100%; width: auto; object-fit: contain; display: block; margin: 0px auto;"
             >
           </div>
         </a>
 
-        <div style="margin-top: 4.5rem;">
-          <!-- Panel de Control -->
-          <h3 class="flex items-center font-normal text-white mb-6 text-base no-underline hub-nav-trigger" data-route="/dashboards/main" onclick="HubApp.go('/dashboards/main')">
+        <div style="margin-top: 4rem;">
+          <!-- 1. Panel de Control -->
+          <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-8 text-base no-underline" data-route="/dashboards/main" onclick="HubApp.go('/dashboards/main')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="sidebar-icon">
-              <path fill="var(--sidebar-icon)" d="M8 20H3V10H0L10 0l10 10h-3v10h-5v-6H8v6z"></path>
+              <defs>
+                <path id="sidebar-home-b" d="M11 18v-5H9v5c0 1.1045695-.8954305 2-2 2H4c-1.1045695 0-2-.8954305-2-2v-7.5857864l-.29289322.2928932c-.39052429.3905243-1.02368927.3905243-1.41421356 0-.39052429-.3905243-.39052429-1.0236893 0-1.4142136l9-8.99999998c.39052429-.39052429 1.02368928-.39052429 1.41421358 0l9 8.99999998c.3905243.3905243.3905243 1.0236893 0 1.4142136-.3905243.3905243-1.0236893.3905243-1.4142136 0L18 10.4142136V18c0 1.1045695-.8954305 2-2 2h-3c-1.1045695 0-2-.8954305-2-2z"></path>
+              </defs>
+              <use fill="var(--sidebar-icon)" xlink:href="#sidebar-home-b"></use>
             </svg>
-            <span class="sidebar-label">Panel de Control</span>
+            <span class="text-white sidebar-label">Panel de Control</span>
           </h3>
 
-          <!-- Recursos (solo Omova Hub, Usuarios y Roles & Permisos) -->
-          <h4 class="flex items-center font-normal text-white mb-4 text-base no-underline">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="sidebar-icon">
+          <!-- 2. Recursos (10 grupos en orden exacto de producción) -->
+          <h3 class="flex items-center font-normal text-white mb-6 text-base no-underline">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true" class="sidebar-icon">
               <path fill="var(--sidebar-icon)" d="M3 1h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3h-4zM3 11h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4h-4z"></path>
             </svg>
             <span class="sidebar-label">Recursos</span>
-          </h4>
+          </h3>
 
           <div class="nova-resource-groups">
+            <!-- 1. Afinazone (referencia) -->
             <details class="nova-resource-group">
-              <summary><span>Omova Hub</span><i class="nova-resource-group-chevron"></i></summary>
+              <summary><span>Afinazone</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
               <ul>
-                <li><a href="#/resources/omova-hub-recipe-components" data-route="/resources/omova-hub-recipe-components">Componentes Omova Hub</a></li>
-                <li><a href="#/resources/omova-hub-import-errors" data-route="/resources/omova-hub-import-errors">Errores Omova Hub</a></li>
-                <li><a href="#/resources/omova-hub-imports" data-route="/resources/omova-hub-imports">Importaciones Omova Hub</a></li>
-                <li><a href="#/resources/omova-hub-recipes" data-route="/resources/omova-hub-recipes">Recetas Omova Hub</a></li>
+                <li><a href="#/ref/resources/afinazone-orders" data-route="/ref/resources/afinazone-orders" class="no-underline text-white dim">Afinazone Ordenes</a></li>
+                <li><a href="#/ref/resources/carters" data-route="/ref/resources/carters" class="no-underline text-white dim">Carter</a></li>
+                <li><a href="#/ref/resources/descuentos" data-route="/ref/resources/descuentos" class="no-underline text-white dim">Descuentos</a></li>
+                <li><a href="#/ref/resources/enfriadors" data-route="/ref/resources/enfriadors" class="no-underline text-white dim">Enfriador</a></li>
+                <li><a href="#/ref/resources/marca-afinazones" data-route="/ref/resources/marca-afinazones" class="no-underline text-white dim">Marcas Afinazone</a></li>
+                <li><a href="#/ref/resources/modelo-afinazones" data-route="/ref/resources/modelo-afinazones" class="no-underline text-white dim">Modelos Afinazone</a></li>
+                <li><a href="#/ref/resources/best-sellers" data-route="/ref/resources/best-sellers" class="no-underline text-white dim">Más Vendidos</a></li>
+                <li><a href="#/ref/resources/variante-afinazones" data-route="/ref/resources/variante-afinazones" class="no-underline text-white dim">Variantes Afinazone</a></li>
               </ul>
             </details>
 
+            <!-- 2. Afinazone Items (referencia) -->
             <details class="nova-resource-group">
-              <summary><span>Other</span><i class="nova-resource-group-chevron"></i></summary>
+              <summary><span>Afinazone Items</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
               <ul>
-                <li><a href="#/resources/users" data-route="/resources/users">Usuarios</a></li>
+                <li><a href="#/ref/resources/afinazone-aceites" data-route="/ref/resources/afinazone-aceites" class="no-underline text-white dim">Aceite Afinazone</a></li>
+                <li><a href="#/ref/resources/afinazone-carters" data-route="/ref/resources/afinazone-carters" class="no-underline text-white dim">Cárter Afinazone</a></li>
+                <li><a href="#/ref/resources/afinazone-enfriadors" data-route="/ref/resources/afinazone-enfriadors" class="no-underline text-white dim">Enfriador Afinazone</a></li>
+                <li><a href="#/ref/resources/technical-sheets" data-route="/ref/resources/technical-sheets" class="no-underline text-white dim">Fichas técnicas</a></li>
+                <li><a href="#/ref/resources/afinazone-kats" data-route="/ref/resources/afinazone-kats" class="no-underline text-white dim">Kat Afinazone</a></li>
               </ul>
             </details>
 
+            <!-- 3. Categoria Aceites (referencia) -->
             <details class="nova-resource-group">
-              <summary><span>Roles &amp; Permisos</span><i class="nova-resource-group-chevron"></i></summary>
+              <summary><span>Categoria Aceites</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
               <ul>
-                <li><a href="#/resources/permissions" data-route="/resources/permissions">Permisos</a></li>
-                <li><a href="#/resources/roles" data-route="/resources/roles">Roles</a></li>
+                <li><a href="#/ref/resources/caracteristicas" data-route="/ref/resources/caracteristicas" class="no-underline text-white dim">Caracteristica</a></li>
+                <li><a href="#/ref/resources/marcas" data-route="/ref/resources/marcas" class="no-underline text-white dim">Marca</a></li>
+                <li><a href="#/ref/resources/tipo-productos" data-route="/ref/resources/tipo-productos" class="no-underline text-white dim">Tipo Producto</a></li>
+                <li><a href="#/ref/resources/unidads" data-route="/ref/resources/unidads" class="no-underline text-white dim">Unidad</a></li>
+              </ul>
+            </details>
+
+            <!-- 4. Medio Mayorista (referencia) -->
+            <details class="nova-resource-group">
+              <summary><span>Medio Mayorista</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/ref/resources/medio-mayorista-base-costs" data-route="/ref/resources/medio-mayorista-base-costs" class="no-underline text-white dim">Costos Base Medio Mayorista</a></li>
+                <li><a href="#/ref/resources/medio-mayorista-fibers" data-route="/ref/resources/medio-mayorista-fibers" class="no-underline text-white dim">Fibra</a></li>
+                <li><a href="#/ref/resources/medio-mayorista-flakes" data-route="/ref/resources/medio-mayorista-flakes" class="no-underline text-white dim">Flakes</a></li>
+                <li><a href="#/ref/resources/medio-mayorista-resins" data-route="/ref/resources/medio-mayorista-resins" class="no-underline text-white dim">Resina</a></li>
+              </ul>
+            </details>
+
+            <!-- 5. Minorista (referencia) -->
+            <details class="nova-resource-group">
+              <summary><span>Minorista</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/ref/resources/pricing-configs" data-route="/ref/resources/pricing-configs" class="no-underline text-white dim">Configuraciones de Precio</a></li>
+                <li><a href="#/ref/resources/base-costs" data-route="/ref/resources/base-costs" class="no-underline text-white dim">Costos Base Minorista</a></li>
+                <li><a href="#/ref/resources/flakes" data-route="/ref/resources/flakes" class="no-underline text-white dim">Flakes</a></li>
+                <li><a href="#/ref/resources/kit-omova-presets" data-route="/ref/resources/kit-omova-presets" class="no-underline text-white dim">Presets Kit Omova</a></li>
+                <li><a href="#/ref/resources/carbon-fiber-products" data-route="/ref/resources/carbon-fiber-products" class="no-underline text-white dim">Productos de Fibra de Carbono</a></li>
+                <li><a href="#/ref/resources/resins" data-route="/ref/resources/resins" class="no-underline text-white dim">Resinas</a></li>
+                <li><a href="#/ref/resources/area-price-tabulators" data-route="/ref/resources/area-price-tabulators" class="no-underline text-white dim">Tabuladores de Precio por Área</a></li>
+              </ul>
+            </details>
+
+            <!-- 6. OMOVA (referencia) -->
+            <details class="nova-resource-group">
+              <summary><span>OMOVA</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/ref/resources/categories" data-route="/ref/resources/categories" class="no-underline text-white dim">Categorías</a></li>
+                <li><a href="#/ref/resources/quotes" data-route="/ref/resources/quotes" class="no-underline text-white dim">Cotizaciones</a></li>
+                <li><a href="#/ref/resources/brands" data-route="/ref/resources/brands" class="no-underline text-white dim">Marcas</a></li>
+                <li><a href="#/ref/resources/products" data-route="/ref/resources/products" class="no-underline text-white dim">Productos</a></li>
+                <li><a href="#/ref/resources/sectors" data-route="/ref/resources/sectors" class="no-underline text-white dim">Sectores</a></li>
+                <li><a href="#/ref/resources/orders" data-route="/ref/resources/orders" class="no-underline text-white dim">Órdenes</a></li>
+              </ul>
+            </details>
+
+            <!-- 7. Omova Hub (funcional) -->
+            <details class="nova-resource-group">
+              <summary><span>Omova Hub</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/resources/omova-hub-recipe-components" data-route="/resources/omova-hub-recipe-components" class="no-underline text-white dim">Componentes Omova Hub</a></li>
+                <li><a href="#/resources/omova-hub-import-errors" data-route="/resources/omova-hub-import-errors" class="no-underline text-white dim">Errores Omova Hub</a></li>
+                <li><a href="#/resources/omova-hub-imports" data-route="/resources/omova-hub-imports" class="no-underline text-white dim">Importaciones Omova Hub</a></li>
+                <li><a href="#/resources/omova-hub-recipes" data-route="/resources/omova-hub-recipes" class="no-underline text-white dim">Recetas Omova Hub</a></li>
+              </ul>
+            </details>
+
+            <!-- 8. Other (funcional) -->
+            <details class="nova-resource-group">
+              <summary><span>Other</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/resources/users" data-route="/resources/users" class="no-underline text-white dim">Usuarios</a></li>
+              </ul>
+            </details>
+
+            <!-- 9. Roles & Permisos (funcional) -->
+            <details class="nova-resource-group">
+              <summary><span>Roles &amp; Permisos</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/resources/permissions" data-route="/resources/permissions" class="no-underline text-white dim">Permisos</a></li>
+                <li><a href="#/resources/roles" data-route="/resources/roles" class="no-underline text-white dim">Roles</a></li>
+              </ul>
+            </details>
+
+            <!-- 10. Ventas Ecommerce (referencia) -->
+            <details class="nova-resource-group">
+              <summary><span>Ventas Ecommerce</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/ref/resources/ecommerce-orders" data-route="/ref/resources/ecommerce-orders" class="no-underline text-white dim">Pedidos Ecommerce</a></li>
+                <li><a href="#/ref/resources/ecommerce-order-items" data-route="/ref/resources/ecommerce-order-items" class="no-underline text-white dim">Productos de Pedidos Ecommerce</a></li>
               </ul>
             </details>
           </div>
 
-          <!-- Herramienta Omova Hub -->
-          <h3 class="flex items-center font-normal text-white mt-6 mb-6 text-base no-underline hub-nav-trigger" data-route="/omova-hub" onclick="HubApp.go('/omova-hub')">
+          <!-- 3. Productos (referencia) -->
+          <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-6 text-base no-underline" data-route="/ref/products" onclick="HubApp.go('/ref/products')">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="sidebar-icon">
-              <path fill="var(--sidebar-icon)" d="M10 2l7 4v8l-7 4-7-4V6l7-4zm0 2.3L5 7v6l5 2.7 5-2.7V7l-5-2.7zm-1 3.7h2v3h2.5L10 14.5 6.5 11H9V8z"></path>
+              <path fill="var(--sidebar-icon)" d="M3 1h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3h-4zM3 11h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4h-4z"></path>
             </svg>
-            <span class="sidebar-label">Omova Hub</span>
+            <span class="sidebar-label">Productos</span>
           </h3>
 
-          <!-- Inventario -->
-          <details open class="inventory-navigation">
+          <!-- 4. Inventario (antes de Omova Hub, igual que en línea) -->
+          <details open="open" class="inventory-navigation">
             <summary>
               <span>Inventario</span>
               <svg viewBox="0 0 20 20" aria-hidden="true" class="inventory-navigation-chevron"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>
@@ -97,8 +189,16 @@
             </nav>
           </details>
 
-          <!-- Ventas -->
-          <details open class="sales-navigation">
+          <!-- 5. Omova Hub -->
+          <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-6 text-base no-underline" data-route="/omova-hub" onclick="HubApp.go('/omova-hub')">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="sidebar-icon">
+              <path fill="var(--sidebar-icon)" d="M10 2l7 4v8l-7 4-7-4V6l7-4zm0 2.3L5 7v6l5 2.7 5-2.7V7l-5-2.7zm-1 3.7h2v3h2.5L10 14.5 6.5 11H9V8z"></path>
+            </svg>
+            <span class="sidebar-label">Omova Hub</span>
+          </h3>
+
+          <!-- 6. Ventas -->
+          <details open="open" class="sales-navigation">
             <summary>
               <span>Ventas</span>
               <svg viewBox="0 0 20 20" aria-hidden="true" class="sales-navigation-chevron"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>
@@ -109,33 +209,73 @@
               <a href="#/ventas" data-route="/ventas" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Ver ventas</a>
             </nav>
           </details>
+
+          <!-- 7. Carrito de Compra (referencia) -->
+          <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-6 text-base no-underline" data-route="/ref/shopping-cart" onclick="HubApp.go('/ref/shopping-cart')">
+            <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/Recurso%2014%402x.png?alt=media&amp;token=472832ab-ed58-4bb5-833e-5d25ed01d0c1" alt="OMOVA" style="margin-right: 10px; max-height: 20px; max-width: 20px;">
+            <span class="sidebar-label">Carrito de Compra</span>
+          </h3>
+
+          <!-- 8. Políticas de Privacidad (referencia) -->
+          <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-6 text-base no-underline" data-route="/ref/policy-privacy" onclick="HubApp.go('/ref/policy-privacy')">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="sidebar-icon">
+              <path fill="var(--sidebar-icon)" d="M3 1h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3h-4zM3 11h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4h-4z"></path>
+            </svg>
+            <span class="sidebar-label">Políticas de Privacidad</span>
+          </h3>
+
+          <!-- 9. Bloque WhatsApp (referencia) -->
+          <div onclick="HubApp.go('/ref/whatsapp')" style="cursor: pointer; text-align: center; padding-bottom: 1.5rem;">
+            <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/Digital_Glyph_Green.png?alt=media&amp;token=091b7054-46ec-417f-a67b-52cf9682b038" alt="WhatsApp" style="width: 30px; height: auto; display: block; margin: 0px auto;">
+            <span style="color: white; font-size: 14px;">Para comunicarte con nosotros da clic aquí</span>
+          </div>
         </div>
       </div>
 
-      <!-- COLUMNA DERECHA (Topbar + Contenido) -->
+      <!-- COLUMNA DERECHA (Topbar + Contenido + Footer) -->
       <div class="content flex-1 flex flex-col min-w-0">
-        <!-- TOPBAR -->
+        <!-- TOPBAR 1:1 CON PRODUCCIÓN -->
         <div class="flex items-center relative shadow h-header bg-white z-20 px-view">
-          <a href="#/dashboards/main" class="no-underline dim font-bold text-90 mr-6">OMOVA</a>
+          <a href="#/dashboards/main" class="no-underline dim font-bold text-90 mr-6" onclick="HubApp.go('/dashboards/main'); return false;">OMOVA</a>
 
           <div class="relative z-50 w-full max-w-xs" dusk="global-search-component">
             <div class="relative">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-labelledby="search" role="presentation" class="fill-current absolute search-icon-center ml-3 text-80">
-                <path fill-rule="nonzero" d="M14.32 12.906l5.387 5.387a1 1 0 0 1-1.414 1.414l-5.387-5.387a8 8 0 1 1 1.414-1.414zM8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z"></path>
-              </svg>
-              <input id="global-hub-search" dusk="global-search" type="search" placeholder="Presiona / para buscar" spellcheck="false" class="pl-search w-full form-global-search">
+              <div class="relative">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" aria-labelledby="search" role="presentation" class="fill-current absolute search-icon-center ml-3 text-80">
+                  <path fill-rule="nonzero" d="M14.32 12.906l5.387 5.387a1 1 0 0 1-1.414 1.414l-5.387-5.387a8 8 0 1 1 1.414-1.414zM8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z"></path>
+                </svg>
+                <input id="global-hub-search" dusk="global-search" type="search" placeholder="Presiona / para buscar" spellcheck="false" autocomplete="off" class="pl-search w-full form-global-search">
+              </div>
+              <div id="global-search-dropdown" class="hub-global-search-dropdown" style="display: none;"></div>
             </div>
           </div>
 
-          <div class="ml-auto flex items-center" style="gap: 0.75rem;">
-            <button type="button" class="hub-sheets-pill" id="sheets-status-pill" onclick="HubApp.openSheetsConfig()">
-              <span class="hub-sheets-dot loading" id="sheets-status-dot"></span>
-              <span id="sheets-status-text">Conectando Sheets…</span>
-            </button>
+          <div class="ml-auto"><span class="text-gray-500">Sin nivel</span></div>
 
-            <div class="flex items-center select-none h-9">
-              <span class="rounded-full w-8 h-8 mr-2 flex items-center justify-center text-white font-bold text-xs" style="background:#334155;">AH</span>
-              <span class="text-90 text-sm font-semibold">Admin HUB</span>
+          <a href="#/ref/shopping-cart" class="ml-auto" onclick="HubApp.go('/ref/shopping-cart'); return false;">
+            <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/CARRITO.png?alt=media&amp;token=ee945eec-79fd-46dd-b457-1439cc744a40" alt="OMOVA" style="margin: 15px; max-height: 25px; max-width: 25px;">
+          </a>
+
+          <div class="v-popover ml-4 h-9 flex items-center dropdown-right relative">
+            <div class="trigger" style="display: inline-block;">
+              <button type="button" id="god-user-btn" class="rounded active:outline-none active:shadow-outline focus:outline-none focus:shadow-outline" onclick="HubApp.toggleUserMenu(event)">
+                <div class="dropdown-trigger h-dropdown-trigger flex items-center cursor-pointer select-none h-9">
+                  <img src="https://secure.gravatar.com/avatar/3628b323eabcbf76e66baf61712fda51?size=512" class="rounded-full w-8 h-8 mr-3">
+                  <span class="text-90">GOD</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6" class="ml-2">
+                    <path fill="var(--90)" d="M8.292893.292893c.390525-.390524 1.023689-.390524 1.414214 0 .390524.390525.390524 1.023689 0 1.414214l-4 4c-.390525.390524-1.023689.390524-1.414214 0l-4-4c-.390524-.390525-.390524-1.023689 0-1.414214.390525-.390524 1.023689-.390524 1.414214 0L5 3.585786 8.292893.292893z"></path>
+                  </svg>
+                </div>
+              </button>
+            </div>
+            <div id="god-user-menu" class="hub-user-popover-menu" style="display: none;">
+              <button type="button" onclick="HubApp.closeUserMenu(); HubApp.go('/dashboards/main');">Cerrar sesión</button>
+              <div class="hub-user-popover-divider"></div>
+              <button type="button" onclick="HubApp.closeUserMenu(); HubApp.openSheetsConfig();">
+                <span>Google Sheets (Base)</span>
+                <span id="sheets-menu-badge" class="nova-resource-badge">Local</span>
+              </button>
+              <button type="button" onclick="HubApp.closeUserMenu(); HubDB.resetDemoData(); HubApp.render();">Restablecer datos de prueba</button>
             </div>
           </div>
         </div>
@@ -147,7 +287,7 @@
           <p class="mt-8 text-center text-xs text-80">
             © 2026 OMOVA by Orxata
             <span class="px-1">·</span>
-            v3.32.0 (Prototipo HUB · Google Sheets)
+            v3.32.0
           </p>
         </div>
       </div>
@@ -155,21 +295,25 @@
   </div>
 
   <script src="js/sheets-db.js"></script>
+  <script src="js/views-hub.js"></script>
+  <script src="js/views-inventario.js"></script>
+  <script src="js/views-ventas.js"></script>
   <script src="js/views.js"></script>
   <script>
     (function () {
       function currentRoute() {
         const hash = window.location.hash.replace(/^#/, '');
-        return hash && hash.startsWith('/') ? hash : '/inventario/numeros-de-parte';
+        return hash && hash.startsWith('/') ? hash : '/omova-hub';
       }
 
       function updateNavHighlight(route) {
+        const baseRoute = route.split('?')[0];
         document.querySelectorAll('[data-route]').forEach((el) => {
-          const isMatch = el.getAttribute('data-route') === route;
-          el.classList.toggle('active', isMatch);
-          if (el.tagName === 'H3') {
-            el.classList.toggle('hub-sidebar-link-active', isMatch);
-          }
+          const target = el.getAttribute('data-route');
+          const isMatch = baseRoute === target || (target !== '/ventas' && target !== '/dashboards/main' && baseRoute.startsWith(target + '/'));
+          el.classList.toggle('is-active', isMatch && (el.classList.contains('inventory-navigation-link') || el.classList.contains('sales-navigation-link')));
+          el.classList.toggle('router-link-active', isMatch && (el.tagName === 'A' && !!el.closest('.nova-resource-group') || el.tagName === 'H3'));
+          el.classList.toggle('router-link-exact-active', isMatch && el.tagName === 'H3');
           if (isMatch) {
             const parentDetails = el.closest('details');
             if (parentDetails) parentDetails.open = true;
@@ -177,75 +321,152 @@
         });
       }
 
-      function updateSheetsPill(state) {
-        const dot = document.getElementById('sheets-status-dot');
-        const txt = document.getElementById('sheets-status-text');
-        if (!dot || !txt) return;
-        dot.className = 'hub-sheets-dot ' + (state.status === 'connected' ? 'ok' : state.status === 'loading' ? 'loading' : 'err');
+      function updateSheetsMenuBadge(state) {
+        const badge = document.getElementById('sheets-menu-badge');
+        if (!badge) return;
         if (state.status === 'connected') {
-          txt.textContent = 'Google Sheets · Conectada';
+          badge.className = 'nova-resource-badge green';
+          badge.textContent = 'En línea';
         } else if (state.status === 'loading') {
-          txt.textContent = 'Sincronizando Sheets…';
+          badge.className = 'nova-resource-badge amber';
+          badge.textContent = 'Sincronizando';
         } else {
-          txt.textContent = 'Google Sheets · Configurar';
+          badge.className = 'nova-resource-badge';
+          badge.textContent = 'Base local';
         }
+      }
+
+      function renderGlobalSearch(query) {
+        const dd = document.getElementById('global-search-dropdown');
+        if (!dd) return;
+        const q = (query || '').trim().toLowerCase();
+        if (!q) {
+          dd.style.display = 'none';
+          dd.innerHTML = '';
+          return;
+        }
+        const hits = [];
+        const parts = (HubDB.state.derived && HubDB.state.derived.numerosDeParte) || [];
+        parts.filter((p) => (p.np + ' ' + p.oem + ' ' + p.desc).toLowerCase().includes(q)).slice(0, 5).forEach((p) => {
+          hits.push({ type: 'Número de parte', label: `${p.np} · ${p.desc}`, route: '/inventario/numeros-de-parte', action: () => HubViews.setPartsQuery(p.np) });
+        });
+        const recipes = (HubDB.state.derived && HubDB.state.derived.recetas) || [];
+        recipes.filter((r) => (String(r.ID_Omova || '') + ' ' + String(r['#_Publicación_ML'] || '') + ' ' + String(r.Modelo_Auto || '')).toLowerCase().includes(q)).slice(0, 4).forEach((r) => {
+          hits.push({ type: 'Receta Omova Hub', label: `${r.ID_Omova} · ${r.Marca_Auto || ''} ${r.Modelo_Auto || ''}`, route: '/resources/omova-hub-recipes' });
+        });
+        const orders = (HubDB.state.derived && HubDB.state.derived.ordenes) || [];
+        orders.filter((o) => (o.oc + ' ' + o.op + ' ' + o.prov).toLowerCase().includes(q)).slice(0, 3).forEach((o) => {
+          hits.push({ type: 'Orden de compra', label: `${o.oc} · ${o.prov}`, route: '/inventario/ordenes-de-compra' });
+        });
+
+        if (!hits.length) {
+          dd.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:#64748b;">Sin coincidencias en el HUB.</div>';
+        } else {
+          window.__hubGlobalHits = hits;
+          dd.innerHTML = hits
+            .map((h, i) => `<button type="button" class="hub-global-search-item" onclick="HubApp.pickGlobalHit(${i})"><small>${h.type}</small><strong>${HubViews.esc(h.label)}</strong></button>`)
+            .join('');
+        }
+        dd.style.display = 'block';
       }
 
       const HubApp = {
         go(route) {
-          window.location.hash = '#' + route;
+          if (window.location.hash === '#' + route) {
+            HubApp.render();
+          } else {
+            window.location.hash = '#' + route;
+          }
         },
         render() {
+          const active = document.activeElement;
+          const activeId = active && active.id ? active.id : null;
+          const selStart = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+          const selEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+
           const route = currentRoute();
           updateNavHighlight(route);
           const container = document.getElementById('hub-view-container');
           HubViews.render(route, HubDB.state, container);
+
+          if (activeId && activeId !== 'global-hub-search') {
+            const restored = document.getElementById(activeId);
+            if (restored && typeof restored.focus === 'function') {
+              restored.focus();
+              if (selStart !== null && typeof restored.setSelectionRange === 'function') {
+                try { restored.setSelectionRange(selStart, selEnd); } catch (e) {}
+              }
+            }
+          }
         },
         reloadSheets() {
           HubDB.sync();
         },
-        openSheetHint(tabName) {
-          HubViews.showModal(
-            'Editar datos en Google Sheets',
-            `<p style="margin-top:0;color:#334155;">Este prototipo no guarda datos fijos en el código HTML: toda la información vive en <strong>Google Sheets</strong>.</p>
-             <p style="color:#334155;">Para agregar, editar o borrar registros de esta pantalla, abre la pestaña <code>${tabName}</code> en Google Sheets y luego haz clic en <strong>Sincronizar Sheets</strong>.</p>
-             <div style="display:flex;gap:0.5rem;margin-top:1rem;">
-               <a class="hub-btn-sm primary" href="${HubDB.getSheetUrl()}" target="_blank" rel="noopener">Abrir Google Sheets (${tabName}) ↗</a>
-               <button type="button" class="hub-btn-sm" onclick="HubApp.reloadSheets();document.getElementById('hub-modal-root').remove();">↻ Recargar ahora</button>
-             </div>`
-          );
+        toggleUserMenu(e) {
+          if (e) e.stopPropagation();
+          const menu = document.getElementById('god-user-menu');
+          if (!menu) return;
+          menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+        },
+        closeUserMenu() {
+          const menu = document.getElementById('god-user-menu');
+          if (menu) menu.style.display = 'none';
+        },
+        pickGlobalHit(idx) {
+          const hits = window.__hubGlobalHits || [];
+          const hit = hits[idx];
+          const dd = document.getElementById('global-search-dropdown');
+          if (dd) dd.style.display = 'none';
+          if (!hit) return;
+          if (hit.action) hit.action();
+          HubApp.go(hit.route);
         },
         openSheetsConfig() {
           const sid = HubDB.getSheetId();
           HubViews.showModal(
             'Base de datos en Google Sheets',
-            `<p style="margin-top:0;color:#334155;font-size:0.9rem;">Este prototipo lee en vivo las 8 pestañas (basadas en tus 3 plantillas: <code>Numeros_de_parte</code>, <code>Base_inicial_HUB</code> y <code>Recetario_OMOVA_HUB</code>, más los catálogos operativos y de usuarios/roles).</p>
+            `<p style="margin-top:0;color:#334155;font-size:0.9rem;">El prototipo sincroniza en vivo con Google Sheets cuando la hoja es accesible, y conserva tus cambios operativos localmente en el navegador.</p>
              <label style="display:block;font-size:0.78rem;font-weight:800;color:#475569;margin-bottom:0.35rem;">ID o enlace de Google Sheets</label>
-             <input id="sheet-id-input" type="text" value="${sid}" style="width:100%;padding:0.55rem 0.75rem;border:1px solid #cbd5e1;border-radius:0.45rem;margin-bottom:0.75rem;font-family:monospace;">
+             <input id="sheet-id-input" type="text" value="${HubViews.esc(sid)}" style="width:100%;padding:0.55rem 0.75rem;border:1px solid #cbd5e1;border-radius:0.45rem;margin-bottom:0.75rem;font-family:monospace;">
              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
                <button type="button" class="hub-btn-sm primary" onclick="const v=document.getElementById('sheet-id-input').value;HubDB.sync(v);document.getElementById('hub-modal-root').remove();">Guardar y sincronizar</button>
-               <a class="hub-btn-sm" href="${HubDB.getSheetUrl()}" target="_blank" rel="noopener">Abrir hoja actual ↗</a>
-             </div>
-             <p style="font-size:0.78rem;color:#64748b;margin-top:0.85rem;">Nota: Para que el navegador pueda leer la hoja desde GitHub Pages, asegúrate de compartirla como <strong>Cualquier persona con el enlace (Lector)</strong>.</p>`
+               <a class="hub-btn-sm" href="${HubViews.esc(HubDB.getSheetUrl())}" target="_blank" rel="noopener">Abrir hoja actual ↗</a>
+             </div>`
           );
         }
       };
 
       window.HubApp = HubApp;
 
-      // Atajo de teclado '/' para buscador global
+      // Atajo de teclado '/' para buscador global y cierre de popovers
       document.addEventListener('keydown', (e) => {
-        if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
           e.preventDefault();
           const inp = document.getElementById('global-hub-search');
           if (inp) inp.focus();
+        } else if (e.key === 'Escape') {
+          const dd = document.getElementById('global-search-dropdown');
+          if (dd) dd.style.display = 'none';
+          HubApp.closeUserMenu();
         }
       });
 
-      document.getElementById('global-hub-search').addEventListener('keydown', (e) => {
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.v-popover')) HubApp.closeUserMenu();
+        if (!e.target.closest('[dusk="global-search-component"]')) {
+          const dd = document.getElementById('global-search-dropdown');
+          if (dd) dd.style.display = 'none';
+        }
+      });
+
+      const globalSearchInput = document.getElementById('global-hub-search');
+      globalSearchInput.addEventListener('input', (e) => renderGlobalSearch(e.target.value));
+      globalSearchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           const q = e.target.value.trim();
           if (q) {
+            const dd = document.getElementById('global-search-dropdown');
+            if (dd) dd.style.display = 'none';
             HubViews.setPartsQuery(q);
             HubApp.go('/inventario/numeros-de-parte');
           }
@@ -253,13 +474,12 @@
       });
 
       HubDB.subscribe((st) => {
-        updateSheetsPill(st);
+        updateSheetsMenuBadge(st);
         HubApp.render();
       });
 
       window.addEventListener('hashchange', () => HubApp.render());
 
-      // Arrancar
       HubApp.render();
       HubDB.sync();
     })();

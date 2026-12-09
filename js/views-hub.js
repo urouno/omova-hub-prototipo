@@ -814,7 +814,7 @@
     if (cfg.key === 'recipes') {
       fieldsHtml = `
         <div class="nova-field-row"><label>ID Omova *</label><input id="nc-id-omova" required placeholder="Ej. KFT-0099"></div>
-        <div class="nova-field-row"><label>Publicación ML</label><input id="nc-ml" placeholder="Ej. 1842905512"></div>
+        <div class="nova-field-row"><label>Publicación ML</label><input id="nc-ml" placeholder="Ej. 1842905512 o X-TRAIL-2.5-15-16"></div>
         <div class="nova-field-row"><label>ASIN Amazon</label><input id="nc-asin" placeholder="Ej. B09X1KFT99"></div>
         <div class="nova-field-row"><label>Clasificación *</label><input id="nc-clas" required value="KAT"></div>
         <div class="nova-field-row"><label>Transmisión</label><input id="nc-trans" value="JF011E"></div>

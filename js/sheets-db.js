@@ -776,6 +776,17 @@
       if (!r.ID_Omova) {
         rowIssues.push({ row: rowNum, severity: 'error', rule: 'ID_OMOVA_REQUIRED', field: 'ID_Omova', message: 'Falta clave ID_Omova.', raw: '' });
       }
+      const rawPubMl = String(r['#_Publicación_ML'] || '').trim();
+      if (rawPubMl && !state.requestedChangesEnabled && !/^\d{9,10}$/.test(rawPubMl)) {
+        rowIssues.push({
+          row: rowNum,
+          severity: 'error',
+          rule: 'ML_PUBLICATION_FORMAT',
+          field: '#_Publicación_ML',
+          message: 'En línea se exigen 9 o 10 dígitos numéricos para #_Publicación_ML (ej. X-TRAIL-2.5-15-16 falla sin el cambio #11).',
+          raw: rawPubMl
+        });
+      }
       issues.push(...rowIssues);
       rows.push({
         rowNumber: rowNum,

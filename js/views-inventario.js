@@ -440,6 +440,7 @@
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openMovDetail('${esc(m.id)}')">Detalle</button>
                             <button type="button" onclick="HubViewsInv.openTrace('${esc(m.entryNumber)}')">Trazabilidad</button>
+                            ${db.requestedChangesEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
                           </td>
                         </tr>`;
                       })
@@ -771,7 +772,7 @@
                       <td><span class="purchase-order-status ${e.status === 'CANCELADA' ? 'consumed' : 'completo'}">${e.status === 'CANCELADA' ? 'CANCELADA' : 'INGRESADA'}</span></td>
                       <td class="row-actions">
                         ${e.status === 'CANCELADA'
-                          ? ''
+                          ? (db.requestedChangesEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.purgeEntry(${e.id}, '${esc(e.entryNumber)}')">Eliminar</button>` : '')
                           : `<button type="button" onclick="HubViewsInv.openEditEntryModal(${e.id})">Editar</button>
                              <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('entries', ${e.id})">Eliminar</button>`}
                       </td>
@@ -1002,6 +1003,7 @@
               <td>${esc(t.user)}</td>
               <td class="row-actions">
                 ${t.cancelled ? '' : `<button type="button" class="delete-record" onclick="HubViewsInv.cancelTransfer(${t.id}, '${esc(t.code)}', '${esc(t.from)}')">Cancelar</button>`}
+                ${db.requestedChangesEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
               </td>
             </tr>`
           )
@@ -1744,6 +1746,18 @@
       if (!window.confirm(`¿Cancelar el traslado ${code}? Las piezas regresan a ${fromWh} y la cancelación queda en el kardex.`)) return;
       const res = HubDB.actions.cancelTransfer(id);
       if (res && !res.ok) window.alert(res.error);
+    },
+    deleteMovement(movId) {
+      if (!window.confirm(`¿Eliminar el movimiento ${movId} del kardex?\n\nEsta acción borra el registro permanentemente.`)) return;
+      HubDB.actions.deleteMovement(movId);
+    },
+    deleteTransfer(id, code) {
+      if (!window.confirm(`¿Eliminar definitivamente el traslado ${code}?\n\nSi el traslado seguía activo, las piezas se revertirán al almacén origen y se borrarán sus movimientos.`)) return;
+      HubDB.actions.deleteTransfer(id);
+    },
+    purgeEntry(id, entryNumber) {
+      if (!window.confirm(`¿Eliminar definitivamente el registro de entrada ${entryNumber} y sus movimientos asociados?`)) return;
+      HubDB.actions.purgeEntry(id);
     },
     setListadosTab(t) { invState.listadosTab = t; invState.editingListingId = null; HubApp.render(); },
     submitListing(form) {

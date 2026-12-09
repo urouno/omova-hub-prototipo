@@ -2622,6 +2622,19 @@
       saveOps();
       notify();
     },
+    purgeEntry(entryId) {
+      const e = state.ops.entries.find((x) => x.id === entryId);
+      if (!e) return;
+      state.ops.movements = state.ops.movements.filter((m) => m.entryNumber !== e.entryNumber);
+      state.ops.entries = state.ops.entries.filter((x) => x.id !== entryId);
+      saveOps();
+      notify();
+    },
+    deleteMovement(movId) {
+      state.ops.movements = state.ops.movements.filter((m) => m.id !== movId);
+      saveOps();
+      notify();
+    },
     removeReception(releaseId) {
       const r = state.ops.releases.find((x) => x.id === releaseId);
       if (!r) return;
@@ -2738,6 +2751,23 @@
       saveOps();
       notify();
       return { ok: true };
+    },
+    deleteTransfer(transferId) {
+      const tr = state.ops.transfers.find((t) => t.id === transferId);
+      if (!tr) return;
+      if (!tr.cancelled) {
+        (tr.allocations || []).forEach((a) => {
+          const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
+          if (e) {
+            e.stock[tr.to] = Math.max(0, num(e.stock[tr.to]) - a.qty);
+            e.stock[tr.from] = num(e.stock[tr.from]) + a.qty;
+          }
+        });
+      }
+      state.ops.movements = state.ops.movements.filter((m) => m.origin !== tr.code);
+      state.ops.transfers = state.ops.transfers.filter((t) => t.id !== transferId);
+      saveOps();
+      notify();
     },
 
     // 6. Omova Hub imports
@@ -2965,7 +2995,21 @@
       notify();
     },
     deleteSale(id) {
-      state.ops.sales = state.ops.sales.filter((s) => s.id !== id);
+      const s = state.ops.sales.find((x) => x.id === id);
+      if (s && s.exited) {
+        const wh = s.exitedWarehouse || (s.full ? 'FULL' : 'AZ');
+        (s.allocations || []).forEach((a) => {
+          const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
+          if (e) {
+            if (s.returned) {
+              e.stock.DEV = Math.max(0, num(e.stock.DEV) - a.qty);
+            }
+            e.stock[wh] = num(e.stock[wh]) + a.qty;
+          }
+        });
+        state.ops.movements = state.ops.movements.filter((m) => m.origin !== s.number);
+      }
+      state.ops.sales = state.ops.sales.filter((x) => x.id !== id);
       saveOps();
       notify();
     },

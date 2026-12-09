@@ -228,7 +228,7 @@
               <td>${isJoint ? '—' : formatPriceInt(first.price)}</td>
               <td>
                 <div style="display:flex;gap:6px;align-items:center;">
-                  ${s.status === 'loaded'
+                  ${s.status === 'loaded' || reqEnabled
                     ? `<button type="button" class="delete-sale" title="Eliminar venta" onclick="HubViewsVentas.openDeleteSale(${s.id})">
                         <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0v14h10V6"></path></svg>
                       </button>`
@@ -463,6 +463,9 @@
                     : `<button type="button" class="print-order" onclick="HubViewsVentas.printOrder(${s.id})">${s.printed ? 'Reimprimir comanda' : 'Imprimir comanda'}</button>
                        ${s.printed ? '<span class="printed-order">✓ Comanda impresa</span>' : ''}
                        <button type="button" class="scan-button" onclick="HubViewsVentas.openScanModal(${s.id})">Escanear y validar</button>`}
+                  ${db.requestedChangesEnabled
+                    ? `<button type="button" class="review-detail-link" style="color:#b91c1c;margin-top:4px;" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar venta</button>`
+                    : ''}
                 </div>
               </article>`;
           })
@@ -612,14 +615,20 @@
                   .join('');
 
             let decisionHtml = '';
+            const deleteBtnHtml = db.requestedChangesEnabled
+              ? `<button type="button" class="review-detail-link" style="color:#b91c1c;" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar</button>`
+              : '';
             if (isCancelled) {
-              decisionHtml = `<span class="cancelled-status">× CANCELADA</span><span class="cancelled-reason">△ Reportada · ${esc(s.reportNote || 'Cancelada')}</span>`;
+              decisionHtml = `
+                <span class="cancelled-status">× CANCELADA</span><span class="cancelled-reason">△ Reportada · ${esc(s.reportNote || 'Cancelada')}</span>
+                ${deleteBtnHtml ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">${deleteBtnHtml}</div>` : ''}`;
             } else if (s.returned) {
               decisionHtml = `
                 <span class="warehouse-exited-status" style="color:#b45309;">↩ Devuelta a DEV</span>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
                   <button type="button" class="review-detail-link" onclick="HubViewsVentas.openSaleTrace(${s.id})">Trazabilidad</button>
                   <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
+                  ${deleteBtnHtml}
                 </div>`;
             } else if (s.exited) {
               decisionHtml = `
@@ -628,6 +637,7 @@
                   <button type="button" class="review-detail-link" onclick="HubViewsVentas.openSaleTrace(${s.id})">Trazabilidad</button>
                   <button type="button" class="review-detail-link" onclick="HubViewsVentas.openReturnModal(${s.id})">Devolución</button>
                   <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
+                  ${deleteBtnHtml}
                 </div>`;
             } else {
               decisionHtml = `
@@ -635,7 +645,10 @@
                   <button type="button" class="${s.reviewStatus === 'authorized' ? 'active' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized')">⊙ Sí</button>
                   <button type="button" class="rejected ${s.reviewStatus === 'rejected' ? 'active' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected')">× No</button>
                 </div>
-                <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
+                  ${deleteBtnHtml}
+                </div>
                 <div class="review-report-actions">
                   <button type="button" onclick="HubViewsVentas.openReportSingle(${s.id}, 'cancelled')">Cancelar venta</button>
                   <button type="button" onclick="HubViewsVentas.openReportSingle(${s.id}, 'out_of_stock')">Reportar sin stock</button>
@@ -976,11 +989,21 @@
     const { type, payload } = salesState.modal;
 
     if (type === 'delete_sale') {
+      const title = payload.status === 'cancelled'
+        ? '¿Eliminar venta cancelada?'
+        : payload.exited
+        ? '¿Eliminar venta registrada?'
+        : '¿Eliminar venta?';
+      const detail = payload.exited && !payload.returned
+        ? `Se eliminará definitivamente la venta <strong>#${esc(payload.number)}</strong>, se restaurarán las piezas al inventario y se borrarán sus movimientos del kardex. Esta acción no se puede deshacer.`
+        : payload.returned
+        ? `Se eliminará definitivamente la venta devuelta <strong>#${esc(payload.number)}</strong> y sus movimientos del kardex. Esta acción no se puede deshacer.`
+        : `Se eliminará definitivamente la venta <strong>#${esc(payload.number)}</strong> y sus productos relacionados. Esta acción no se puede deshacer.`;
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <div class="delete-modal">
-            <h2>¿Eliminar venta cargada?</h2>
-            <p>Se eliminará la venta <strong>#${esc(payload.number)}</strong> y sus productos relacionados. Esta acción no se puede deshacer.</p>
+            <h2>${title}</h2>
+            <p>${detail}</p>
             <div class="modal-actions">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
               <button type="button" class="modal-delete" onclick="HubDB.actions.deleteSale(${payload.id}); HubViewsVentas.closeModal();">Eliminar venta</button>

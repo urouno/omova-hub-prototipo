@@ -424,6 +424,30 @@
         Especificación_Aceite: '',
         Precio_lista: '1890',
         RECETA: 'OMSL-001, 1'
+      },
+      {
+        id: 483,
+        ID_Omova: 'CFB-0001',
+        Entidad_Fiscal: 'MOVO9710209P9',
+        '#_Publicación_ML': '2561100347',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        Directo: '',
+        URL_OCF: 'https://omovacarbonfiber.com/cfb-0001',
+        Clasificación_Producto: 'FIBRA DE CARBONO',
+        Transmisión: '',
+        Marca_Auto: '',
+        Modelo_Auto: '',
+        Año_Inicio: '',
+        Año_Final: '',
+        Final_Producción: '',
+        Volumen_Cilindros: '',
+        Cantidad_Cilindros: '',
+        Detalle_Cilindros: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '3200',
+        RECETA: 'OM1, 1 | CF1, 2'
       }
     ];
 
@@ -799,8 +823,11 @@
       }
       const rawTrans = String(r.Transmisión || r.Transmision || '').trim();
       const rawClas = String(r.Clasificación_Producto || r.Clasificacion_Producto || r.Categoría || r.Categoria || '').trim();
-      const isOilOrFiber = /aceite|fibra/i.test(rawClas.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-      if (!rawTrans) {
+      const normClas = rawClas.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const isOilOrFiber = /aceite|fibra/i.test(normClas);
+      const isCarbonFiber = /fibra\s*(de\s*)?carbono|carbon\s*fiber|^cf$/i.test(normClas);
+      const carbonExempt = isCarbonFiber && state.requestedChangesEnabled;
+      if (!rawTrans && !carbonExempt) {
         if (!isOilOrFiber) {
           rowIssues.push({
             row: rowNum,
@@ -821,6 +848,43 @@
           });
         }
       }
+      // Cambio #14: Fibra de carbono → Marca, Modelo, Año inicio y Año final opcionales
+      [
+        ['Marca_Auto', 'Marca Auto', r.Marca_Auto],
+        ['Modelo_Auto', 'Modelo Auto', r.Modelo_Auto],
+        ['Año_Inicio', 'Año Inicio', r.Año_Inicio != null ? r.Año_Inicio : r.Ano_Inicio],
+        ['Año_Final', 'Año Final', r.Año_Final != null ? r.Año_Final : r.Ano_Final]
+      ].forEach(([field, label, val]) => {
+        if (String(val == null ? '' : val).trim() || carbonExempt) return;
+        rowIssues.push({
+          row: rowNum,
+          severity: 'error',
+          rule: `${field.toUpperCase().replace('Ñ', 'N')}_REQUIRED`,
+          field,
+          message: isCarbonFiber
+            ? `En línea se exige ${label} obligatorio incluso cuando la categoría es Fibra de carbono (sin el cambio #14).`
+            : `Falta especificar ${label}.`,
+          raw: isCarbonFiber ? rawClas : ''
+        });
+      });
+      // Formato de números de parte en RECETA: tradicional OMJ-001; Fibra de carbono admite OM1, CF1 (cambio #14)
+      const traditionalNp = /^[A-Z]+-\d+$/i;
+      const carbonNp = /^[A-Z]+\d+$/i;
+      comps.forEach((c) => {
+        const code = String(c.codigo || '').trim();
+        if (!code || traditionalNp.test(code)) return;
+        if (carbonExempt && carbonNp.test(code)) return;
+        rowIssues.push({
+          row: rowNum,
+          severity: 'error',
+          rule: 'RECIPE_PART_FORMAT',
+          field: 'RECETA',
+          message: isCarbonFiber && carbonNp.test(code)
+            ? `En línea se exige el formato tradicional (ej. OMJ-001) para "${code}"; con el cambio #14 Fibra de carbono admite OM1, CF1.`
+            : `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001${isCarbonFiber ? ', u OM1 / CF1 para Fibra de carbono' : ''}).`,
+          raw: code
+        });
+      });
       issues.push(...rowIssues);
       rows.push({
         rowNumber: rowNum,

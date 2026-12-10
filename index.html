@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (11)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (12)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -305,9 +305,9 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261210-1"></script>
+  <script src="js/sheets-db.js?v=20261210-2"></script>
   <script src="js/part-picker.js?v=20261204-5"></script>
-  <script src="js/views-hub.js?v=20261204-5"></script>
+  <script src="js/views-hub.js?v=20261210-2"></script>
   <script src="js/views-inventario.js?v=20261204-5"></script>
   <script src="js/views-ventas.js?v=20261204-5"></script>
   <script src="js/views.js?v=20261204-5"></script>
@@ -427,7 +427,7 @@
         openChangesSummary() {
           const isOn = !!HubDB.state.requestedChangesEnabled;
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (11)',
+            'Cambios solicitados al desarrollador (12)',
             `<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -475,6 +475,10 @@
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">11. Permitir formatos distintos en <code>#_Publicación_ML</code> al cargar recetario</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Omova Hub</em>, quitar la restricción que exige únicamente 9 o 10 dígitos numéricos en <code>#_Publicación_ML</code>, para aceptar también claves alfanuméricas o con guiones y puntos (por ejemplo, <code>X-TRAIL-2.5-15-16</code>).</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">12. Quitar validación de formato en la columna 1 <code>ID_Omova</code> al cargar recetario</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Omova Hub</em>, eliminar la validación de formato y extensión fija en la columna 1 (<code>ID_Omova</code>) del archivo de carga de recetas, para que admita libremente letras y números sin ninguna extensión en particular.</p>
                </div>
              </div>
              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">

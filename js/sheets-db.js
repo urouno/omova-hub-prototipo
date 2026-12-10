@@ -773,8 +773,18 @@
       if (!urlOcf) {
         rowIssues.push({ row: rowNum, severity: 'warning', rule: 'URL_OCF_EMPTY', field: 'URL_Web_OCF', message: 'Sin URL de Omova Carbon Fiber asignada.', raw: '' });
       }
-      if (!r.ID_Omova) {
+      const rawIdOmova = String(r.ID_Omova || '').trim();
+      if (!rawIdOmova) {
         rowIssues.push({ row: rowNum, severity: 'error', rule: 'ID_OMOVA_REQUIRED', field: 'ID_Omova', message: 'Falta clave ID_Omova.', raw: '' });
+      } else if (!state.requestedChangesEnabled && !/^[A-Z]{3}(\d{5}-\d{5}|-\d{4})$/.test(rawIdOmova)) {
+        rowIssues.push({
+          row: rowNum,
+          severity: 'error',
+          rule: 'ID_OMOVA_FORMAT',
+          field: 'ID_Omova',
+          message: 'En línea se exige formato fijo para ID_Omova; con el cambio #12 se admiten letras y números sin extensión fija.',
+          raw: rawIdOmova
+        });
       }
       const rawPubMl = String(r['#_Publicación_ML'] || '').trim();
       if (rawPubMl && !state.requestedChangesEnabled && !/^\d{9,10}$/.test(rawPubMl)) {
@@ -1324,7 +1334,7 @@
       };
     }
 
-    if (!recObj.ID_Omova || recObj.ID_Omova === 'ID_Omova' || /^\d+$/.test(recObj.ID_Omova)) return null;
+    if (!recObj.ID_Omova || recObj.ID_Omova === 'ID_Omova' || (/^\d+$/.test(recObj.ID_Omova) && !recObj.RECETA && !recObj.Descripción)) return null;
     return recObj;
   }
 

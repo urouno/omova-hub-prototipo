@@ -797,6 +797,30 @@
           raw: rawPubMl
         });
       }
+      const rawTrans = String(r.Transmisión || r.Transmision || '').trim();
+      const rawClas = String(r.Clasificación_Producto || r.Clasificacion_Producto || r.Categoría || r.Categoria || '').trim();
+      const isOilOrFiber = /aceite|fibra/i.test(rawClas.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+      if (!rawTrans) {
+        if (!isOilOrFiber) {
+          rowIssues.push({
+            row: rowNum,
+            severity: 'error',
+            rule: 'TRANSMISION_REQUIRED',
+            field: 'Transmisión',
+            message: 'Falta especificar Transmisión para esta clasificación de producto.',
+            raw: ''
+          });
+        } else if (!state.requestedChangesEnabled) {
+          rowIssues.push({
+            row: rowNum,
+            severity: 'error',
+            rule: 'TRANSMISION_REQUIRED',
+            field: 'Transmisión',
+            message: 'En línea se exige Transmisión obligatoria incluso cuando la categoría es Aceite o Fibra (sin el cambio #13).',
+            raw: rawClas
+          });
+        }
+      }
       issues.push(...rowIssues);
       rows.push({
         rowNumber: rowNum,

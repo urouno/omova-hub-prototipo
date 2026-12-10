@@ -817,7 +817,7 @@
         <div class="nova-field-row"><label>Publicación ML</label><input id="nc-ml" placeholder="Ej. 1842905512 o X-TRAIL-2.5-15-16"></div>
         <div class="nova-field-row"><label>ASIN Amazon</label><input id="nc-asin" placeholder="Ej. B09X1KFT99"></div>
         <div class="nova-field-row"><label>Clasificación *</label><input id="nc-clas" required value="KAT"></div>
-        <div class="nova-field-row"><label>Transmisión</label><input id="nc-trans" value="JF011E"></div>
+        <div class="nova-field-row"><label>Transmisión</label><input id="nc-trans" value="JF011E" placeholder="Opcional si la categoría es Aceite o Fibra"></div>
         <div class="nova-field-row"><label>Marca Auto</label><input id="nc-marca" value="NISSAN"></div>
         <div class="nova-field-row"><label>Modelo Auto</label><input id="nc-modelo" value="SENTRA"></div>
         <div class="nova-field-row"><label>Precio Lista</label><input id="nc-precio" type="number" value="1490"></div>

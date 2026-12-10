@@ -899,9 +899,10 @@
       Usuarios: [],
       Roles_Permisos: []
     },
-    ops: loadOps(),
+    ops: null,
     derived: {}
   };
+  state.ops = loadOps();
 
   function resetDemoData() {
     state.ops = buildSeedOps();

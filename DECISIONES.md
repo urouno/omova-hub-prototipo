@@ -2,9 +2,9 @@
 
 Registro del desarrollador · 11 de diciembre de 2026
 
-Los 15 cambios solicitados en este prototipo ya están programados en Omova HUB. Todavía **no están publicados en línea**: se publican cuando confirmes las decisiones de abajo.
+Los 15 cambios solicitados en este prototipo **ya están publicados en línea** en Omova HUB desde el 11 de diciembre de 2026.
 
-Al programarlos hubo cuatro puntos en los que el prototipo no definía el comportamiento, o en los que se cambia una regla anterior. Esto es lo que se decidió. Si alguno no es lo que esperas, avísanos y se ajusta antes de publicar.
+Al programarlos hubo cuatro puntos en los que el prototipo no definía el comportamiento, o en los que se cambia una regla anterior. Esto es lo que se decidió y lo que ya funciona en línea. Si alguno no es lo que esperas, avísanos y se ajusta.
 
 ## 1. Las ventas sin stock regresan a Carga de ventas diarias
 

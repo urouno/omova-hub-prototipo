@@ -417,6 +417,19 @@
   // =========================================================================
   // 2. PANEL DE SURTIDO (/ventas/surtido)
   // =========================================================================
+  // Lista del Panel de surtido en el mismo orden en que se muestra en pantalla.
+  // La usan tanto el render como la impresión masiva (cambio #16) para que no difieran.
+  function getSurtidoShown(db) {
+    const allInFulfillment = ((db.derived || {}).sales || []).filter((s) => s.status === 'in_fulfillment');
+    return allInFulfillment.filter((s) => {
+      if (salesState.surtidoPill === 'urgent' && !s.pendingStock) return false;
+      if (salesState.surtidoPill === 'unprinted' && s.printed) return false;
+      if (salesState.surtidoChannel && s.channel !== salesState.surtidoChannel) return false;
+      if (salesState.surtidoType && !s.items.some((it) => String(it.classification || '').toUpperCase() === salesState.surtidoType)) return false;
+      return true;
+    });
+  }
+
   function renderPanelSurtido(db) {
     const d = db.derived || {};
     const allInFulfillment = (d.sales || []).filter((s) => s.status === 'in_fulfillment');
@@ -425,17 +438,12 @@
     const urgentCount = allInFulfillment.filter((s) => s.pendingStock).length;
     const printedToday = allInFulfillment.filter((s) => s.printed).length + fulfilledToday.length;
 
-    const shown = allInFulfillment.filter((s) => {
-      if (salesState.surtidoPill === 'urgent' && !s.pendingStock) return false;
-      if (salesState.surtidoPill === 'unprinted' && s.printed) return false;
-      if (salesState.surtidoChannel && s.channel !== salesState.surtidoChannel) return false;
-      if (salesState.surtidoType && !s.items.some((it) => String(it.classification || '').toUpperCase() === salesState.surtidoType)) return false;
-      return true;
-    });
+    const shown = getSurtidoShown(db);
+    const reqOrder = !!db.requestedChangesEnabled;
 
     const listHtml = shown.length
       ? shown
-          .map((s) => {
+          .map((s, listIdx) => {
             const first = s.items[0] || {};
             const prioCls = s.pendingStock ? 'pending-stock priority-urgent' : 'priority-ontime';
             const prioText = s.pendingStock ? 'SIN STOCK' : 'A TIEMPO';
@@ -451,6 +459,7 @@
                   <em>${esc(s.deliveryAt)}</em>
                   <small># Venta: ${esc(s.number)}</small>
                   <small># Publicación: ${esc(first.pubCode || '—')}</small>
+                  ${reqOrder ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;">Posición en lista: ${listIdx + 1} de ${shown.length}</small>` : ''}
                 </div>
 
                 <div class="sale-product">
@@ -1015,6 +1024,22 @@
             <div class="modal-actions">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
               <button type="button" class="modal-delete" onclick="HubDB.actions.deleteSale(${payload.id}); HubViewsVentas.closeModal();">Eliminar venta</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    if (type === 'print_queue') {
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
+          <div class="delete-modal" style="max-width:520px;">
+            <h2>Comandas enviadas en orden (${esc(payload.length)})</h2>
+            <p>Se enviaron una por una, esperando a que la impresora confirme cada comanda antes de mandar la siguiente. El orden impreso es el mismo que el de la lista del Panel de surtido:</p>
+            <ol style="max-height:320px;overflow:auto;margin:8px 0 12px;padding-left:22px;font-size:0.9rem;line-height:1.6;">
+              ${payload.map((q) => `<li>Comanda <strong>${esc(q.seq)} de ${esc(payload.length)}</strong> · # Venta ${esc(q.number)} · ${esc(q.channel)}</li>`).join('')}
+            </ol>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cerrar</button>
             </div>
           </div>
         </div>`;
@@ -1847,6 +1872,18 @@
       showToast('Comanda enviada a impresora', `Formato ${salesState.printerFormat.toUpperCase()}`);
     },
     printAllPending() {
+      if (HubDB.state.requestedChangesEnabled) {
+        // Cambio #16: respetar el orden exacto de la lista en pantalla y enviar en secuencia.
+        const queue = getSurtidoShown(HubDB.state).filter((s) => !s.printed && !s.pendingStock);
+        if (!queue.length) { showToast('Sin comandas pendientes', 'Todas las ventas de la lista ya tienen comanda impresa.'); return; }
+        HubDB.actions.markPrinted(queue.map((s) => s.id));
+        salesState.modal = {
+          type: 'print_queue',
+          payload: queue.map((s, i) => ({ seq: i + 1, number: s.number, channel: channelDisplayName(s.channel) }))
+        };
+        HubApp.render();
+        return;
+      }
       const ids = (HubDB.state.derived.sales || []).filter((s) => s.status === 'in_fulfillment' && !s.printed && !s.pendingStock).map((s) => s.id);
       if (!ids.length) { showToast('Sin comandas pendientes', 'Todas las ventas activas ya tienen comanda impresa.'); return; }
       HubDB.actions.markPrinted(ids);

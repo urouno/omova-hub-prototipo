@@ -3086,7 +3086,9 @@
           s.status = s.full ? 'fulfilled' : 'in_fulfillment';
           if (s.full) {
             s.printed = true;
-            s.reviewStatus = 'authorized';
+            // Cambio #17: las ventas Full de Mercado Libre llegan a Ver ventas como "Por revisar"
+            // y solo se descuentan del inventario al autorizarlas y darles salida.
+            s.reviewStatus = state.requestedChangesEnabled ? 'pending' : 'authorized';
           }
         }
       });

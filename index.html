@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (16)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (17)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -305,11 +305,11 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261211-1"></script>
+  <script src="js/sheets-db.js?v=20261211-3"></script>
   <script src="js/part-picker.js?v=20261204-5"></script>
   <script src="js/views-hub.js?v=20261210-4"></script>
   <script src="js/views-inventario.js?v=20261204-5"></script>
-  <script src="js/views-ventas.js?v=20261211-2"></script>
+  <script src="js/views-ventas.js?v=20261211-3"></script>
   <script src="js/views.js?v=20261204-5"></script>
   <script>
     (function () {
@@ -452,7 +452,7 @@
                  <strong style="color:#1e3a8a;">${n}.`
           );
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (16)',
+            'Cambios solicitados al desarrollador (17)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -530,6 +530,16 @@
                    <li>Si una comanda falla, detener el lote y avisar en cuál se quedó, en vez de seguir con las demás y desordenar el resto.</li>
                  </ul>
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Cómo probarlo:</strong> con 35 o más ventas en surtido, imprimir pendientes y comparar las hojas contra la lista: deben coincidir una a una, de la primera a la última. En el prototipo, con el switch encendido, cada venta muestra su posición en la lista y al imprimir se ve la cola en el orden de envío.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">17. Ventas Full de Mercado Libre: directo a Ver ventas para validación</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Carga de ventas diarias</em>, al <strong>Mandar a surtir</strong> una venta de Mercado Libre con el switch <strong>Full</strong> activado:</p>
+                 <ul style="margin:4px 0 0;padding-left:20px;font-size:0.86rem;color:#475569;">
+                   <li><strong>No</strong> debe entrar al <em>Panel de surtido</em> (no se imprime comanda ni se escanea, porque la surte Mercado Libre desde su bodega).</li>
+                   <li>Debe pasar directo a <em>Ver ventas</em> con estado <strong>Por revisar</strong> (no autorizada automáticamente), para que alguien la valide con <strong>Sí / No</strong>.</li>
+                   <li>El inventario <strong>no se descuenta</strong> al cargarla ni al mandarla: solo se descuenta del almacén FULL cuando la venta está autorizada y se le da <strong>salida de almacén</strong>, igual que las demás ventas.</li>
+                   <li>Las ventas que no son Full siguen yendo al <em>Panel de surtido</em> como hoy.</li>
+                 </ul>
                </div>
              </div>
              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">

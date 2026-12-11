@@ -676,7 +676,7 @@
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || s.exited ? 'disabled' : ''} onchange="HubViewsVentas.toggleReview(${s.id}, this.checked)"></td>
               <td><button type="button" class="review-sale-id" onclick="HubViewsVentas.openDrawer(${s.id})"><strong>${esc(s.number)}</strong></button></td>
               <td><span class="review-channel ${channelBadgeClass(s.channel)}">${esc(channelDisplayName(s.channel))}</span></td>
-              <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small></td>
+              <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small>${db.requestedChangesEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}</td>
               <td>${expectedHtml}</td>
               <td>${pickedHtml}</td>
               <td>${esc(s.loadedAt)}</td>
@@ -1826,8 +1826,14 @@
     sendToFulfillment() {
       const ids = Object.keys(salesState.selectedLoaded).filter((k) => salesState.selectedLoaded[k]).map(Number);
       if (!ids.length) return;
+      const fullCount = (HubDB.state.derived.sales || []).filter((s) => ids.includes(s.id) && s.status === 'loaded' && s.full).length;
       HubDB.actions.sendSalesToFulfillment(ids);
       salesState.selectedLoaded = {};
+      if (HubDB.state.requestedChangesEnabled && fullCount) {
+        const toPanel = ids.length - fullCount;
+        showToast('Ventas enviadas', `${toPanel} al Panel de surtido · ${fullCount} Full a Ver ventas para validación.`);
+        return;
+      }
       showToast('Enviadas a surtido', `${ids.length} venta(s) pasaron al Panel de surtido.`);
     },
     openDeleteSale(id) {

@@ -3123,6 +3123,9 @@
       saveOps();
       notify();
     },
+    deleteSales(ids) {
+      (ids || []).forEach((id) => actions.deleteSale(id));
+    },
     markPrinted(ids) {
       state.ops.sales.forEach((s) => {
         if (ids.includes(s.id)) s.printed = true;

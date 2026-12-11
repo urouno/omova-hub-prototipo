@@ -161,6 +161,7 @@
       return false;
     });
 
+    const cancelledCount = sales.filter((s) => s.reportType === 'cancelled' || s.status === 'cancelled').length;
     const chObj = CHANNELS.find((c) => c.id === salesState.channel) || CHANNELS[2];
     const selectedIds = Object.keys(salesState.selectedLoaded).filter((k) => salesState.selectedLoaded[k]).map(Number);
 
@@ -228,7 +229,9 @@
               <td>${isJoint ? '—' : formatPriceInt(first.price)}</td>
               <td>
                 <div style="display:flex;gap:6px;align-items:center;">
-                  ${s.status === 'loaded' || reqEnabled
+                  ${reqEnabled && isCancelled
+                    ? `<button type="button" class="sale-status-btn" style="color:#b91c1c;border-color:#fecaca;background:#fef2f2;" title="Eliminar venta cancelada (cambio #15)" onclick="HubViewsVentas.openDeleteSale(${s.id})">🗑 Eliminar cancelada</button>`
+                    : s.status === 'loaded' || reqEnabled
                     ? `<button type="button" class="delete-sale" title="Eliminar venta" onclick="HubViewsVentas.openDeleteSale(${s.id})">
                         <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0v14h10V6"></path></svg>
                       </button>`
@@ -375,6 +378,11 @@
               <button type="button" class="cancel-selected" ${selectedIds.length ? '' : 'disabled'} onclick="HubViewsVentas.openCancelLoaded()">
                 × Marcar cancelada <span class="selection-count">(${selectedIds.length})</span>
               </button>
+              ${reqEnabled
+                ? `<button type="button" class="cancel-selected" ${cancelledCount ? '' : 'disabled'} onclick="HubViewsVentas.openDeleteCancelled()">
+                    🗑 Eliminar canceladas <span class="selection-count">(${cancelledCount})</span>
+                  </button>`
+                : ''}
               <span>${selectedIds.length ? `${selectedIds.length} venta(s) seleccionada(s).` : 'Selecciona ventas para habilitar la acción.'}</span>
             </div>
           </section>
@@ -1007,6 +1015,20 @@
             <div class="modal-actions">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
               <button type="button" class="modal-delete" onclick="HubDB.actions.deleteSale(${payload.id}); HubViewsVentas.closeModal();">Eliminar venta</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    if (type === 'delete_cancelled') {
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
+          <div class="delete-modal">
+            <h2>¿Eliminar ventas canceladas?</h2>
+            <p>Se eliminarán definitivamente <strong>${esc(payload.ids.length)}</strong> venta(s) cancelada(s): ${payload.numbers.map((n) => `<strong>#${esc(n)}</strong>`).join(', ')}. Esta acción no se puede deshacer.</p>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
+              <button type="button" class="modal-delete" onclick="HubViewsVentas.confirmDeleteCancelled()">Eliminar canceladas</button>
             </div>
           </div>
         </div>`;
@@ -1786,6 +1808,20 @@
     openDeleteSale(id) {
       const s = (HubDB.state.derived.sales || []).find((x) => x.id === id);
       if (s) { salesState.modal = { type: 'delete_sale', payload: s }; HubApp.render(); }
+    },
+    openDeleteCancelled() {
+      const list = (HubDB.state.derived.sales || []).filter((x) => x.status === 'cancelled' || x.reportType === 'cancelled');
+      if (!list.length) return;
+      salesState.modal = { type: 'delete_cancelled', payload: { ids: list.map((x) => x.id), numbers: list.map((x) => x.number) } };
+      HubApp.render();
+    },
+    confirmDeleteCancelled() {
+      const ids = (salesState.modal && salesState.modal.payload && salesState.modal.payload.ids) || [];
+      HubDB.actions.deleteSales(ids);
+      ids.forEach((id) => { delete salesState.selectedLoaded[id]; });
+      salesState.modal = null;
+      showToast('Ventas canceladas eliminadas', `${ids.length} venta(s) cancelada(s) se eliminaron.`);
+      HubApp.render();
     },
     openCancelLoaded() {
       const ids = Object.keys(salesState.selectedLoaded).filter((k) => salesState.selectedLoaded[k]).map(Number);

@@ -424,13 +424,39 @@
             HubViewsVentas.syncModeDefaults(!!enabled);
           }
         },
+        getChangesDone() {
+          try { return JSON.parse(localStorage.getItem('omova-hub-changes-done') || '{}') || {}; } catch (e) { return {}; }
+        },
+        toggleChangeDone(n, checked) {
+          const done = HubApp.getChangesDone();
+          if (checked) done[n] = true; else delete done[n];
+          try { localStorage.setItem('omova-hub-changes-done', JSON.stringify(done)); } catch (e) {}
+          const card = document.querySelector(`[data-change-card="${n}"]`);
+          if (card) {
+            card.style.background = checked ? '#f0fdf4' : '#f8fbff';
+            card.style.borderColor = checked ? '#bbf7d0' : '#dbeafe';
+          }
+          const total = document.querySelectorAll('[data-change-card]').length;
+          const counter = document.getElementById('hub-changes-done-count');
+          if (counter) counter.textContent = `${Object.keys(done).filter((k) => document.querySelector(`[data-change-card="${k}"]`)).length} de ${total} listos`;
+        },
         openChangesSummary() {
           const isOn = !!HubDB.state.requestedChangesEnabled;
+          const done = HubApp.getChangesDone();
+          const withChecks = (html) => html.replace(
+            /<div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">\s*<strong style="color:#1e3a8a;">(\d+)\./g,
+            (m, n) => `<div data-change-card="${n}" style="padding:10px 12px;border:1px solid ${done[n] ? '#bbf7d0' : '#dbeafe'};background:${done[n] ? '#f0fdf4' : '#f8fbff'};border-radius:10px;">
+                 <label style="float:right;display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:0.8rem;color:#15803d;cursor:pointer;white-space:nowrap;">
+                   <input type="checkbox" ${done[n] ? 'checked' : ''} onchange="HubApp.toggleChangeDone('${n}', this.checked)" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;"> Listo
+                 </label>
+                 <strong style="color:#1e3a8a;">${n}.`
+          );
           HubViews.showModal(
             'Cambios solicitados al desarrollador (16)',
-            `<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
+            withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
+             <p style="margin:6px 0 0;font-size:0.86rem;color:#15803d;">Marca la casilla <strong>Listo</strong> cuando un cambio esté terminado · <strong id="hub-changes-done-count"></strong></p>
              <div style="display:grid;gap:10px;margin:12px 0;">
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">1. Ver y editar la receta en Carga de ventas</strong>
@@ -511,8 +537,9 @@
                <button type="button" class="hub-btn-sm primary" onclick="HubApp.toggleRequestedChanges(${!isOn}); document.getElementById('hub-modal-root').remove();">
                  ${isOn ? 'Probar modo actual en línea (Apagar)' : 'Activar cambios solicitados'}
                </button>
-             </div>`
+             </div>`)
           );
+          HubApp.toggleChangeDone('__init__', false);
         },
         toggleUserMenu(e) {
           if (e) e.stopPropagation();

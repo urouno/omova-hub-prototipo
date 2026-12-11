@@ -10,6 +10,9 @@ En la barra superior derecha puedes encender o apagar **Cambios solicitados** (y
 4. **Reutilizar `# VENTA` si la anterior está cancelada:** con el switch encendido, se permite cargar de nuevo un `# VENTA` si su registro previo está `CANCELADA` (sigue bloqueado si existe una venta activa con ese número o si el switch está apagado).
 5. **Selector inteligente para 800+ números de parte:** en *Órdenes (Nueva/Ampliar)*, *Ingresos (Carga histórica)*, *Traslados* y *Editar receta*, reemplaza los desplegables largos por un filtro opcional de **Categoría** + **buscador instantáneo** por clave, OEM o descripción mostrando existencias disponibles.
 
+## Decisiones de implementación
+Las decisiones que tomó el desarrollador al programar los cambios 1 a 15 están en [DECISIONES.md](DECISIONES.md).
+
 ## Validaciones reales implementadas en Inventario
 - **Bloqueo por integridad referencial:** al intentar eliminar una entidad fiscal, proveedor, almacén, número de importación, número de parte, orden o release que tenga registros dependientes, se bloquea con el mismo mensaje de alerta que en producción.
 - **Filtrado de inactivos:** los registros inactivados en *Listados base* dejan de aparecer en los selectores operativos de *Órdenes*, *Recepción*, *Ingresos*, *Existencias*, *Traslados* y *Cargar ventas*.

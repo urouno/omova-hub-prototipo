@@ -425,12 +425,27 @@
           }
         },
         getChangesDone() {
-          try { return JSON.parse(localStorage.getItem('omova-hub-changes-done') || '{}') || {}; } catch (e) { return {}; }
+          const base = {};
+          for (let i = 1; i <= 15; i += 1) base[String(i)] = true;
+          try {
+            const saved = JSON.parse(localStorage.getItem('omova-hub-changes-done') || 'null');
+            if (saved && typeof saved === 'object') {
+              Object.keys(saved).forEach((k) => {
+                if (saved[k]) base[k] = true;
+                else delete base[k];
+              });
+            }
+          } catch (e) {}
+          return base;
         },
         toggleChangeDone(n, checked) {
+          if (n !== '__init__') {
+            let saved = {};
+            try { saved = JSON.parse(localStorage.getItem('omova-hub-changes-done') || '{}') || {}; } catch (e) {}
+            saved[String(n)] = !!checked;
+            try { localStorage.setItem('omova-hub-changes-done', JSON.stringify(saved)); } catch (e) {}
+          }
           const done = HubApp.getChangesDone();
-          if (checked) done[n] = true; else delete done[n];
-          try { localStorage.setItem('omova-hub-changes-done', JSON.stringify(done)); } catch (e) {}
           const card = document.querySelector(`[data-change-card="${n}"]`);
           if (card) {
             card.style.background = checked ? '#f0fdf4' : '#f8fbff';
@@ -438,7 +453,7 @@
           }
           const total = document.querySelectorAll('[data-change-card]').length;
           const counter = document.getElementById('hub-changes-done-count');
-          if (counter) counter.textContent = `${Object.keys(done).filter((k) => document.querySelector(`[data-change-card="${k}"]`)).length} de ${total} listos`;
+          if (counter) counter.textContent = `${Object.keys(done).filter((k) => done[k] && document.querySelector(`[data-change-card="${k}"]`)).length} de ${total} listos`;
         },
         openChangesSummary() {
           const isOn = !!HubDB.state.requestedChangesEnabled;

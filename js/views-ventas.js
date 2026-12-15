@@ -88,7 +88,9 @@
     scanSuccess: '',
     scanWorkItems: null,
     // Ver ventas
+    reviewQuery: '',
     reviewChannel: 'all',
+    reviewFullFilter: 'all',
     reviewFilter: 'all',
     reviewPeriod: 'all',
     selectedReviews: {},
@@ -110,7 +112,8 @@
     return `channel-${channel || 'mercado_libre'}`;
   }
 
-  function loadChannelLabel(channel) {
+  function loadChannelLabel(channel, reqEnabled) {
+    if (reqEnabled) return channelDisplayName(channel);
     const c = CHANNELS.find((x) => x.id === channel);
     return c ? c.shortLabel : channel;
   }
@@ -121,6 +124,38 @@
     if (channel === 'pagina_web') return 'Web Afinazone';
     if (channel === 'omova_url') return 'Omova URL';
     return 'Directo';
+  }
+
+  function parseDeliveryTs(sale) {
+    const raw = String((sale && sale.deliveryRaw) || '').trim();
+    if (raw) {
+      const iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
+      const d = new Date(iso);
+      if (!Number.isNaN(d.getTime())) return d.getTime();
+    }
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  function getSaleUrgency(sale, reqEnabled) {
+    const ts = parseDeliveryTs(sale);
+    if (sale.pendingStock) {
+      return { key: 'pending_stock', label: 'SIN STOCK', cls: 'pending-stock priority-urgent', badgeCls: 'priority-urgent', rank: 0, isUrgent: true, ts };
+    }
+    if (!reqEnabled) {
+      return { key: 'ontime', label: 'A TIEMPO', cls: 'priority-ontime', badgeCls: 'priority-ontime', rank: 4, isUrgent: false, ts };
+    }
+    const now = Date.now();
+    const diffMs = ts - now;
+    if (ts !== Number.MAX_SAFE_INTEGER && diffMs < 0) {
+      return { key: 'overdue', label: 'VENCIDA · URGENTE', cls: 'priority-urgent is-overdue', badgeCls: 'priority-urgent', rank: 1, isUrgent: true, ts };
+    }
+    if (ts !== Number.MAX_SAFE_INTEGER && diffMs <= 4 * 3600 * 1000) {
+      return { key: 'urgent', label: 'URGENTE', cls: 'priority-urgent', badgeCls: 'priority-urgent', rank: 2, isUrgent: true, ts };
+    }
+    if (ts !== Number.MAX_SAFE_INTEGER && diffMs <= 24 * 3600 * 1000) {
+      return { key: 'soon', label: 'PRONTO', cls: 'priority-soon', badgeCls: 'priority-soon', rank: 3, isUrgent: false, ts };
+    }
+    return { key: 'ontime', label: 'A TIEMPO', cls: 'priority-ontime', badgeCls: 'priority-ontime', rank: 4, isUrgent: false, ts };
   }
 
   function renderRecipeCell(item, sale, itemIdx, reqEnabled) {
@@ -138,6 +173,23 @@
         ${canEdit
           ? `<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openEditSaleRecipe(${sale.id}, ${itemIdx})">✎ Editar receta</button>`
           : ''}
+      </div>`;
+  }
+
+  function renderJointRecipeCell(sale, reqEnabled) {
+    if (!reqEnabled) return '—';
+    const canEdit = !sale.exited && sale.status === 'loaded';
+    return `
+      <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
+        ${sale.items
+          .map(
+            (it, idx) => `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong>${esc(it.idOmova)}</strong>
+              ${it.recipeModified ? '<span class="req-change-badge modified">Ajustada</span>' : ''}
+              ${canEdit ? `<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openEditSaleRecipe(${sale.id}, ${idx})">✎ Editar receta</button>` : ''}
+            </div>`
+          )
+          .join('')}
       </div>`;
   }
 
@@ -214,7 +266,7 @@
                 <strong>${esc(s.number)}</strong>
                 ${reqEnabled && s.replacedCancelled ? '<span class="req-change-badge">Reemplaza cancelada</span>' : ''}
               </td>
-              <td>${esc(loadChannelLabel(s.channel))}</td>
+              <td>${esc(loadChannelLabel(s.channel, reqEnabled))}</td>
               <td>${isOutOfStock ? 'Entrega por reprogramar' : esc(s.deliveryAt)}</td>
               <td>
                 <span class="badge">${formatLabel}</span>
@@ -225,7 +277,7 @@
                   ? `<button type="button" class="products-button" onclick="HubViewsVentas.toggleExpandPubs(${s.id})">${isExp ? '⌃ Ocultar productos' : '⌄ Ver productos'} <span class="count">${s.items.length}</span></button>`
                   : `<small>#Publicación: ${esc(first.pubCode)}</small><strong>${esc(first.title)}</strong>`}
               </td>
-              <td>${isJoint ? '—' : renderRecipeCell(first, s, 0, reqEnabled)}</td>
+              <td>${isJoint ? renderJointRecipeCell(s, reqEnabled) : renderRecipeCell(first, s, 0, reqEnabled)}</td>
               <td>${isJoint ? '—' : formatPriceInt(first.price)}</td>
               <td>
                 <div style="display:flex;gap:6px;align-items:center;">
@@ -265,7 +317,7 @@
               <label>CANAL DE VENTA <b>*</b></label>
               <div class="channels">
                 ${CHANNELS.map(
-                  (c) => `<button type="button" class="${salesState.channel === c.id ? 'active' : ''}" onclick="HubViewsVentas.setChannel('${c.id}')">${esc(c.label)}</button>`
+                  (c) => `<button type="button" class="${salesState.channel === c.id ? 'active' : ''}" onclick="HubViewsVentas.setChannel('${c.id}')">${esc(reqEnabled ? channelDisplayName(c.id) : c.label)}</button>`
                 ).join('')}
               </div>
 
@@ -287,7 +339,7 @@
                     <span class="switch-slider"></span>
                     <span>Full</span>
                   </label>
-                  <small>ⓘ Solo Mercado Libre.</small>
+                  <small>ⓘ Solo Mercado Libre.${reqEnabled ? ' Se mantiene encendido tras cada carga hasta apagarlo o cambiar de canal.' : ''}</small>
                 </div>
               </div>
               ${salesState.saleNumberError ? `<small class="field-error">${esc(salesState.saleNumberError)}</small>` : ''}
@@ -420,33 +472,48 @@
   // Lista del Panel de surtido en el mismo orden en que se muestra en pantalla.
   // La usan tanto el render como la impresión masiva (cambio #16) para que no difieran.
   function getSurtidoShown(db) {
+    const reqEnabled = !!db.requestedChangesEnabled;
     const allInFulfillment = ((db.derived || {}).sales || []).filter((s) => s.status === 'in_fulfillment');
-    return allInFulfillment.filter((s) => {
-      if (salesState.surtidoPill === 'urgent' && !s.pendingStock) return false;
+    const filtered = allInFulfillment.filter((s) => {
+      const u = getSaleUrgency(s, reqEnabled);
+      if (salesState.surtidoPill === 'urgent' && !u.isUrgent) return false;
+      if (salesState.surtidoPill === 'soon' && u.key !== 'soon') return false;
+      if (salesState.surtidoPill === 'ontime' && u.key !== 'ontime') return false;
       if (salesState.surtidoPill === 'unprinted' && s.printed) return false;
       if (salesState.surtidoChannel && s.channel !== salesState.surtidoChannel) return false;
       if (salesState.surtidoType && !s.items.some((it) => String(it.classification || '').toUpperCase() === salesState.surtidoType)) return false;
       return true;
     });
+    if (reqEnabled) {
+      return filtered.slice().sort((a, b) => {
+        const ua = getSaleUrgency(a, true);
+        const ub = getSaleUrgency(b, true);
+        if (ua.rank !== ub.rank) return ua.rank - ub.rank;
+        return ua.ts - ub.ts;
+      });
+    }
+    return filtered;
   }
 
   function renderPanelSurtido(db) {
     const d = db.derived || {};
+    const reqEnabled = !!db.requestedChangesEnabled;
     const allInFulfillment = (d.sales || []).filter((s) => s.status === 'in_fulfillment');
     const fulfilledToday = (d.sales || []).filter((s) => s.status === 'fulfilled');
 
-    const urgentCount = allInFulfillment.filter((s) => s.pendingStock).length;
+    const urgentCount = allInFulfillment.filter((s) => getSaleUrgency(s, reqEnabled).isUrgent).length;
     const printedToday = allInFulfillment.filter((s) => s.printed).length + fulfilledToday.length;
 
     const shown = getSurtidoShown(db);
-    const reqOrder = !!db.requestedChangesEnabled;
+    const reqOrder = reqEnabled;
 
     const listHtml = shown.length
       ? shown
           .map((s, listIdx) => {
             const first = s.items[0] || {};
-            const prioCls = s.pendingStock ? 'pending-stock priority-urgent' : 'priority-ontime';
-            const prioText = s.pendingStock ? 'SIN STOCK' : 'A TIEMPO';
+            const urgency = getSaleUrgency(s, reqEnabled);
+            const prioCls = urgency.cls;
+            const prioText = urgency.label;
             return `
               <article class="fulfillment-sale ${prioCls}">
                 <div class="sale-meta">
@@ -578,7 +645,8 @@
   // =========================================================================
   function renderVerVentas(db) {
     const d = db.derived || {};
-    const allSales = (d.sales || []).filter((s) => s.status === 'fulfilled' || (s.status === 'cancelled' && !db.requestedChangesEnabled));
+    const reqEnabled = !!db.requestedChangesEnabled;
+    const allSales = (d.sales || []).filter((s) => s.status === 'fulfilled' || (s.status === 'cancelled' && !reqEnabled));
 
     const periodLabels = { all: 'la base actual', today: 'hoy', days: 'días anteriores', months: 'meses anteriores', years: 'años anteriores' };
 
@@ -587,11 +655,30 @@
     const autorizadas = allSales.filter((s) => s.reviewStatus === 'authorized' && !s.exited).length;
     const salidasHoy = allSales.filter((s) => s.exited).length;
 
+    const rq = reqEnabled ? (salesState.reviewQuery || '').trim().toLowerCase() : '';
     const shown = allSales.filter((s) => {
       if (salesState.reviewChannel !== 'all' && s.channel !== salesState.reviewChannel) return false;
+      if (reqEnabled && salesState.reviewFullFilter === 'only_full' && !s.full) return false;
+      if (reqEnabled && salesState.reviewFullFilter === 'non_full' && s.full) return false;
       if (salesState.reviewFilter === 'pending' && s.reviewStatus !== 'pending') return false;
       if (salesState.reviewFilter === 'authorized' && s.reviewStatus !== 'authorized') return false;
       if (salesState.reviewFilter === 'rejected' && s.reviewStatus !== 'rejected') return false;
+      if (rq) {
+        const hay = [
+          s.number,
+          s.owner,
+          ...(s.items || []).flatMap((it) => [
+            it.pubCode,
+            it.idOmova,
+            it.title,
+            ...(it.components || []).flatMap((c) => [c.np, c.pickedNp])
+          ])
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(rq)) return false;
+      }
       return true;
     });
 
@@ -632,7 +719,7 @@
                   .join('');
 
             let decisionHtml = '';
-            const deleteBtnHtml = db.requestedChangesEnabled
+            const deleteBtnHtml = reqEnabled
               ? `<button type="button" class="review-detail-link" style="color:#b91c1c;" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar</button>`
               : '';
             if (isCancelled) {
@@ -672,11 +759,17 @@
                 </div>`;
             }
 
+            const fullBadge = reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : '';
+
             return `<tr class="${isSel ? 'is-selected' : ''} ${isCancelled ? 'reported-cancelled' : ''}">
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || s.exited ? 'disabled' : ''} onchange="HubViewsVentas.toggleReview(${s.id}, this.checked)"></td>
               <td><button type="button" class="review-sale-id" onclick="HubViewsVentas.openDrawer(${s.id})"><strong>${esc(s.number)}</strong></button></td>
-              <td><span class="review-channel ${channelBadgeClass(s.channel)}">${esc(channelDisplayName(s.channel))}</span></td>
-              <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small>${db.requestedChangesEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}</td>
+              <td>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+                  <span class="review-channel ${channelBadgeClass(s.channel)}">${esc(channelDisplayName(s.channel))}</span>${fullBadge}
+                </div>
+              </td>
+              <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}</td>
               <td>${expectedHtml}</td>
               <td>${pickedHtml}</td>
               <td>${esc(s.loadedAt)}</td>
@@ -703,6 +796,9 @@
           </section>
 
           <section class="card review-filters">
+            ${reqEnabled
+              ? `<input id="review-search-input" type="search" class="review-search-input" placeholder="Buscar por # de venta, publicación o SKU…" value="${esc(salesState.reviewQuery)}" oninput="HubViewsVentas.setField('reviewQuery', this.value)">`
+              : ''}
             <select aria-label="Filtrar por canal" onchange="HubViewsVentas.setField('reviewChannel', this.value)">
               <option value="all" ${salesState.reviewChannel === 'all' ? 'selected' : ''}>Por canal</option>
               <option value="mercado_libre" ${salesState.reviewChannel === 'mercado_libre' ? 'selected' : ''}>Mercado Libre</option>
@@ -711,6 +807,13 @@
               <option value="omova_url" ${salesState.reviewChannel === 'omova_url' ? 'selected' : ''}>Omova URL</option>
               <option value="directo" ${salesState.reviewChannel === 'directo' ? 'selected' : ''}>Directo</option>
             </select>
+            ${reqEnabled
+              ? `<select aria-label="Filtrar por Full" onchange="HubViewsVentas.setField('reviewFullFilter', this.value)">
+                  <option value="all" ${salesState.reviewFullFilter === 'all' ? 'selected' : ''}>Full: Todos</option>
+                  <option value="only_full" ${salesState.reviewFullFilter === 'only_full' ? 'selected' : ''}>Solo Full</option>
+                  <option value="non_full" ${salesState.reviewFullFilter === 'non_full' ? 'selected' : ''}>Sin Full</option>
+                </select>`
+              : ''}
             <select aria-label="Filtrar por revisión" onchange="HubViewsVentas.setField('reviewFilter', this.value)">
               <option value="all" ${salesState.reviewFilter === 'all' ? 'selected' : ''}>Toda la revisión</option>
               <option value="pending" ${salesState.reviewFilter === 'pending' ? 'selected' : ''}>Por revisar</option>
@@ -837,6 +940,7 @@
     const totalDone = item.components.reduce((a, c) => a + Math.min(c.qty, c.scanned || 0), 0);
     const pct = totalReq ? Math.round((totalDone / totalReq) * 100) : 100;
     const allComplete = items.every((it) => it.components.every((c) => (c.scanned || 0) >= c.qty));
+    const urgency = getSaleUrgency(sale, !!db.requestedChangesEnabled);
 
     return `
       <div class="scan-backdrop" onclick="if(event.target===this) HubViewsVentas.requestCloseScanModal()">
@@ -844,7 +948,7 @@
           <header class="scan-header">
             <div>
               <h2>Surtir venta</h2>
-              <b class="priority-ontime">A TIEMPO</b>
+              <b class="${urgency.badgeCls}">${urgency.label}</b>
               <span class="scan-channel">${esc(channelDisplayName(sale.channel))}</span>
               <small># Venta: ${esc(sale.number)}</small>
             </div>
@@ -965,10 +1069,15 @@
           </header>
           <div class="review-drawer-content">
             ${s.items
-              .map(
-                (it) => `<div class="review-detail-product">
+              .map((it) => {
+                const excComps = (it.components || []).filter((c) => c.usedException || (c.pickedNp && c.pickedNp !== c.np));
+                const showExcBanner = !!db.requestedChangesEnabled && excComps.length > 0;
+                const excSummary = excComps
+                  .map((c) => `${c.np} → ${c.pickedNp || c.np}${c.exceptionNote ? ` (${c.exceptionNote})` : ''}`)
+                  .join('; ');
+                return `<div class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
-                  <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span> · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
+                  <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span>${db.requestedChangesEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : ''} · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
                   <div class="review-detail-columns">
                     <article>
                       <h4>RECETA (ESPERADO)</h4>
@@ -983,12 +1092,17 @@
                         .join('')}
                     </article>
                   </div>
-                  <div class="review-match" style="min-height:auto;margin-top:14px;">
-                    <strong>✓ El surtido coincide con la receta</strong>
-                    <span>Todas las piezas validadas correctamente en almacén.</span>
-                  </div>
-                </div>`
-              )
+                  ${showExcBanner
+                    ? `<div class="review-match is-exception" style="min-height:auto;margin-top:14px;">
+                        <strong>⇄ Surtido con pieza equivalente (excepción)</strong>
+                        <span>Se surtió mediante regla activa de <em>Excepciones</em>: ${esc(excSummary)}.</span>
+                      </div>`
+                    : `<div class="review-match" style="min-height:auto;margin-top:14px;">
+                        <strong>✓ El surtido coincide con la receta</strong>
+                        <span>Todas las piezas validadas correctamente en almacén.</span>
+                      </div>`}
+                </div>`;
+              })
               .join('')}
           </div>
           <footer>
@@ -1612,7 +1726,9 @@
         const dt = nowLocalDefaults();
         salesState.deliveryDate = dt.date;
         salesState.deliveryTime = dt.time;
+        // Cambio #18: mantener el switch Full fijo hasta apagarlo manualmente o cambiar de canal.
       } else {
+        salesState.full = false;
         salesState.deliveryDate = '';
         salesState.deliveryTime = '';
       }

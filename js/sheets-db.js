@@ -85,6 +85,12 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
   }
 
+  function daysFromTodayIso(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
+  }
+
   function todayLocalIso() {
     return todayIso();
   }
@@ -502,9 +508,9 @@
         ownerId: 1,
         owner: 'MOVO9710209P9',
         full: false,
-        loadedAt: '04 Dec · 07:45',
-        deliveryAt: '04 Dec · 13:30',
-        deliveryRaw: `${todayIso()} 13:30`,
+        loadedAt: `${todayIso().slice(5)} · 07:45`,
+        deliveryAt: `${daysFromTodayIso(1).slice(5)} · 13:30`,
+        deliveryRaw: `${daysFromTodayIso(1)} 13:30`,
         status: 'in_fulfillment',
         printed: true,
         pendingStock: false,
@@ -539,9 +545,9 @@
         ownerId: 1,
         owner: 'MOVO9710209P9',
         full: false,
-        loadedAt: '04 Dec · 07:10',
-        deliveryAt: '04 Dec · 12:00',
-        deliveryRaw: `${todayIso()} 12:00`,
+        loadedAt: `${daysFromTodayIso(-1).slice(5)} · 15:10`,
+        deliveryAt: `${daysFromTodayIso(-1).slice(5)} · 18:00`,
+        deliveryRaw: `${daysFromTodayIso(-1)} 18:00`,
         status: 'in_fulfillment',
         printed: false,
         pendingStock: false,
@@ -640,7 +646,7 @@
             price: 1490,
             components: [
               { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
-              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-011', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-012', pickedQty: 1, usedException: true, exceptionNote: 'Sustituto OMJ-012' },
               { np: 'OMC-004', qty: 1, scanned: 1, pickedNp: 'OMC-004', pickedQty: 1 },
               { np: 'OMA-001', qty: 5, scanned: 5, pickedNp: 'OMA-001', pickedQty: 5 },
               { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
@@ -685,6 +691,95 @@
               { np: 'OMJ-011', qty: 1, scanned: 0 },
               { np: 'OMC-004', qty: 1, scanned: 0 },
               { np: 'OMA-001', qty: 5, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 107,
+        number: '2000013905541200',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: true,
+        loadedAt: `${todayIso().slice(5)} · 09:05`,
+        deliveryAt: `${todayIso().slice(5)} · 18:00`,
+        deliveryRaw: `${todayIso()} 18:00`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KF',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-011', pickedQty: 1 },
+              { np: 'OMC-004', qty: 1, scanned: 1, pickedNp: 'OMC-004', pickedQty: 1 },
+              { np: 'OMA-001', qty: 5, scanned: 5, pickedNp: 'OMA-001', pickedQty: 5 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 108,
+        number: '2000013906677889',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId: 1,
+        owner: 'MOVO9710209P9',
+        full: false,
+        loadedAt: `${todayIso().slice(5)} · 09:18`,
+        deliveryAt: `${todayIso().slice(5)} · 17:00`,
+        deliveryRaw: `${todayIso()} 17:00`,
+        status: 'loaded',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KF',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 5, scanned: 0 }
+            ]
+          },
+          {
+            pubCode: '1993021455',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho CVT JF011E Nissan Sentra / Altima',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
               { np: 'OMOR-002', qty: 1, scanned: 0 }
             ]
           }
@@ -2634,8 +2729,11 @@
       saveOps();
       notify();
     },
-    historicIngress({ owner, supplier, np, qty, warehouse, condition, costMxn, pedimento, date }) {
-      const q = num(qty);
+    historicIngress({ owner, supplier, np, qty, qtyReceived, qtyAvailable, warehouse, condition, costMxn, pedimento, date }) {
+      const qRec = Math.max(1, num(qtyReceived != null && qtyReceived !== '' ? qtyReceived : qty));
+      const qAvailRaw = qtyAvailable != null && qtyAvailable !== '' ? num(qtyAvailable) : qRec;
+      const qAvail = Math.max(0, Math.min(qRec, qAvailRaw));
+      const wh = warehouse || 'AZ';
       state.ops.seq.rel += 1;
       const relNum = `REL-H${pad(state.ops.seq.rel, 5)}`;
       state.ops.releases.unshift({
@@ -2650,15 +2748,15 @@
         invoiceFolio: pedimento || 'HISTÓRICO',
         confirmedAt: date || todayIso(),
         arrivedAt: date || todayIso(),
-        warehouse,
+        warehouse: wh,
         stage: 'complete',
         closedWithShortage: false,
-        lines: [{ np, ordered: q, ingressed: q, costMxn: num(costMxn) }]
+        lines: [{ np, ordered: qRec, ingressed: qRec, costMxn: num(costMxn) }]
       });
       state.ops.seq.ent += 1;
       const entryNumber = `ENT-${pad(state.ops.seq.ent, 6)}`;
       const stock = { AZ: 0, FULL: 0, DEV: 0 };
-      stock[warehouse] = q;
+      stock[wh] = qAvail;
       state.ops.entries.push({
         id: Date.now() + 1,
         entryNumber,
@@ -2672,7 +2770,7 @@
         condition: condition || 'Nuevo',
         costMxn: num(costMxn),
         costUsd: +(num(costMxn) / 20).toFixed(2),
-        qtyInitial: q,
+        qtyInitial: qRec,
         stock
       });
       addMovement({
@@ -2680,14 +2778,14 @@
         np,
         entryNumber,
         owner,
-        wh: warehouse,
-        qty: q,
+        wh,
+        qty: qAvail,
         balanceBefore: 0,
-        balanceAfter: q,
+        balanceAfter: qAvail,
         origin: relNum,
         condition: condition || 'Nuevo',
         supplier: supplier || 'Histórico',
-        reason: 'Carga histórica directa'
+        reason: qAvail < qRec ? `Carga histórica (${qRec} recibidas, ${qAvail} disponibles)` : 'Carga histórica directa'
       });
       saveOps();
       notify();

@@ -40,16 +40,29 @@
     movPerPage: 25,
     initialPreview: null,
     expandedOrders: {},
+    ordQuery: '',
+    ordStatus: '',
+    ordOwner: '',
+    ordPage: 1,
+    ordPerPage: 25,
     expandedReleases: {},
     receptionStage: 'to_receive',
     receptionOwner: '',
     ingressStage: 'to_ingress',
     ingressOwner: '',
+    ingressQuery: '',
+    ingressPage: 1,
+    ingressPerPage: 25,
     stockQuery: '',
     stockWh: '',
     stockOwner: '',
     stockCat: '',
     expandedStock: {},
+    trQuery: '',
+    trWh: '',
+    trStatus: '',
+    trPage: 1,
+    trPerPage: 25,
     modal: null, // { type, payload }
     modalError: '',
     tempLines: [],
@@ -377,10 +390,13 @@
       return matchQ && matchT && matchW && matchO && matchFrom && matchTo;
     });
 
-    const totalPages = Math.max(1, Math.ceil(filtered.length / invState.movPerPage));
+    const reqEnabled = !!db.requestedChangesEnabled;
+    const perPage = reqEnabled ? (invState.movPerPage || 25) : 25;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
     if (invState.movPage > totalPages) invState.movPage = totalPages;
-    const start = (invState.movPage - 1) * invState.movPerPage;
-    const pageRows = filtered.slice(start, start + invState.movPerPage);
+    const page = reqEnabled ? invState.movPage : 1;
+    const start = (page - 1) * perPage;
+    const pageRows = filtered.slice(start, start + perPage);
 
     return `
       <main class="inventory-page movements-page">
@@ -440,7 +456,7 @@
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openMovDetail('${esc(m.id)}')">Detalle</button>
                             <button type="button" onclick="HubViewsInv.openTrace('${esc(m.entryNumber)}')">Trazabilidad</button>
-                            ${db.requestedChangesEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
+                            ${reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
                           </td>
                         </tr>`;
                       })
@@ -449,14 +465,24 @@
               </tbody>
             </table>
           </div>
-          <div class="catalog-pagination">
-            <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length}</span>
-            <div>
-              <button type="button" ${invState.movPage <= 1 ? 'disabled' : ''} onclick="HubViewsInv.setMovPage(${invState.movPage - 1})">Anterior</button>
-              <span>Página ${invState.movPage} de ${totalPages}</span>
-              <button type="button" ${invState.movPage >= totalPages ? 'disabled' : ''} onclick="HubViewsInv.setMovPage(${invState.movPage + 1})">Siguiente</button>
-            </div>
-          </div>
+          ${reqEnabled
+            ? `<div class="catalog-pagination">
+                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length} movimientos</span>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                    Por página
+                    <select class="pagination-per-page" onchange="HubViewsInv.setMovPerPage(this.value)">
+                      ${[25, 50, 100].map((n) => `<option value="${n}" ${perPage === n ? 'selected' : ''}>${n}</option>`).join('')}
+                    </select>
+                  </label>
+                  <button type="button" ${page <= 1 ? 'disabled' : ''} onclick="HubViewsInv.setMovPage(${page - 1})">Anterior</button>
+                  <span>Página ${page} de ${totalPages}</span>
+                  <button type="button" ${page >= totalPages ? 'disabled' : ''} onclick="HubViewsInv.setMovPage(${page + 1})">Siguiente</button>
+                </div>
+              </div>`
+            : `<div class="catalog-pagination">
+                <span>Mostrando últimos ${pageRows.length} de ${filtered.length} (en línea solo muestra los últimos 25 sin paginación)</span>
+              </div>`}
         </section>
         ${renderInventoryModal(db)}
       </main>`;
@@ -565,16 +591,40 @@
   // 5. ÓRDENES Y RELEASES (/inventario/ordenes-de-compra)
   // =========================================================================
   function renderOrdenes(db) {
+    const reqEnabled = !!db.requestedChangesEnabled;
     const orders = (db.derived && db.derived.ordenes) || [];
     const releases = (db.derived && db.derived.releases) || [];
+    const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
 
     const abiertas = orders.filter((o) => o.status === 'ABIERTA' || o.status === 'PARCIAL').length;
     const autorizadas = orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + l.authorized, 0), 0);
     const porPedir = orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + Math.max(0, l.authorized - l.ordered - l.closedShort), 0), 0);
     const montoTotal = orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + l.authorized * l.costMxn, 0), 0);
 
-    const rowsHtml = orders.length
-      ? orders
+    const oq = reqEnabled ? (invState.ordQuery || '').trim().toLowerCase() : '';
+    const filtered = reqEnabled
+      ? orders.filter((o) => {
+          const matchQ =
+            !oq ||
+            String(o.oc || '').toLowerCase().includes(oq) ||
+            String(o.op || '').toLowerCase().includes(oq) ||
+            String(o.supplier || '').toLowerCase().includes(oq) ||
+            String(o.owner || '').toLowerCase().includes(oq) ||
+            (o.lines || []).some((l) => String(l.np || '').toLowerCase().includes(oq));
+          const matchS = !invState.ordStatus || o.status === invState.ordStatus;
+          const matchO = !invState.ordOwner || o.owner === invState.ordOwner;
+          return matchQ && matchS && matchO;
+        })
+      : orders;
+
+    const perPage = invState.ordPerPage || 25;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (invState.ordPage > totalPages) invState.ordPage = totalPages;
+    const start = reqEnabled ? (invState.ordPage - 1) * perPage : 0;
+    const pageRows = reqEnabled ? filtered.slice(start, start + perPage) : filtered;
+
+    const rowsHtml = pageRows.length
+      ? pageRows
           .map((o) => {
             const auth = o.lines.reduce((a, l) => a + l.authorized, 0);
             const ped = o.lines.reduce((a, l) => a + l.ordered, 0);
@@ -589,7 +639,7 @@
               ? `<tr class="entry-row"><td colspan="10" style="padding:16px 24px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;">
                     <strong style="font-size:12px;color:#475569;text-transform:uppercase;">Partidas de la orden (${o.lines.length})</strong>
-                    ${db.requestedChangesEnabled
+                    ${reqEnabled
                       ? `<button type="button" class="hub-btn-sm" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Editar costos unitarios</button>`
                       : ''}
                   </div>
@@ -651,7 +701,7 @@
               <td><span class="purchase-order-status ${statusCls}">${esc(o.status)}</span></td>
               <td class="row-actions">
                 <button type="button" onclick="HubViewsInv.toggleOrderDetail(${o.id})">${isExp ? 'Cerrar' : 'Detalle'}</button>
-                ${db.requestedChangesEnabled ? `<button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>` : ''}
+                ${reqEnabled ? `<button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>` : ''}
                 ${o.status !== 'CERRADA' ? `<button type="button" title="Agregar partidas sin editar las anteriores" onclick="HubViewsInv.openAmendModal(${o.id})">＋ Ampliar</button>` : ''}
                 ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openNewReleaseModal(${o.id})">Nuevo release</button>` : ''}
                 ${pending > 0 && o.status !== 'CERRADA' && o.status !== 'CONSUMIDA' ? `<button type="button" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
@@ -660,7 +710,7 @@
             </tr>${detailRow}`;
           })
           .join('')
-      : '<tr><td colspan="10" class="empty">Sin órdenes registradas.</td></tr>';
+      : '<tr><td colspan="10" class="empty">Sin órdenes registradas con los filtros actuales.</td></tr>';
 
     return `
       <main class="inventory-page">
@@ -669,7 +719,10 @@
             <h1>Órdenes y releases</h1>
             <p>Control de partidas, saldos y releases por orden.</p>
           </div>
-          <button type="button" class="upload" onclick="HubViewsInv.openNewOrderModal()">＋ Nueva orden</button>
+          <div class="header-actions">
+            ${reqEnabled ? `<button type="button" class="download" onclick="HubViewsInv.exportOrders()">${downloadSvg}Descargar XLSX</button>` : ''}
+            <button type="button" class="upload" onclick="HubViewsInv.openNewOrderModal()">＋ Nueva orden</button>
+          </div>
         </header>
 
         <section class="purchase-summary">
@@ -680,6 +733,20 @@
         </section>
 
         <section class="catalog-card">
+          ${reqEnabled
+            ? `<div class="catalog-controls">
+                <input id="inv-ord-search" type="search" placeholder="Buscar por OC, OP, proveedor o parte…" value="${esc(invState.ordQuery)}" oninput="HubViewsInv.setOrdFilter('ordQuery', this.value)">
+                <select onchange="HubViewsInv.setOrdFilter('ordStatus', this.value)">
+                  <option value="">Todos los estados</option>
+                  ${['ABIERTA', 'PARCIAL', 'CERRADA', 'CONSUMIDA'].map((st) => `<option value="${st}" ${invState.ordStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+                <select onchange="HubViewsInv.setOrdFilter('ordOwner', this.value)">
+                  <option value="">Todos los propietarios</option>
+                  ${owners.map((o) => `<option value="${esc(o.rfc)}" ${invState.ordOwner === o.rfc ? 'selected' : ''}>${esc(o.rfc)}</option>`).join('')}
+                </select>
+                <span>${filtered.length} órdenes</span>
+              </div>`
+            : ''}
           <div class="table-wrap">
             <table>
               <thead>
@@ -690,6 +757,22 @@
               <tbody>${rowsHtml}</tbody>
             </table>
           </div>
+          ${reqEnabled
+            ? `<div class="catalog-pagination">
+                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length} órdenes</span>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                    Por página
+                    <select class="pagination-per-page" onchange="HubViewsInv.setOrdPerPage(this.value)">
+                      ${[25, 50, 100].map((n) => `<option value="${n}" ${perPage === n ? 'selected' : ''}>${n}</option>`).join('')}
+                    </select>
+                  </label>
+                  <button type="button" ${invState.ordPage <= 1 ? 'disabled' : ''} onclick="HubViewsInv.setOrdPage(${invState.ordPage - 1})">Anterior</button>
+                  <span>Página ${invState.ordPage} de ${totalPages}</span>
+                  <button type="button" ${invState.ordPage >= totalPages ? 'disabled' : ''} onclick="HubViewsInv.setOrdPage(${invState.ordPage + 1})">Siguiente</button>
+                </div>
+              </div>`
+            : ''}
         </section>
         ${renderInventoryModal(db)}
       </main>`;
@@ -700,12 +783,14 @@
   // =========================================================================
   function renderReleasesScreen(db, mode) {
     const isReception = mode === 'recepcion';
+    const reqEnabled = !!db.requestedChangesEnabled;
     const releases = (db.derived && db.derived.releases) || [];
     const entries = (db.derived && db.derived.entries) || [];
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
 
     const stageFilter = isReception ? invState.receptionStage : invState.ingressStage;
     const ownerFilter = isReception ? invState.receptionOwner : invState.ingressOwner;
+    const iq = !isReception && reqEnabled ? (invState.ingressQuery || '').trim().toLowerCase() : '';
 
     const porRecibir = releases.filter((r) => r.stage === 'to_receive').length;
     const porIngresar = releases.filter((r) => r.stage === 'to_ingress').length;
@@ -715,14 +800,30 @@
     const filtered = releases.filter((r) => {
       const mStage = !stageFilter || r.stage === stageFilter;
       const mOwner = !ownerFilter || r.owner === ownerFilter;
-      return mStage && mOwner;
+      const mQuery =
+        !iq ||
+        String(r.number || '').toLowerCase().includes(iq) ||
+        String(r.oc || '').toLowerCase().includes(iq) ||
+        String(r.supplier || '').toLowerCase().includes(iq) ||
+        String(r.owner || '').toLowerCase().includes(iq) ||
+        String(r.pedimento || '').toLowerCase().includes(iq) ||
+        String(r.invoiceFolio || '').toLowerCase().includes(iq) ||
+        (r.lines || []).some((l) => String(l.np || '').toLowerCase().includes(iq));
+      return mStage && mOwner && mQuery;
     });
+
+    const useIngPagination = !isReception && reqEnabled;
+    const ingPerPage = invState.ingressPerPage || 25;
+    const ingTotalPages = Math.max(1, Math.ceil(filtered.length / ingPerPage));
+    if (invState.ingressPage > ingTotalPages) invState.ingressPage = ingTotalPages;
+    const ingStart = useIngPagination ? (invState.ingressPage - 1) * ingPerPage : 0;
+    const pageReleases = useIngPagination ? filtered.slice(ingStart, ingStart + ingPerPage) : filtered;
 
     const stageLabels = { to_receive: 'POR RECIBIR', to_ingress: 'POR INGRESAR', complete: 'COMPLETO' };
     const stageCls = { to_receive: 'abierto', to_ingress: 'parcial', complete: 'completo' };
 
-    const rowsHtml = filtered.length
-      ? filtered
+    const rowsHtml = pageReleases.length
+      ? pageReleases
           .map((r) => {
             const ped = r.lines.reduce((a, l) => a + l.ordered, 0);
             const ing = r.lines.reduce((a, l) => a + l.ingressed, 0);
@@ -772,7 +873,7 @@
                       <td><span class="purchase-order-status ${e.status === 'CANCELADA' ? 'consumed' : 'completo'}">${e.status === 'CANCELADA' ? 'CANCELADA' : 'INGRESADA'}</span></td>
                       <td class="row-actions">
                         ${e.status === 'CANCELADA'
-                          ? (db.requestedChangesEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.purgeEntry(${e.id}, '${esc(e.entryNumber)}')">Eliminar</button>` : '')
+                          ? (reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.purgeEntry(${e.id}, '${esc(e.entryNumber)}')">Eliminar</button>` : '')
                           : `<button type="button" onclick="HubViewsInv.openEditEntryModal(${e.id})">Editar</button>
                              <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('entries', ${e.id})">Eliminar</button>`}
                       </td>
@@ -839,6 +940,9 @@
 
         <section class="catalog-card">
           <div class="catalog-controls">
+            ${useIngPagination
+              ? `<input id="inv-ing-search" type="search" placeholder="Buscar por release, orden, proveedor, pedimento o parte…" value="${esc(invState.ingressQuery)}" oninput="HubViewsInv.setIngressQuery(this.value)">`
+              : ''}
             <select onchange="HubViewsInv.setReleaseStage('${mode}', this.value)">
               <option value="" ${stageFilter === '' ? 'selected' : ''}>Todas las etapas</option>
               <option value="to_receive" ${stageFilter === 'to_receive' ? 'selected' : ''}>Por recibir</option>
@@ -859,6 +963,22 @@
               <tbody>${rowsHtml}</tbody>
             </table>
           </div>
+          ${useIngPagination
+            ? `<div class="catalog-pagination">
+                <span>Mostrando ${filtered.length ? `${ingStart + 1}–${ingStart + pageReleases.length}` : '0'} de ${filtered.length} registros</span>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                    Por página
+                    <select class="pagination-per-page" onchange="HubViewsInv.setIngressPerPage(this.value)">
+                      ${[25, 50, 100].map((n) => `<option value="${n}" ${ingPerPage === n ? 'selected' : ''}>${n}</option>`).join('')}
+                    </select>
+                  </label>
+                  <button type="button" ${invState.ingressPage <= 1 ? 'disabled' : ''} onclick="HubViewsInv.setIngressPage(${invState.ingressPage - 1})">Anterior</button>
+                  <span>Página ${invState.ingressPage} de ${ingTotalPages}</span>
+                  <button type="button" ${invState.ingressPage >= ingTotalPages ? 'disabled' : ''} onclick="HubViewsInv.setIngressPage(${invState.ingressPage + 1})">Siguiente</button>
+                </div>
+              </div>`
+            : ''}
         </section>
         ${renderInventoryModal(db)}
       </main>`;
@@ -988,9 +1108,37 @@
   // 9. TRASLADOS (/inventario/traslados)
   // =========================================================================
   function renderTraslados(db) {
+    const reqEnabled = !!db.requestedChangesEnabled;
     const list = (db.derived && db.derived.transfers) || [];
-    const rowsHtml = list.length
-      ? list
+    const activeWhs = ((db.derived && db.derived.warehouses) || []).filter((w) => w.active);
+
+    const tq = reqEnabled ? (invState.trQuery || '').trim().toLowerCase() : '';
+    const filtered = reqEnabled
+      ? list.filter((t) => {
+          const matchQ =
+            !tq ||
+            String(t.code || '').toLowerCase().includes(tq) ||
+            String(t.np || '').toLowerCase().includes(tq) ||
+            String(t.entriesText || '').toLowerCase().includes(tq) ||
+            String(t.reason || '').toLowerCase().includes(tq) ||
+            String(t.user || '').toLowerCase().includes(tq);
+          const matchWh = !invState.trWh || t.from === invState.trWh || t.to === invState.trWh;
+          const matchSt =
+            !invState.trStatus ||
+            (invState.trStatus === 'active' && !t.cancelled) ||
+            (invState.trStatus === 'cancelled' && !!t.cancelled);
+          return matchQ && matchWh && matchSt;
+        })
+      : list;
+
+    const perPage = invState.trPerPage || 25;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (invState.trPage > totalPages) invState.trPage = totalPages;
+    const start = reqEnabled ? (invState.trPage - 1) * perPage : 0;
+    const pageRows = reqEnabled ? filtered.slice(start, start + perPage) : filtered;
+
+    const rowsHtml = pageRows.length
+      ? pageRows
           .map(
             (t) => `<tr class="${t.cancelled ? 'is-cancelled' : ''}">
               <td><strong>${esc(t.code)}</strong>${t.cancelled ? '<small>CANCELADO</small>' : ''}</td>
@@ -1003,7 +1151,7 @@
               <td>${esc(t.user)}</td>
               <td class="row-actions">
                 ${t.cancelled ? '' : `<button type="button" class="delete-record" onclick="HubViewsInv.cancelTransfer(${t.id}, '${esc(t.code)}', '${esc(t.from)}')">Cancelar</button>`}
-                ${db.requestedChangesEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
+                ${reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
               </td>
             </tr>`
           )
@@ -1017,10 +1165,28 @@
             <h1>Traslados</h1>
             <p>Mueve piezas entre AZ, FULL y DEV. Cada pieza conserva su entrada, su release y su costo.</p>
           </div>
-          <button type="button" class="upload" onclick="HubViewsInv.openTransferModal()">＋ Nuevo traslado</button>
+          <div class="header-actions">
+            ${reqEnabled ? `<button type="button" class="download" onclick="HubViewsInv.exportTransfers()">${downloadSvg}Descargar XLSX</button>` : ''}
+            <button type="button" class="upload" onclick="HubViewsInv.openTransferModal()">＋ Nuevo traslado</button>
+          </div>
         </header>
 
         <section class="catalog-card">
+          ${reqEnabled
+            ? `<div class="catalog-controls">
+                <input id="inv-tr-search" type="search" placeholder="Buscar por traslado, parte, entrada, motivo o usuario…" value="${esc(invState.trQuery)}" oninput="HubViewsInv.setTrFilter('trQuery', this.value)">
+                <select onchange="HubViewsInv.setTrFilter('trWh', this.value)">
+                  <option value="">Todos los almacenes</option>
+                  ${activeWhs.map((w) => `<option value="${esc(w.code)}" ${invState.trWh === w.code ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}
+                </select>
+                <select onchange="HubViewsInv.setTrFilter('trStatus', this.value)">
+                  <option value="">Todos los estados</option>
+                  <option value="active" ${invState.trStatus === 'active' ? 'selected' : ''}>Activos</option>
+                  <option value="cancelled" ${invState.trStatus === 'cancelled' ? 'selected' : ''}>Cancelados</option>
+                </select>
+                <span>${filtered.length} traslados</span>
+              </div>`
+            : ''}
           <div class="table-wrap">
             <table>
               <thead>
@@ -1029,6 +1195,22 @@
               <tbody>${rowsHtml}</tbody>
             </table>
           </div>
+          ${reqEnabled
+            ? `<div class="catalog-pagination">
+                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length} traslados</span>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                    Por página
+                    <select class="pagination-per-page" onchange="HubViewsInv.setTrPerPage(this.value)">
+                      ${[25, 50, 100].map((n) => `<option value="${n}" ${perPage === n ? 'selected' : ''}>${n}</option>`).join('')}
+                    </select>
+                  </label>
+                  <button type="button" ${invState.trPage <= 1 ? 'disabled' : ''} onclick="HubViewsInv.setTrPage(${invState.trPage - 1})">Anterior</button>
+                  <span>Página ${invState.trPage} de ${totalPages}</span>
+                  <button type="button" ${invState.trPage >= totalPages ? 'disabled' : ''} onclick="HubViewsInv.setTrPage(${invState.trPage + 1})">Siguiente</button>
+                </div>
+              </div>`
+            : ''}
         </section>
         ${renderInventoryModal(db)}
       </main>`;
@@ -1598,6 +1780,7 @@
             </header>
             <div class="purchase-order-form">
               <p class="full hint">Para un release que existía antes del HUB. Para muchas filas usa Carga inicial → Hoja 6.</p>
+              ${errHtml}
               <label>Propietario *<select name="owner" required>${owners.map((o) => `<option value="${esc(o.rfc)}">${esc(o.rfc)}</option>`).join('')}</select></label>
               <label>Proveedor<select name="supplier">${sups.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}</select></label>
               ${db.requestedChangesEnabled && global.HubPartPicker
@@ -1607,12 +1790,18 @@
                      <input type="hidden" name="np" value="${esc(invState.historicPartNp)}">
                    </div>`
                 : `<label class="full">Número de parte *<select name="np" required>${parts.map((p) => `<option value="${esc(p.np)}">${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}</select></label>`}
-              <label>Cantidad *<input type="number" name="qty" min="1" required value="10"></label>
-              <label>Almacén *<select name="warehouse">${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)}</option>`).join('')}</select></label>
-              <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
-              <label>Costo neto MXN<input type="number" step="0.01" name="costMxn" value="100"></label>
-              <label>Pedimento / folio<input name="pedimento" placeholder="Opcional"></label>
-              <label>Fecha recepción<input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+              ${db.requestedChangesEnabled
+                ? `<label>Piezas recibidas *<input type="number" name="qtyReceived" min="1" required value="10"></label>
+                   <label>Piezas disponibles *<input type="number" name="qtyAvailable" min="0" required value="10"></label>
+                   <label>Almacén *<select name="warehouse" required>${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)}</option>`).join('')}</select></label>
+                   <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
+                   <label>Costo neto MXN *<input type="number" step="0.01" min="0" name="costMxn" required value="100"></label>
+                   <label>Pedimento / Folio<input name="pedimento" placeholder="Ej. 261618616003697 o F-001"></label>
+                   <label>Fecha recepción<input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+                   <p class="full hint">Si ya se vendieron piezas antes de entrar al HUB, captura en <strong>Disponibles</strong> el saldo real actual (≤ Recibidas).</p>`
+                : `<label>Cantidad *<input type="number" name="qty" min="1" required value="10"></label>
+                   <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
+                   <label>Fecha recepción<input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}"></label>`}
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
@@ -2051,22 +2240,36 @@
     },
     openHistoricIngressModal() {
       invState.historicPartNp = (HubDB.state.derived.numerosDeParte[0] && HubDB.state.derived.numerosDeParte[0].np) || 'OMF-006';
+      invState.modalError = '';
       invState.modal = { type: 'historic_ingress', payload: {} };
       HubApp.render();
     },
     submitHistoricIngress(form) {
       const fd = new FormData(form);
+      const qRecRaw = fd.get('qtyReceived');
+      const qAvailRaw = fd.get('qtyAvailable');
+      const qtyRaw = fd.get('qty');
+      const qRec = Number(qRecRaw != null && qRecRaw !== '' ? qRecRaw : qtyRaw);
+      const qAvail = Number(qAvailRaw != null && qAvailRaw !== '' ? qAvailRaw : qRec);
+      if (qAvail > qRec) {
+        invState.modalError = 'Las piezas disponibles no pueden ser mayores que las piezas recibidas.';
+        HubApp.render();
+        return;
+      }
       HubDB.actions.historicIngress({
         owner: fd.get('owner'),
         supplier: fd.get('supplier'),
         np: fd.get('np'),
-        qty: fd.get('qty'),
-        warehouse: fd.get('warehouse'),
+        qty: qtyRaw,
+        qtyReceived: qRec,
+        qtyAvailable: qAvail,
+        warehouse: fd.get('warehouse') || 'AZ',
         condition: fd.get('condition'),
-        costMxn: fd.get('costMxn'),
-        pedimento: fd.get('pedimento'),
+        costMxn: fd.get('costMxn') || 0,
+        pedimento: fd.get('pedimento') || '',
         date: fd.get('date')
       });
+      invState.modalError = '';
       invState.modal = null;
       HubApp.render();
     },
@@ -2083,6 +2286,34 @@
     exportIngress() {
       const rows = (HubDB.state.derived.entries || []).map((e) => [e.entryNumber, e.oc, e.releaseNumber, e.np, e.supplier, e.pedimento, e.qtyInitial, e.costMxn, e.stock.AZ, e.stock.FULL, e.stock.DEV]);
       exportXlsxOrCsv('Ingresos_HUB', ['Entrada', 'Orden', 'Release', 'Parte', 'Proveedor', 'Pedimento', 'Ingresadas', 'Costo MXN', 'AZ', 'FULL', 'DEV'], rows);
+    },
+
+    setMovPerPage(n) { invState.movPerPage = Math.max(10, Number(n) || 25); invState.movPage = 1; HubApp.render(); },
+    setOrdFilter(k, v) { invState[k] = v; invState.ordPage = 1; HubApp.render(); },
+    setOrdPage(p) { invState.ordPage = Math.max(1, Number(p) || 1); HubApp.render(); },
+    setOrdPerPage(n) { invState.ordPerPage = Math.max(10, Number(n) || 25); invState.ordPage = 1; HubApp.render(); },
+    exportOrders() {
+      const orders = (HubDB.state.derived && HubDB.state.derived.ordenes) || [];
+      const releases = (HubDB.state.derived && HubDB.state.derived.releases) || [];
+      const rows = orders.map((o) => {
+        const auth = o.lines.reduce((a, l) => a + l.authorized, 0);
+        const ped = o.lines.reduce((a, l) => a + l.ordered, 0);
+        const ing = releases.filter((r) => r.oc === o.oc).reduce((s, r) => s + r.lines.reduce((a, l) => a + l.ingressed, 0), 0);
+        const monto = o.lines.reduce((a, l) => a + l.authorized * l.costMxn, 0);
+        return [o.oc, o.op || '', o.supplier, o.owner, o.lines.map((l) => l.np).join(', '), auth, ped, ing, monto, o.status];
+      });
+      exportXlsxOrCsv('Ordenes_HUB', ['OC', 'OP', 'Proveedor', 'Propietario', 'Partidas', 'Autorizadas', 'Pedidas', 'Ingresadas', 'Monto MXN', 'Estado'], rows);
+    },
+    setIngressQuery(v) { invState.ingressQuery = v; invState.ingressPage = 1; HubApp.render(); },
+    setIngressPage(p) { invState.ingressPage = Math.max(1, Number(p) || 1); HubApp.render(); },
+    setIngressPerPage(n) { invState.ingressPerPage = Math.max(10, Number(n) || 25); invState.ingressPage = 1; HubApp.render(); },
+    setTrFilter(k, v) { invState[k] = v; invState.trPage = 1; HubApp.render(); },
+    setTrPage(p) { invState.trPage = Math.max(1, Number(p) || 1); HubApp.render(); },
+    setTrPerPage(n) { invState.trPerPage = Math.max(10, Number(n) || 25); invState.trPage = 1; HubApp.render(); },
+    exportTransfers() {
+      const list = (HubDB.state.derived && HubDB.state.derived.transfers) || [];
+      const rows = list.map((t) => [t.code, t.date, t.np, t.from, t.to, t.qty, t.entriesText, t.reason, t.user, t.cancelled ? 'CANCELADO' : 'ACTIVO']);
+      exportXlsxOrCsv('Traslados_HUB', ['Traslado', 'Fecha', 'Número de parte', 'Origen', 'Destino', 'Piezas', 'Entradas', 'Motivo', 'Usuario', 'Estatus'], rows);
     },
 
     setStockFilter(k, v) { invState[k] = v; HubApp.render(); },

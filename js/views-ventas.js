@@ -809,7 +809,7 @@
             </select>
             ${reqEnabled
               ? `<select aria-label="Filtrar por Full" onchange="HubViewsVentas.setField('reviewFullFilter', this.value)">
-                  <option value="all" ${salesState.reviewFullFilter === 'all' ? 'selected' : ''}>Full: Todos</option>
+                  <option value="all" ${salesState.reviewFullFilter === 'all' ? 'selected' : ''}>Todos</option>
                   <option value="only_full" ${salesState.reviewFullFilter === 'only_full' ? 'selected' : ''}>Solo Full</option>
                   <option value="non_full" ${salesState.reviewFullFilter === 'non_full' ? 'selected' : ''}>Sin Full</option>
                 </select>`

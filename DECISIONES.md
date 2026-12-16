@@ -57,24 +57,50 @@ Por la misma razón, *Habilitar* una venta cancelada se bloquea si mientras tant
 
 ---
 
-# Cambios solicitados 16 y 17 — implicaciones y dudas
+# Cambios solicitados 16 a 28 — implicaciones y dudas
 
-Registro del desarrollador · 16 de diciembre de 2026 · **programados, aún no publicados**
+Registro del desarrollador · 16 de diciembre de 2026
+
+- **16 y 17:** programados, aún no publicados.
+- **18 a 28:** revisados contra Omova HUB, aún no programados.
+
+Las dudas también están en el prototipo (**ⓘ Ver → Dudas para confirmar antes de publicar**), con opciones para contestar y un botón **Copiar respuestas** para mandarlas por chat.
+
+## Dudas para confirmar
+
+| # | Cambio | Duda | Opciones |
+|---|---|---|---|
+| D1 | 16 | ¿La impresión masiva incluye las ventas cuya comanda ya se imprimió? Hoy sí (para reimprimir); el prototipo las salta. | Dejarlo así y usar el filtro *Sin imprimir* · Saltarlas siempre |
+| D2 | 17 | ¿Al dar salida a una venta Full se descuentan de FULL las piezas de su receta (incluida la editada en la venta)? No hay escaneos porque surte Mercado Libre. | Sí · No (explicar) |
+| D3 | 17 | Las ventas Full que ya estén en el Panel de surtido al publicar, ¿se quedan ahí o pasan a Ver ventas? | Se quedan · Moverlas a Ver ventas |
+| D4 | 20 | ¿La urgencia se calcula por día de calendario (como hoy) o por horas (como el prototipo: 4 h / 24 h)? En ambos casos las vencidas son *VENCIDA · URGENTE* y van primero. | Por día · Por horas |
+| D5 | 21 | ¿El buscador de Ver ventas busca solo en el periodo seleccionado o en todas las fechas? | Periodo seleccionado · Todas las fechas |
+| D6 | 23 | ¿La Carga histórica deja la existencia disponible de inmediato, igual que una fila de la Hoja 6 (recibidas − disponibles = salidas previas)? Hoy solo crea un release por recibir. | Sí, como la Hoja 6 · No, sigue por Recepción e Ingreso |
+| D7 | 23 | ¿La Carga histórica admite varias partidas por carga (hoy sí; el prototipo solo una)? | Varias · Una sola |
 
 ## Cambio 16 · Imprimir comandas en el orden de la lista
 
 - La impresión masiva imprime **las mismas ventas que muestra la lista con los filtros puestos** (Ver, canal, tipo de producto), en el mismo orden.
 - Cada comanda del lote lleva **"COMANDA N DE TOTAL · VENTA #…"** (ticket térmico y etiqueta 4×2). La impresión de una sola comanda no lleva consecutivo.
 - Si una comanda falla, el lote se detiene y avisa en qué comanda y venta se quedó.
-
-**Duda para confirmar:** hoy la impresión masiva también incluye ventas cuya comanda ya se imprimió (para reimprimir), y así se dejó; para imprimir solo las nuevas se usa el filtro *Sin imprimir*. El prototipo, en cambio, salta las ya impresas. ¿Prefieren que se salten siempre?
+- Duda: **D1**.
 
 ## Cambio 17 · Ventas Full directo a Ver ventas
 
 - **Una venta Full se descuenta solo del almacén FULL, nunca de AZ.** Esta regla existe desde el 9 de noviembre (antes la salida tomaba de AZ porque era el único almacén con piezas) y ya fue confirmada como correcta.
 - **Sin existencia en FULL** una venta Full se puede autorizar, pero no se le puede dar salida de almacén; primero hay que pasar las piezas de AZ a FULL en *Inventario → Traslados*. Con este cambio todas las ventas Full llegan a *Ver ventas*, así que este aviso se verá más seguido.
+- Dudas: **D2** y **D3**.
 
-**Dudas para confirmar:**
+## Cambios 18 a 28 · revisión
 
-1. Como Mercado Libre surte la venta y nadie la escanea, al darle salida se descuentan de FULL **las piezas de la receta de esa venta** (incluida la receta editada en la venta, cambio 2). ¿Es correcto?
-2. Las ventas Full que ya estén en el *Panel de surtido* al publicar el cambio **se quedan ahí** y se surten como siempre; el cambio aplica a lo que se mande a surtir desde entonces. ¿Está bien, o prefieren moverlas a *Ver ventas*?
+- **18.** Confirmado: al guardar una venta el switch Full se apaga. Se corrige. Sin dudas.
+- **19.** Confirmado: al crear la venta la respuesta no trae el estatus *cargada*. En ventas conjuntas, la columna RECETA mostrará cada ID con su ✎ Editar receta. Sin dudas.
+- **20.** Confirmado: la urgencia se calcula solo por día, así que una venta de ayer sale *A TIEMPO*. Las vencidas serán *VENCIDA · URGENTE*, contarán en Urgentes y saldrán primero (también en la impresión masiva). Duda: **D4**.
+- **21.** Confirmado: Ver ventas no tiene buscador. Buscará por # de venta, publicación, ID Omova o número de parte. Duda: **D5**.
+- **22.** Confirmado: el servidor pagina de 25 en 25 pero la pantalla no tiene controles. Se agregan Anterior / Siguiente y 25 / 50 / 100 por página. Sin dudas.
+- **23.** Confirmado: la Carga histórica solo crea un release por recibir. Se agregan Almacén, Pedimento / Folio, Costo neto MXN y Piezas recibidas vs. disponibles. Dudas: **D6** y **D7**.
+- **24.** Confirmado: Órdenes y releases y Traslados no tienen buscador, filtros, paginación ni XLSX; Ingresos solo tiene XLSX. La descarga XLSX bajará lo filtrado. Sin dudas.
+- **25.** Ajuste de tablas para laptop 1280×800; se revisará en pantalla con datos reales. Sin dudas.
+- **26.** Confirmado: en Cargar ventas los canales dicen *ML* y *Amazon*, y Ver detalle no avisa del surtido con pieza equivalente. Se corrigen ambos. Sin dudas.
+- **27.** Los paquetes que causan los errores de consola (`sanctum-tokens`, `nova-media-field`) no se usan en ninguna pantalla; se retiran. Sin cambio visible.
+- **28.** Ya incluido en el cambio 17. Sin dudas.

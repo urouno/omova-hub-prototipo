@@ -4,7 +4,7 @@
 
   const DEFAULT_SHEET_ID = '1sc78wLjmQJXNyr18GVo8gaaSMM3JYRsQXa4jToez5gY';
   const STORAGE_KEY = 'omova_hub_sheet_id';
-  const OPS_STORAGE_KEY = 'omova_hub_ops_v6';
+  const OPS_STORAGE_KEY = 'omova_hub_ops_v7';
   const REQ_CHANGES_KEY = 'omova_hub_req_changes';
 
   const TABS = [
@@ -89,6 +89,16 @@
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
+  }
+
+  function hoursFromNowInfo(offsetHours) {
+    const d = new Date(Date.now() + offsetHours * 3600 * 1000);
+    const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
+    const hhmm = `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}`;
+    return {
+      raw: `${iso} ${hhmm}`,
+      display: `${iso.slice(5)} · ${hhmm}`
+    };
   }
 
   function todayLocalIso() {
@@ -817,8 +827,8 @@
       { id: 6, name: 'sales.authorize-exit', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', roles: 'admin, Operador de inventario' }
     ];
 
-    return {
-      seq: { oc: 2, op: 2, rel: 4, ent: 5, tr: 3, mov: 7, imp: 3, sale: 106 },
+    const seeded = {
+      seq: { oc: 2, op: 2, rel: 4, ent: 5, tr: 3, mov: 7, imp: 3, sale: 120 },
       fiscalEntities,
       suppliers,
       warehouses,
@@ -838,6 +848,628 @@
       sales,
       exceptions: buildDefaultExceptions()
     };
+    return ensureDemoScenarios(seeded);
+  }
+
+  // Garantiza escenarios de prueba visibles para todos los cambios propuestos (16-28),
+  // tanto en modo local como después de sincronizar con Google Sheets.
+  function ensureDemoScenarios(ops) {
+    if (!ops) return ops;
+    const owner = (ops.fiscalEntities && ops.fiscalEntities[0] && ops.fiscalEntities[0].rfc) || 'MOVO9710209P9';
+    const owner2 = (ops.fiscalEntities && ops.fiscalEntities[1] && ops.fiscalEntities[1].rfc) || owner;
+    const ownerId = (ops.fiscalEntities && ops.fiscalEntities[0] && ops.fiscalEntities[0].id) || 1;
+    const tToday = todayIso();
+    const tYest = daysFromTodayIso(-1);
+    const tTom = daysFromTodayIso(1);
+    const hPlus2 = hoursFromNowInfo(2);
+    const hPlus10 = hoursFromNowInfo(10);
+
+    // 1. Ventas de prueba para Cargar ventas, Panel de surtido y Ver ventas
+    ops.sales = Array.isArray(ops.sales) ? ops.sales : [];
+    const hasSaleNum = (numStr) => ops.sales.some((s) => String(s.number) === String(numStr));
+    let nextSaleId = Math.max(200, ...ops.sales.map((s) => Number(s.id) || 0)) + 1;
+
+    const demoSales = [
+      // Cargar ventas: Amazon FBM (Cambio 26)
+      {
+        number: '112-9041822-7731209',
+        channel: 'amazon',
+        channelLabel: 'Amazon FBM',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 08:40`,
+        deliveryAt: `${tToday.slice(5)} · 17:30`,
+        deliveryRaw: `${tToday} 17:30`,
+        status: 'loaded',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: 'B09X1FLT14',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho Transmisión CVT JF011E Nissan Sentra + O-Ring',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      // Cargar ventas: Mercado Libre Full listo para mandar directo a Ver ventas (Cambios 17, 18, 28)
+      {
+        number: '2000013907788990',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: true,
+        loadedAt: `${tToday.slice(5)} · 09:12`,
+        deliveryAt: `${tToday.slice(5)} · 18:00`,
+        deliveryRaw: `${tToday} 18:00`,
+        status: 'loaded',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMC-004', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 5, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      // Cargar ventas: Venta conjunta (2 productos) para ver Editar receta directo (Cambio 19)
+      {
+        number: '2000013906677889',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 09:18`,
+        deliveryAt: `${tToday.slice(5)} · 17:00`,
+        deliveryRaw: `${tToday} 17:00`,
+        status: 'loaded',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 5, scanned: 0 }
+            ]
+          },
+          {
+            pubCode: '1993021455',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho CVT JF011E Nissan Sentra / Altima',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      // Panel de surtido: VENCIDA · URGENTE (ayer) (Cambio 20)
+      {
+        number: '849201',
+        channel: 'pagina_web',
+        channelLabel: 'Web Afinazone',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tYest.slice(5)} · 15:10`,
+        deliveryAt: `${tYest.slice(5)} · 18:00`,
+        deliveryRaw: `${tYest} 18:00`,
+        status: 'in_fulfillment',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: 'AFZ-486',
+            idOmova: 'KFT-0002',
+            classification: 'KAT',
+            title: 'Kit Afinación CVT Mitsubishi Lancer / Outlander 2008-2017',
+            price: 1580,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 6, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      // Panel de surtido: URGENTE hoy (+2h) (Cambio 20)
+      {
+        number: '2000013908811223',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 08:30`,
+        deliveryAt: hPlus2.display,
+        deliveryRaw: hPlus2.raw,
+        status: 'in_fulfillment',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMJ-011', qty: 1, scanned: 0 },
+              { np: 'OMA-001', qty: 5, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      // Panel de surtido: PRONTO (+10h) (Cambio 20)
+      {
+        number: '2000013908811224',
+        channel: 'amazon',
+        channelLabel: 'Amazon FBM',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 09:00`,
+        deliveryAt: hPlus10.display,
+        deliveryRaw: hPlus10.raw,
+        status: 'in_fulfillment',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: 'B09X1FLT14',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho Transmisión CVT JF011E Nissan Sentra + O-Ring',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      // Panel de surtido: A TIEMPO (mañana) (Cambio 20)
+      {
+        number: '112-8849201-4401923',
+        channel: 'amazon',
+        channelLabel: 'Amazon FBM',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 07:45`,
+        deliveryAt: `${tTom.slice(5)} · 13:30`,
+        deliveryRaw: `${tTom} 13:30`,
+        status: 'in_fulfillment',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: 'B09X1FLT14',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho Transmisión CVT JF011E Nissan Sentra + O-Ring',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 0 },
+              { np: 'OMOR-002', qty: 1, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      // Ver ventas: Full · Por revisar (Cambios 17, 21, 28)
+      {
+        number: '2000013905541200',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: true,
+        loadedAt: `${tToday.slice(5)} · 09:05`,
+        deliveryAt: `${tToday.slice(5)} · 18:00`,
+        deliveryRaw: `${tToday} 18:00`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-011', pickedQty: 1 },
+              { np: 'OMC-004', qty: 1, scanned: 1, pickedNp: 'OMC-004', pickedQty: 1 },
+              { np: 'OMA-001', qty: 5, scanned: 5, pickedNp: 'OMA-001', pickedQty: 5 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
+      },
+      // Ver ventas: Full · Autorizada lista para salida de almacén FULL (Cambios 17, 28)
+      {
+        number: '2000013905541299',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: true,
+        loadedAt: `${tToday.slice(5)} · 08:15`,
+        deliveryAt: `${tToday.slice(5)} · 16:00`,
+        deliveryRaw: `${tToday} 16:00`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'authorized',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1993021455',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho CVT JF011E Nissan Sentra / Altima',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
+      },
+      // Ver ventas: Surtida con pieza equivalente (excepción) (Cambio 26)
+      {
+        number: '2000013899001122',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 08:25`,
+        deliveryAt: `${tToday.slice(5)} · 17:00`,
+        deliveryRaw: `${tToday} 17:00`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-012', pickedQty: 1, usedException: true, exceptionNote: 'Sustituto OMJ-012' },
+              { np: 'OMC-004', qty: 1, scanned: 1, pickedNp: 'OMC-004', pickedQty: 1 },
+              { np: 'OMA-001', qty: 5, scanned: 5, pickedNp: 'OMA-001', pickedQty: 5 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
+      },
+      // Ver ventas: Amazon FBM por revisar (Cambios 21, 26)
+      {
+        number: '112-7722901-3310045',
+        channel: 'amazon',
+        channelLabel: 'Amazon FBM',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 07:50`,
+        deliveryAt: `${tToday.slice(5)} · 16:00`,
+        deliveryRaw: `${tToday} 16:00`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: 'B09X1FLT14',
+            idOmova: 'FLT-0014',
+            classification: 'FILTRO',
+            title: 'Filtro Cartucho Transmisión CVT JF011E Nissan Sentra + O-Ring',
+            price: 420,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
+      }
+    ];
+
+    demoSales.forEach((ds) => {
+      if (!hasSaleNum(ds.number)) {
+        ops.sales.push({ id: nextSaleId++, ...ds });
+      }
+    });
+    ops.seq.sale = Math.max(ops.seq.sale || 200, nextSaleId);
+
+    // 2. Órdenes adicionales para probar buscador, filtros, paginación y XLSX (Cambio 24)
+    ops.orders = Array.isArray(ops.orders) ? ops.orders : [];
+    const extraOrders = [
+      {
+        oc: 'OC-000003',
+        op: 'OP-000003',
+        supplier: 'LIYUN TRANSMISSION PARTS',
+        supplierOrigin: 'Internacional',
+        owner,
+        status: 'PARCIAL',
+        notes: 'Reposición juntas y filtros Q4',
+        closedReason: '',
+        lines: [
+          { np: 'OMF-006', authorized: 120, costMxn: 67.0, ordered: 60, closedShort: 0 },
+          { np: 'OMJ-011', authorized: 90, costMxn: 48.5, ordered: 50, closedShort: 0 }
+        ]
+      },
+      {
+        oc: 'OC-000004',
+        op: 'OP-000004',
+        supplier: 'TRANSPEED AUTOMOTIVE',
+        supplierOrigin: 'Internacional',
+        owner: owner2,
+        status: 'ABIERTA',
+        notes: 'Pedido sensores y cárter CVT',
+        closedReason: '',
+        lines: [
+          { np: 'OMC-004', authorized: 40, costMxn: 115.0, ordered: 10, closedShort: 0 },
+          { np: 'OMSL-001', authorized: 30, costMxn: 680.0, ordered: 0, closedShort: 0 }
+        ]
+      },
+      {
+        oc: 'OC-000005',
+        op: 'OP-000005',
+        supplier: 'STUNT MÉXICO S.A.',
+        supplierOrigin: 'Nacional',
+        owner,
+        status: 'CERRADA',
+        notes: 'Lote promocional cerrado por ajuste de proveedor',
+        closedReason: 'Surtido parcial aceptado, resto cancelado con proveedor',
+        lines: [
+          { np: 'OMA-001', authorized: 200, costMxn: 132.0, ordered: 150, closedShort: 50 }
+        ]
+      },
+      {
+        oc: 'OC-000006',
+        op: 'OP-000006',
+        supplier: 'LIYUN TRANSMISSION PARTS',
+        supplierOrigin: 'Internacional',
+        owner,
+        status: 'ABIERTA',
+        notes: 'Stock de seguridad temporada alta',
+        closedReason: '',
+        lines: [
+          { np: 'OMOR-002', authorized: 250, costMxn: 14.0, ordered: 100, closedShort: 0 },
+          { np: 'OMF-006', authorized: 100, costMxn: 69.0, ordered: 40, closedShort: 0 }
+        ]
+      }
+    ];
+    let nextOrdId = Math.max(10, ...ops.orders.map((o) => Number(o.id) || 0)) + 1;
+    extraOrders.forEach((eo) => {
+      if (!ops.orders.some((o) => o.oc === eo.oc)) {
+        ops.orders.push({ id: nextOrdId++, ...eo });
+      }
+    });
+    ops.seq.oc = Math.max(ops.seq.oc || 6, ops.orders.length);
+
+    // 3. Releases adicionales para probar buscador y paginación en Ingresos (Cambio 24, >25 filas)
+    ops.releases = Array.isArray(ops.releases) ? ops.releases : [];
+    if (ops.releases.length < 30) {
+      let nextRelId = Math.max(100, ...ops.releases.map((r) => Number(r.id) || 0)) + 1;
+      const sampleNps = ['OMF-006', 'OMJ-011', 'OMC-004', 'OMA-001', 'OMOR-002', 'OMSL-001'];
+      const sampleSups = ['LIYUN TRANSMISSION PARTS', 'STUNT MÉXICO S.A.', 'TRANSPEED AUTOMOTIVE'];
+      const stages = ['complete', 'to_ingress', 'to_receive'];
+      const needed = 30 - ops.releases.length;
+      for (let i = 1; i <= needed; i += 1) {
+        const relNum = `REL-D${pad(i, 4)}`;
+        if (ops.releases.some((r) => r.number === relNum)) continue;
+        const np = sampleNps[(i - 1) % sampleNps.length];
+        const sup = sampleSups[(i - 1) % sampleSups.length];
+        const stg = i <= 6 ? 'to_ingress' : stages[i % stages.length];
+        const qtyOrd = 20 + (i % 5) * 10;
+        const qtyIng = stg === 'complete' ? qtyOrd : 0;
+        const dStr = daysFromTodayIso(-Math.min(28, i));
+        ops.releases.push({
+          id: nextRelId++,
+          number: relNum,
+          oc: `OC-00000${((i - 1) % 6) + 1}`,
+          owner: i % 4 === 0 ? owner2 : owner,
+          supplier: sup,
+          supplierOrigin: sup.includes('STUNT') ? 'Nacional' : 'Internacional',
+          importNumber: sup.includes('STUNT') ? '' : `${(i % 6) + 1}TH`,
+          pedimento: sup.includes('STUNT') ? '' : `26161861600${pad(3700 + i, 4)}`,
+          invoiceFolio: sup.includes('STUNT') ? `F${4100 + i}` : '',
+          confirmedAt: dStr,
+          arrivedAt: stg === 'to_receive' ? '' : dStr,
+          warehouse: i % 5 === 0 ? 'FULL' : 'AZ',
+          stage: stg,
+          closedWithShortage: false,
+          lines: [{ np, ordered: qtyOrd, ingressed: qtyIng, costMxn: 55 + (i % 7) * 18 }]
+        });
+      }
+      ops.seq.rel = Math.max(ops.seq.rel || 30, ops.releases.length);
+    }
+
+    // 4. Traslados adicionales (activos y cancelados, entre AZ/FULL/DEV) (Cambio 24)
+    ops.transfers = Array.isArray(ops.transfers) ? ops.transfers : [];
+    const extraTransfers = [
+      { code: 'TR-000004', date: `${tYest} 11:20`, np: 'OMOR-002', owner, from: 'AZ', to: 'FULL', qty: 16, entriesText: 'ENT-000004 (16)', allocations: [], reason: 'Reabasto Full O-Rings CVT', user: 'Chaires', cancelled: false },
+      { code: 'TR-000005', date: `${tYest} 14:45`, np: 'OMC-004', owner, from: 'AZ', to: 'FULL', qty: 8, entriesText: 'ENT-000003 (8)', allocations: [], reason: 'Envío Full semana 50', user: 'GOD', cancelled: false },
+      { code: 'TR-000006', date: `${tToday} 09:10`, np: 'OMF-006', owner, from: 'DEV', to: 'AZ', qty: 1, entriesText: 'ENT-000001 (1)', allocations: [], reason: 'Pieza devuelta revisada en buen estado', user: 'Chaires', cancelled: false },
+      { code: 'TR-000007', date: `${tToday} 09:40`, np: 'OMA-001', owner, from: 'AZ', to: 'FULL', qty: 10, entriesText: 'ENT-000005 (10)', allocations: [], reason: 'Traslado capturado por error de cantidad', user: 'Armando', cancelled: true },
+      { code: 'TR-000008', date: `${tToday} 10:15`, np: 'OMJ-011', owner, from: 'AZ', to: 'DEV', qty: 2, entriesText: 'ENT-000002 (2)', allocations: [], reason: 'Separación para inspección de calidad', user: 'GOD', cancelled: false }
+    ];
+    let nextTrId = Math.max(20, ...ops.transfers.map((t) => Number(t.id) || 0)) + 1;
+    extraTransfers.forEach((et) => {
+      if (!ops.transfers.some((t) => t.code === et.code)) {
+        ops.transfers.push({ id: nextTrId++, ...et });
+      }
+    });
+    ops.seq.tr = Math.max(ops.seq.tr || 8, ops.transfers.length);
+
+    // 5. Movimientos adicionales (>35 filas para probar paginación 25/50/100 en Cambio 22)
+    ops.movements = Array.isArray(ops.movements) ? ops.movements : [];
+    if (ops.movements.length < 38) {
+      const mTypes = ['INGRESO', 'VENTA', 'TRASLADO', 'DEVOLUCIÓN', 'CARGA INICIAL'];
+      const mNps = ['OMF-006', 'OMJ-011', 'OMC-004', 'OMA-001', 'OMOR-002', 'OMSL-001'];
+      const mWhs = ['AZ', 'FULL', 'DEV', 'AZ → FULL'];
+      const needed = 38 - ops.movements.length;
+      for (let i = 1; i <= needed; i += 1) {
+        const movId = `MOV-D${pad(i, 3)}`;
+        if (ops.movements.some((m) => m.id === movId)) continue;
+        const type = mTypes[(i - 1) % mTypes.length];
+        const np = mNps[(i - 1) % mNps.length];
+        const wh = type === 'TRASLADO' ? 'AZ → FULL' : type === 'DEVOLUCIÓN' ? 'DEV' : mWhs[i % 2];
+        const delta = type === 'VENTA' ? -((i % 3) + 1) : type === 'TRASLADO' ? -5 : 10 + (i % 4) * 5;
+        const balBefore = 40 + (i % 15);
+        const balAfter = Math.max(0, balBefore + delta);
+        ops.movements.push({
+          id: movId,
+          date: `${daysFromTodayIso(-Math.min(25, Math.ceil(i / 2)))} ${pad(9 + (i % 9), 2)}:${pad((i * 7) % 60, 2)}`,
+          type,
+          np,
+          entryNumber: `ENT-00000${((i - 1) % 5) + 1}`,
+          owner: i % 5 === 0 ? owner2 : owner,
+          wh,
+          qty: delta,
+          balanceBefore: balBefore,
+          balanceAfter: balAfter,
+          origin: type === 'VENTA' ? `200001389${pad(1000 + i, 7)}` : type === 'TRASLADO' ? `TR-00000${((i - 1) % 8) + 1}` : `REL-00000${((i - 1) % 4) + 1}`,
+          condition: 'Nuevo',
+          supplier: i % 2 === 0 ? 'STUNT MÉXICO S.A.' : 'LIYUN TRANSMISSION PARTS',
+          reason: `Movimiento histórico de prueba #${i}`,
+          user: i % 2 === 0 ? 'Chaires' : 'GOD'
+        });
+      }
+      ops.seq.mov = Math.max(ops.seq.mov || 38, ops.movements.length);
+    }
+
+    return ops;
   }
 
   function parseRecipeComponents(recetaStr) {
@@ -2167,6 +2799,7 @@
       { id: 3, fileName: 'Recetario_OMOVA_HUB (Google Sheets)', type: 'Recetario', status: 'SINCRONIZADO', rows: ops.recipes.length, date: syncStamp }
     ];
 
+    ensureDemoScenarios(ops);
     saveOps();
   }
 

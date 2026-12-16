@@ -464,8 +464,29 @@
           { id: 'D6', change: 23, q: 'La Carga histórica, ¿debe dejar la existencia disponible de inmediato, igual que una fila de la Hoja 6 de Carga inicial?', ctx: 'Hoy la Carga histórica solo crea un release <em>por recibir</em> y después hay que pasarlo por Recepción e Ingreso. Con el cambio crearía la entrada ya ingresada en el almacén elegido, con su costo y pedimento; la diferencia entre piezas recibidas y disponibles queda como <em>salidas previas</em> (vendidas antes del HUB), igual que en la Hoja 6.', options: ['Sí, igual que una fila de la Hoja 6', 'No, debe seguir pasando por Recepción e Ingreso'] },
           { id: 'D7', change: 23, q: 'En la Carga histórica, ¿se pueden capturar varias partidas en una misma carga?', ctx: 'Hoy en Omova HUB se pueden agregar varias partidas. El prototipo captura una sola. Con varias, el almacén, el pedimento / folio y la fecha serían de toda la carga, y las piezas recibidas, disponibles y el costo, de cada partida.', options: ['Varias partidas por carga', 'Una sola partida por carga, como el prototipo'] }
         ],
+        defaultClientAnswers: {
+          D1: { option: 'Dejarlo así: incluye las ya impresas y uso el filtro Sin imprimir' },
+          D2: { option: 'Sí, descontar la receta de la venta' },
+          D3: { option: 'Moverlas a Ver ventas para validación' },
+          D4: { option: 'Por día de calendario + VENCIDA · URGENTE para las vencidas' },
+          D5: { option: 'En todas las fechas' },
+          D6: { option: 'Sí, igual que una fila de la Hoja 6' },
+          D7: { option: 'Varias partidas por carga' }
+        },
         getClientAnswers() {
-          try { return JSON.parse(localStorage.getItem('omova-hub-client-answers') || '{}') || {}; } catch (e) { return {}; }
+          const base = {};
+          Object.keys(HubApp.defaultClientAnswers).forEach((k) => {
+            base[k] = Object.assign({}, HubApp.defaultClientAnswers[k]);
+          });
+          try {
+            const saved = JSON.parse(localStorage.getItem('omova-hub-client-answers') || 'null');
+            if (saved && typeof saved === 'object') {
+              Object.keys(saved).forEach((k) => {
+                base[k] = Object.assign({}, base[k], saved[k]);
+              });
+            }
+          } catch (e) {}
+          return base;
         },
         saveClientAnswer(id, field, value) {
           const all = HubApp.getClientAnswers();
@@ -499,7 +520,7 @@
                 <strong style="color:#92400e;">Dudas para confirmar antes de publicar · <span id="hub-questions-count">${HubApp.clientAnswersSummary()}</span></strong>
                 <button type="button" class="hub-btn-sm primary" onclick="HubApp.copyClientAnswers(this)">Copiar respuestas</button>
               </div>
-              <p style="margin:4px 0 8px;font-size:0.84rem;color:#78350f;">Elige una opción en cada duda (y agrega un comentario si hace falta). Al terminar, presiona <strong>Copiar respuestas</strong> y pégalas en el chat con el desarrollador. Las respuestas se guardan solo en este navegador.</p>
+              <p style="margin:4px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas el 16 de diciembre de 2026 (ya precargadas y guardadas en <code>DECISIONES.md</code>). Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
               <div style="display:grid;gap:8px;">${items}</div>
             </div>`;
         },
@@ -612,7 +633,7 @@
                      <li>La impresión masiva imprime <strong>las mismas ventas que muestra la lista con los filtros que estén puestos</strong> (Ver, canal, tipo de producto), en el mismo orden. Si hay un filtro activo, solo se imprime lo filtrado.</li>
                      <li>Cada comanda del lote lleva <strong>"COMANDA N DE TOTAL · VENTA #…"</strong>, tanto en ticket térmico como en etiqueta 4×2. Al imprimir una sola comanda no aparece el consecutivo.</li>
                      <li>Si una comanda falla, el lote se detiene y el aviso dice en qué comanda y venta se quedó; las siguientes no se mandan.</li>
-                     <li><strong>Duda D1:</strong> pendiente de confirmar en <em>Dudas para confirmar</em> (arriba).</li>
+                     <li><strong>D1 confirmada:</strong> dejarlo así: incluye las ya impresas y se usa el filtro <em>Sin imprimir</em>.</li>
                    </ul>
                  </div>
                </div>
@@ -632,7 +653,8 @@
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li><strong>Una venta Full se descuenta solo del almacén FULL, nunca de AZ.</strong> Esta regla está en Omova HUB desde el 9 de noviembre (antes la salida tomaba de AZ porque era el único almacén con piezas) y ya fue confirmada como correcta.</li>
                      <li><strong>Mientras FULL no tenga existencia</strong>, una venta Full se puede autorizar en <em>Ver ventas</em>, pero <strong>no se le puede dar salida de almacén</strong>: el sistema avisa qué pieza falta en FULL. Primero hay que pasar las piezas de AZ a FULL en <em>Inventario → Traslados</em>. Con este cambio todas las ventas Full llegan a <em>Ver ventas</em>, así que este aviso se verá más seguido.</li>
-                     <li><strong>Dudas D2 y D3:</strong> pendientes de confirmar en <em>Dudas para confirmar</em> (arriba).</li>
+                     <li><strong>D2 confirmada:</strong> sí, descontar la receta de la venta.</li>
+                     <li><strong>D3 confirmada:</strong> moverlas a <em>Ver ventas</em> para validación.</li>
                    </ul>
                  </div>
                </div>
@@ -669,7 +691,7 @@
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: hoy la urgencia se calcula solo por día de calendario, así que una venta vencida de ayer sale <em>A TIEMPO</em>.</li>
                      <li>Las vencidas se marcarán <strong>VENCIDA · URGENTE</strong>, contarán en <em>Urgentes</em>, aparecerán con el filtro <em>Urgentes</em> y se ordenarán primero. El mismo orden aplica a la impresión masiva (cambio 16).</li>
-                     <li><strong>Duda D4:</strong> criterio de urgencia (por día o por horas), en <em>Dudas para confirmar</em> (arriba).</li>
+                     <li><strong>D4 confirmada:</strong> por día de calendario + <strong>VENCIDA · URGENTE</strong> para las vencidas.</li>
                    </ul>
                  </div>
                </div>
@@ -681,7 +703,7 @@
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: hoy <em>Ver ventas</em> no tiene buscador.</li>
                      <li>Buscará por # de venta, publicación, ID Omova o número de parte (SKU), junto con los filtros de canal, revisión, Full y periodo.</li>
-                     <li><strong>Duda D5:</strong> si busca solo en el periodo seleccionado o en todas las fechas, en <em>Dudas para confirmar</em> (arriba).</li>
+                     <li><strong>D5 confirmada:</strong> buscar en todas las fechas.</li>
                    </ul>
                  </div>
                </div>
@@ -705,7 +727,8 @@
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: hoy la <em>Carga histórica</em> solo pide propietario, proveedor, fecha, número de parte y piezas, y crea un release <em>por recibir</em>.</li>
                      <li>Se agregan <strong>Almacén</strong>, <strong>Pedimento / Folio</strong>, <strong>Costo neto MXN</strong> y <strong>Piezas recibidas vs. disponibles</strong> (disponibles nunca mayores que recibidas, igual que la Hoja 6).</li>
-                     <li><strong>Dudas D6 y D7:</strong> si deja existencia disponible de inmediato y si admite varias partidas, en <em>Dudas para confirmar</em> (arriba).</li>
+                     <li><strong>D6 confirmada:</strong> sí, deja existencia disponible de inmediato, igual que una fila de la Hoja 6.</li>
+                     <li><strong>D7 confirmada:</strong> varias partidas por carga.</li>
                    </ul>
                  </div>
                </div>

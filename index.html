@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (27)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (28)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -467,7 +467,7 @@
                  <strong style="color:#1e3a8a;">${n}.`
           );
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (27)',
+            'Cambios solicitados al desarrollador (28)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -611,6 +611,10 @@
                    <li><code>TypeError: Cannot read properties of undefined (reading 'booting')</code></li>
                  </ul>
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;">Revisar el orden de carga de scripts/paquetes de Laravel Nova o retirar paquetes obsoletos que esperan <code>window.Vue</code> antes del boot de Nova.</p>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">28. Identificar visualmente como <code>Full</code> en Ver ventas</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Ver ventas</em>, mostrar de manera visual una etiqueta/distintivo <strong><code>FULL</code></strong> en cada venta (tanto en la tabla como en <em>Ver detalle</em>) siempre que se haya marcado el switch <strong>Full</strong> en el panel <em>Cargar ventas</em>.</p>
                </div>
              </div>
              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">

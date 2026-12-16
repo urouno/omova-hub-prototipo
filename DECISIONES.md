@@ -54,3 +54,27 @@ Por la misma razón, *Habilitar* una venta cancelada se bloquea si mientras tant
 - **#7 Costos de la orden:** los releases que aún no se ingresan usan el costo nuevo. Las entradas ya ingresadas conservan su costo, salvo que se marque *Aplicar también a las entradas ya ingresadas*.
 - **#9 Escaneo incompleto:** ya estaba en línea desde la bitácora (fila 214). No se guarda ningún avance parcial.
 - **#10 y #15:** estas eliminaciones son **temporales**, para limpiar pruebas, como se pidió.
+
+---
+
+# Cambios solicitados 16 y 17 — implicaciones y dudas
+
+Registro del desarrollador · 16 de diciembre de 2026 · **programados, aún no publicados**
+
+## Cambio 16 · Imprimir comandas en el orden de la lista
+
+- La impresión masiva imprime **las mismas ventas que muestra la lista con los filtros puestos** (Ver, canal, tipo de producto), en el mismo orden.
+- Cada comanda del lote lleva **"COMANDA N DE TOTAL · VENTA #…"** (ticket térmico y etiqueta 4×2). La impresión de una sola comanda no lleva consecutivo.
+- Si una comanda falla, el lote se detiene y avisa en qué comanda y venta se quedó.
+
+**Duda para confirmar:** hoy la impresión masiva también incluye ventas cuya comanda ya se imprimió (para reimprimir), y así se dejó; para imprimir solo las nuevas se usa el filtro *Sin imprimir*. El prototipo, en cambio, salta las ya impresas. ¿Prefieren que se salten siempre?
+
+## Cambio 17 · Ventas Full directo a Ver ventas
+
+- **Una venta Full se descuenta solo del almacén FULL, nunca de AZ.** Esta regla existe desde el 9 de noviembre (antes la salida tomaba de AZ porque era el único almacén con piezas) y ya fue confirmada como correcta.
+- **Sin existencia en FULL** una venta Full se puede autorizar, pero no se le puede dar salida de almacén; primero hay que pasar las piezas de AZ a FULL en *Inventario → Traslados*. Con este cambio todas las ventas Full llegan a *Ver ventas*, así que este aviso se verá más seguido.
+
+**Dudas para confirmar:**
+
+1. Como Mercado Libre surte la venta y nadie la escanea, al darle salida se descuentan de FULL **las piezas de la receta de esa venta** (incluida la receta editada en la venta, cambio 2). ¿Es correcto?
+2. Las ventas Full que ya estén en el *Panel de surtido* al publicar el cambio **se quedan ahí** y se surten como siempre; el cambio aplica a lo que se mande a surtir desde entonces. ¿Está bien, o prefieren moverlas a *Ver ventas*?

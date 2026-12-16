@@ -545,6 +545,15 @@
                    <li>Si una comanda falla, detener el lote y avisar en cuál se quedó, en vez de seguir con las demás y desordenar el resto.</li>
                  </ul>
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Cómo probarlo:</strong> con 35 o más ventas en surtido, imprimir pendientes y comparar las hojas contra la lista: deben coincidir una a una, de la primera a la última. En el prototipo, con el switch encendido, cada venta muestra su posición en la lista y al imprimir se ve la cola en el orden de envío.</p>
+<div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
+                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(programado, aún no publicado)</span>
+                   <ul style="margin:4px 0 0;padding-left:20px;">
+                     <li>La impresión masiva imprime <strong>las mismas ventas que muestra la lista con los filtros que estén puestos</strong> (Ver, canal, tipo de producto), en el mismo orden. Si hay un filtro activo, solo se imprime lo filtrado.</li>
+                     <li>Cada comanda del lote lleva <strong>"COMANDA N DE TOTAL · VENTA #…"</strong>, tanto en ticket térmico como en etiqueta 4×2. Al imprimir una sola comanda no aparece el consecutivo.</li>
+                     <li>Si una comanda falla, el lote se detiene y el aviso dice en qué comanda y venta se quedó; las siguientes no se mandan.</li>
+                     <li><strong>Duda para confirmar:</strong> hoy en Omova HUB la impresión masiva incluye también las ventas cuya comanda ya se imprimió (sirve para reimprimir), y así se dejó. Para imprimir solo las nuevas se usa el filtro <em>Sin imprimir</em>. En este prototipo, en cambio, se saltan las ya impresas. ¿Prefieren que se salten siempre?</li>
+                   </ul>
+                 </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">17. Ventas Full de Mercado Libre: directo a Ver ventas para validación</strong>
@@ -557,6 +566,15 @@
                    <li>En <em>Ver ventas</em>, mostrar una <strong>etiqueta visible <code>FULL</code></strong> en cada fila Full y agregar un <strong>filtro de <code>Full</code></strong> (<em>Todos / Solo Full / Sin Full</em>).</li>
                    <li>Las ventas que no son Full siguen yendo al <em>Panel de surtido</em> como hoy.</li>
                  </ul>
+<div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
+                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(programado, aún no publicado)</span>
+                   <ul style="margin:4px 0 0;padding-left:20px;">
+                     <li><strong>Una venta Full se descuenta solo del almacén FULL, nunca de AZ.</strong> Esta regla está en Omova HUB desde el 9 de noviembre (antes la salida tomaba de AZ porque era el único almacén con piezas) y ya fue confirmada como correcta.</li>
+                     <li><strong>Mientras FULL no tenga existencia</strong>, una venta Full se puede autorizar en <em>Ver ventas</em>, pero <strong>no se le puede dar salida de almacén</strong>: el sistema avisa qué pieza falta en FULL. Primero hay que pasar las piezas de AZ a FULL en <em>Inventario → Traslados</em>. Con este cambio todas las ventas Full llegan a <em>Ver ventas</em>, así que este aviso se verá más seguido.</li>
+                     <li><strong>Duda para confirmar:</strong> como Mercado Libre surte la venta y nadie la escanea, al darle salida se descuentan de FULL <strong>las piezas de la receta de esa venta</strong> (incluida la receta editada en la venta, cambio 2). ¿Es correcto?</li>
+                     <li><strong>Duda para confirmar:</strong> las ventas Full que ya estén en el <em>Panel de surtido</em> cuando se publique el cambio <strong>se quedan ahí</strong> y se surten como siempre (con comanda y escaneo); el cambio aplica a lo que se mande a surtir desde ese momento. ¿Está bien, o prefieren moverlas a <em>Ver ventas</em>?</li>
+                   </ul>
+                 </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">18. Mantener fijo el switch <code>Full</code> en Cargar ventas</strong>

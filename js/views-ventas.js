@@ -38,7 +38,9 @@
     'KAT', 'CARTER', 'ENFRIADOR', 'FILTRO', 'JUNTA', 'SENSOR TR', 'ACUMULADOR',
     'KIT REPARACIÓN TRANSMISION', 'SENSOR DE PRESIÓN', 'CADENA', 'O-RING', 'BOMBA',
     'TUBO MEDIDOR', 'TAPA FILTRO', 'RETEN BOMBA', 'SOLENOIDE', 'KIT TROMPOS',
-    'VALVULA PISTON', 'SELLOS', 'BUJES', 'RADIADOR', 'ARNES'
+    'VALVULA PISTON', 'SELLOS', 'BUJES', 'RADIADOR', 'ARNES',
+    'KIT FIBRA', 'KIT FORRAR', 'FIBRA', 'RESINA',
+    'KIT FORRAR + FLAKES', 'KIT FIBRA + FLAKES', 'FIBRA + FLAKES'
   ];
 
   function nowLocalDefaults() {
@@ -534,10 +536,25 @@
                   ${s.items.length > 1
                     ? `<strong>VENTA CONJUNTA · ${s.items.length} PRODUCTOS</strong>`
                     : `<strong>${esc(first.title)}</strong>`}
-                  <b class="product-tag">${esc(first.classification || 'KF')}</b>
+                  <b class="product-tag ${HubDB.ocf && HubDB.ocf.isOcfCategory(first.classification) ? `ocf-cat-badge ${HubDB.ocf.getOcfCategoryBadgeClass(first.classification)}` : ''}">${esc(first.classification || 'KF')}</b>
                   ${s.items.some((it) => it.recipeModified) ? ' <span class="req-change-badge modified">Receta ajustada en venta</span>' : ''}
                   <div class="mock-products">
-                    ${s.items.map((it) => `<div><strong>${esc(it.idOmova)}:</strong> ${it.components.map((c) => `${c.np} × ${c.qty}`).join(' · ')}</div>`).join('')}
+                    ${s.items.map((it) => {
+                      const ocf = HubDB.ocf;
+                      const partsRef = (d && d.numerosDeParte) || [];
+                      const recMatch = (d.recetas || []).find((r) => String(r.ID_Omova || '').toUpperCase() === String(it.idOmova || '').toUpperCase());
+                      const largo = it.largoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Inicio) : 0);
+                      const alto = it.altoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Final) : 0);
+                      const fibComp = (it.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
+                      const cutBanner = largo > 0 && alto > 0 && fibComp
+                        ? `<div class="ocf-cut-banner">✂ <strong>Cortar ${largo} × ${alto} cm</strong> → descuenta <strong>${ocf.formatNumberSmart(fibComp.qty)} cm³</strong> de <code>${esc(fibComp.np)}</code></div>`
+                        : '';
+                      const compStr = (it.components || []).map((c) => {
+                        const qtyTxt = ocf ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef) : `${c.qty}`;
+                        return `<span><strong>${esc(c.np)}</strong> · ${esc(qtyTxt)}</span>`;
+                      }).join(' · ');
+                      return `${cutBanner}<div><strong>${esc(it.idOmova)}:</strong> ${compStr}</div>`;
+                    }).join('')}
                   </div>
                 </div>
 

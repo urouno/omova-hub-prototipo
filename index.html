@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/84d36df2-e079-42ef-9794-e0ae9e4ba4c1/vendor/nova/app.css?id=64677f827b92240de3a7">
   <link rel="stylesheet" href="css/hub-real.css?v=20261204-5">
-  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261215-1">
+  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261216-3">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (28)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (29)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -305,11 +305,11 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261216-1"></script>
+  <script src="js/sheets-db.js?v=20261216-3"></script>
   <script src="js/part-picker.js?v=20261204-5"></script>
-  <script src="js/views-hub.js?v=20261210-4"></script>
-  <script src="js/views-inventario.js?v=20261215-1"></script>
-  <script src="js/views-ventas.js?v=20261216-2"></script>
+  <script src="js/views-hub.js?v=20261216-3"></script>
+  <script src="js/views-inventario.js?v=20261216-3"></script>
+  <script src="js/views-ventas.js?v=20261216-3"></script>
   <script src="js/views.js?v=20261204-5"></script>
   <script>
     (function () {
@@ -548,7 +548,7 @@
                  <strong style="color:#1e3a8a;">${n}.`
           );
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (28)',
+            'Cambios solicitados al desarrollador (29)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -801,6 +801,21 @@
                      <li>Ya incluido en el cambio 17: etiqueta <strong>FULL</strong> en la tabla y en <em>Ver detalle</em> de <em>Ver ventas</em>, más el filtro Full.</li>
                      <li>Sin dudas.</li>
                    </ul>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">29. Fibra y Resina (OCF): validación, visualización y 21 números de parte</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Soporte completo para las <strong>7 categorías OCF</strong> (<code>KIT FIBRA</code>, <code>KIT FORRAR</code>, <code>FIBRA</code>, <code>RESINA</code>, <code>KIT FORRAR + FLAKES</code>, <code>KIT FIBRA + FLAKES</code>, <code>FIBRA + FLAKES</code>): mapeo de columnas <code>O–R</code> (Tejido/Resina, Color, Largo cm, Alto cm), regla <strong>Largo × Alto = cm³</strong> en fibra, prefijo oficial <code>CFF-###</code> para flakes y códigos cortos <code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code> (oficial), <code>OMUV2</code>, <code>CFUV2</code>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Omova Hub (Corroboración y Detalle) + Recetas Omova Hub:</strong> filtro <em>Todas | Automotriz (AFZ) | Fibra y Resina (OCF)</em>, columnas dinámicas OCF, verificación <code>Largo × Alto = cm³ ✓</code> y panel con la especificación completa.</li>
+                   <li><strong>Panel de surtido y Existencias:</strong> unidades visibles (<code>cm³</code>, <code>g</code>, <code>pza</code>) e instrucción de corte en fibra (<code>Cortar 100 × 25 cm → descuenta 2,500 cm³ de OCF-001</code>).</li>
+                   <li><strong>Números de parte:</strong> 21 claves OCF por dar de alta y nuevas unidades <code>CM3</code> y <code>GR</code> (junto a <code>PZA</code>).</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.setHubLineFilter('ocf'); HubApp.go('/omova-hub');">Ver validación OCF en Omova Hub</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.setNovaLineFilter('ocf'); HubApp.go('/resources/omova-hub-recipes');">Ver Recetas OCF</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Ver Panel de surtido</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setPartsMode('ocf21'); HubApp.go('/inventario/numeros-de-parte');">Ver 21 partes OCF</button>
                  </div>
                </div>
              </div>

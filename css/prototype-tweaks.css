@@ -1101,3 +1101,269 @@ body.min-w-site {
   }
 }
 
+/* =====================================================================
+   FIBRA Y RESINA (OCF) — tokens alineados a omova.css
+   ===================================================================== */
+.ocf-spec-panel {
+  border-left: 4px solid #F26D21 !important;
+}
+
+.ocf-badge-brand {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #FDF1E9;
+  color: #D95B12;
+  border: 1px solid #F6C9AA;
+}
+
+.ocf-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ocf-status-pill.on {
+  background: #E6F6ED;
+  color: #1B9E5A;
+  border: 1px solid #B7E6C9;
+}
+
+.ocf-status-pill.off {
+  background: #FCF1DD;
+  color: #B26A00;
+  border: 1px solid #F0D6A0;
+}
+
+.ocf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ocf-rule-callout {
+  background: #F6F8FA;
+  border: 1px solid #E3E7ED;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #29323F;
+  margin-bottom: 14px;
+}
+
+.ocf-subhead {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1F2733;
+}
+
+.ocf-compact-table th,
+.ocf-compact-table td {
+  font-size: 12.5px !important;
+  padding: 8px 10px !important;
+}
+
+.ocf-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border: 1px solid #E3E7ED;
+  background: #F6F8FA;
+  color: #29323F;
+}
+
+.ocf-cat-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.ocf-cat-kit {
+  background: #EAF1FC;
+  color: #2563C9;
+  border-color: #C2D6F5;
+}
+
+.ocf-cat-forrar {
+  background: #FDF1E9;
+  color: #D95B12;
+  border-color: #F6C9AA;
+}
+
+.ocf-cat-fibra {
+  background: #EDF0F4;
+  color: #3A4453;
+  border-color: #D8DEE6;
+}
+
+.ocf-cat-resina {
+  background: #E6F6ED;
+  color: #1B9E5A;
+  border-color: #B7E6C9;
+}
+
+.ocf-cat-flakes {
+  background: #F3E8FF;
+  color: #7E22CE;
+  border-color: #D8B4FE;
+}
+
+.ocf-unit-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #EDF0F4;
+  color: #29323F;
+  border: 1px solid #D8DEE6;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocf-unit-inline {
+  color: #6B7686;
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+.ocf-mini-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: #FDF1E9;
+  color: #D95B12;
+  border: 1px solid #F6C9AA;
+  vertical-align: middle;
+}
+
+.ocf-calc-hint {
+  color: #6B7686;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocf-check-ok {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 12.5px;
+  background: #E6F6ED;
+  color: #1B9E5A;
+  border: 1px solid #B7E6C9;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocf-check-warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 12.5px;
+  background: #FCF1DD;
+  color: #B26A00;
+  border: 1px solid #F0D6A0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocf-status-ok {
+  color: #1B9E5A;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.ocf-status-warn {
+  color: #B26A00;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.ocf-nova-filterbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-bottom: 1px solid #E3E7ED;
+  background: #F6F8FA;
+}
+
+.ocf-segmented {
+  display: inline-flex;
+  background: #EFF2F6;
+  border: 1px solid #E3E7ED;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.ocf-segmented button {
+  border: 0;
+  background: transparent;
+  padding: 7px 13px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5B6675;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.ocf-segmented button:hover {
+  color: #1F2733;
+}
+
+.ocf-segmented button.active {
+  background: #FFFFFF;
+  color: #2563C9;
+  box-shadow: 0 1px 2px rgba(20, 28, 40, 0.08);
+}
+
+.ocf-cat-select {
+  border: 1px solid #D8DEE6;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: #29323F;
+  background: #FFFFFF;
+  min-height: 36px;
+}
+
+.ocf-cut-banner {
+  background: #FDF1E9;
+  border: 1px solid #F6C9AA;
+  color: #9A3412;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+

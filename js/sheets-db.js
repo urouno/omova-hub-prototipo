@@ -76,6 +76,134 @@
     return isNaN(n) ? 0 : n;
   }
 
+  // =========================================================================
+  // ESPECIFICACIÓN FIBRA Y RESINA (OCF) — 7 categorías, 8 slots, 21 partes
+  // =========================================================================
+  const OCF_CATEGORIES = [
+    'KIT FIBRA',
+    'KIT FORRAR',
+    'FIBRA',
+    'RESINA',
+    'KIT FORRAR + FLAKES',
+    'KIT FIBRA + FLAKES',
+    'FIBRA + FLAKES'
+  ];
+
+  const OCF_SHORT_CODES = ['OM1', 'CF1', 'RN1', 'CN1', 'OMUV2', 'CFUV2'];
+
+  const OCF_SLOTS = [
+    { cols: '73 / 74', header: 'OCF_Fibra / Cant._24', codes: 'OCF-001 a OCF-011 (10 códigos; no existe 003)', unit: 'CM3', note: 'Descuenta Largo × Alto (cm³). Ya pasa formato OCF-###.' },
+    { cols: '75 / 76', header: 'CFF_Flakes (antes CFF_Flarkes) / Cant._25', codes: 'CFF-001 a CFF-005', unit: 'PZA', note: 'Prefijo oficial CFF-### (corregir 4 filas CCF- y typo Flarkes → Flakes).' },
+    { cols: '79 / 80', header: 'RN1_Resina_Negra / Cant._27', codes: 'RN1', unit: 'GR', note: 'Aceptar código corto sin guion.' },
+    { cols: '83 / 84', header: 'OM1_Resina_Transparente / Cant._29', codes: 'OM1', unit: 'GR', note: 'Aceptar código corto sin guion.' },
+    { cols: '85 / 86', header: 'OMUV2_Resina_UV / Cant._30', codes: 'OMUV2', unit: 'GR', note: 'Aceptar código corto sin guion.' },
+    { cols: '87 / 88', header: 'CF1_Catalizador_OM1 / Cant._31', codes: 'CF1', unit: 'GR', note: 'Aceptar código corto sin guion.' },
+    { cols: '89 / 90', header: 'CN1_Catalizador_RN1 (antes CRN1_Catalizador_RN1) / Cant._32', codes: 'CN1', unit: 'GR', note: 'Código oficial CN1 (aceptar CN1 en este slot y alinear encabezado).' },
+    { cols: '91 / 92', header: 'CFUV2_Catalizador_UV / Cant._33', codes: 'CFUV2', unit: 'GR', note: 'Aceptar código corto sin guion.' }
+  ];
+
+  const OCF_PARTS_CATALOG = [
+    // 10 Fibras (CM3)
+    { np: 'OCF-001', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-002', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K TWILL 2X2 NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-004', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K CAMOUFLAGE NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-005', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K HONEYCOMB NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-006', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K FORJADA NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-007', oem: 'N/A', desc: 'FIBRA DE CARBONO FORJADA DIAMANTE NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-008', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 ROJO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-009', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 AZUL', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-010', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 VERDE', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    { np: 'OCF-011', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 DORADO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
+    // 5 Flakes (PZA)
+    { np: 'CFF-001', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA ROJO', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
+    { np: 'CFF-002', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA AZUL', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
+    { np: 'CFF-003', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA VERDE', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
+    { np: 'CFF-004', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA DORADO', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
+    { np: 'CFF-005', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA MORADO', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
+    // 6 Resinas y catalizadores (GR)
+    { np: 'OM1', oem: 'N/A', desc: 'RESINA EPÓXICA TRANSPARENTE OM1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
+    { np: 'CF1', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA TRANSPARENTE OM1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
+    { np: 'RN1', oem: 'N/A', desc: 'RESINA NEGRA (GELCOAT / FORRADO) RN1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
+    { np: 'CN1', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA NEGRA RN1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
+    { np: 'OMUV2', oem: 'N/A', desc: 'RESINA EPÓXICA CON PROTECCIÓN UV OMUV2', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
+    { np: 'CFUV2', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA UV OMUV2', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' }
+  ];
+
+  const OCF_PARTS_MAP = Object.fromEntries(OCF_PARTS_CATALOG.map((p) => [p.np, p]));
+
+  function isOcfCategory(cls) {
+    const u = String(cls || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!u) return false;
+    if (OCF_CATEGORIES.includes(u)) return true;
+    return /FIBRA\s*(DE\s*)?CARBONO|CARBON\s*FIBER|^CF$/i.test(u);
+  }
+
+  function isOcfRecipe(r) {
+    if (!r) return false;
+    if (isOcfCategory(r.Clasificación_Producto || r.Clasificacion_Producto || r.classification || r.Categoría || r.Categoria)) return true;
+    const id = String(r.ID_Omova || r.idOmova || '').trim().toUpperCase();
+    return /^(KFI|KFO|FIB|RES|KFF)\d/.test(id);
+  }
+
+  function unitShort(unit) {
+    const u = String(unit || 'PZA').trim().toUpperCase();
+    if (u === 'CM3' || u === 'CM³') return 'cm³';
+    if (u === 'GR' || u === 'G' || u === 'GRAMOS') return 'g';
+    if (u === 'LTS' || u === 'LT' || u === 'LITRO' || u === 'LITROS') return 'lts';
+    if (u === 'GARRAFA') return 'garrafa';
+    return 'pza';
+  }
+
+  function getPartUnit(np, partsList) {
+    const code = String(np || '').trim().toUpperCase();
+    const list = Array.isArray(partsList) ? partsList : (state && state.ops && state.ops.parts) || [];
+    const found = list.find((p) => String(p.np || '').trim().toUpperCase() === code);
+    if (found && (found.unit || found.unidad)) return String(found.unit || found.unidad).trim().toUpperCase();
+    if (OCF_PARTS_MAP[code]) return OCF_PARTS_MAP[code].unit;
+    if (/^OCF-\d+$/i.test(code)) return 'CM3';
+    if (OCF_SHORT_CODES.includes(code)) return 'GR';
+    return 'PZA';
+  }
+
+  function formatNumberSmart(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return String(val ?? '0');
+    const hasDec = Math.abs(n - Math.round(n)) > 1e-6;
+    return n.toLocaleString('es-MX', { maximumFractionDigits: hasDec ? 3 : 0 });
+  }
+
+  function formatQtyWithUnit(qty, unitOrNp, partsList) {
+    const u = ['CM3', 'CM³', 'GR', 'G', 'PZA', 'PZ', 'LTS', 'LITRO', 'GARRAFA'].includes(String(unitOrNp || '').trim().toUpperCase())
+      ? String(unitOrNp).trim().toUpperCase()
+      : getPartUnit(unitOrNp, partsList);
+    return `${formatNumberSmart(qty)} ${unitShort(u)}`;
+  }
+
+  function getOcfCategoryBadgeClass(cls) {
+    const u = String(cls || '').trim().toUpperCase();
+    if (u === 'RESINA') return 'ocf-cat-resina';
+    if (u.includes('FLAKES')) return 'ocf-cat-flakes';
+    if (u === 'KIT FORRAR') return 'ocf-cat-forrar';
+    if (u === 'KIT FIBRA') return 'ocf-cat-kit';
+    return 'ocf-cat-fibra';
+  }
+
+  const OCF_SPEC = {
+    CATEGORIES: OCF_CATEGORIES,
+    SHORT_CODES: OCF_SHORT_CODES,
+    SLOTS: OCF_SLOTS,
+    PARTS_CATALOG: OCF_PARTS_CATALOG,
+    PARTS_MAP: OCF_PARTS_MAP,
+    UNITS: ['PZA', 'LTS', 'CM3', 'GR', 'GARRAFA'],
+    isOcfCategory,
+    isOcfRecipe,
+    unitShort,
+    getPartUnit,
+    formatNumberSmart,
+    formatQtyWithUnit,
+    getOcfCategoryBadgeClass
+  };
+
   function pad(n, w) {
     return String(n).padStart(w, '0');
   }
@@ -1469,6 +1597,346 @@
       ops.seq.mov = Math.max(ops.seq.mov || 38, ops.movements.length);
     }
 
+    // 6. Catálogo de 21 números de parte OCF (CM3, GR, PZA), stock muestra, 8 recetas reales y 2 ventas en surtido
+    ops.parts = Array.isArray(ops.parts) ? ops.parts : [];
+    OCF_PARTS_CATALOG.forEach((op) => {
+      const existing = ops.parts.find((p) => String(p.np || '').toUpperCase() === op.np);
+      if (!existing) {
+        ops.parts.push({
+          np: op.np,
+          oem: op.oem,
+          desc: op.desc,
+          cat: op.cat,
+          unit: op.unit,
+          unidad: op.unit,
+          r1: 0,
+          r3: 0,
+          r6: 0,
+          r12: 0,
+          ocfCatalog: true
+        });
+      } else {
+        existing.unit = op.unit;
+        existing.unidad = op.unit;
+        existing.ocfCatalog = true;
+      }
+    });
+
+    // Entradas de muestra en AZ para visualizar Existencias con CM3, GR y PZA y surtir ventas OCF
+    ops.entries = Array.isArray(ops.entries) ? ops.entries : [];
+    let nextEntryId = Math.max(50, ...ops.entries.map((e) => Number(e.id) || 0)) + 1;
+    const ocfSeedEntries = [
+      { entryNumber: 'ENT-OCF-001', np: 'OCF-001', qtyInitial: 50000, az: 50000, costMxn: 0.09, supplier: 'PROVEEDOR FIBRA OCF' },
+      { entryNumber: 'ENT-OCF-002', np: 'OCF-006', qtyInitial: 30800, az: 30800, costMxn: 0.11, supplier: 'PROVEEDOR FIBRA OCF' },
+      { entryNumber: 'ENT-OCF-003', np: 'CFF-003', qtyInitial: 40, az: 40, costMxn: 28, supplier: 'PROVEEDOR FIBRA OCF' },
+      { entryNumber: 'ENT-OCF-004', np: 'OM1', qtyInitial: 5000, az: 5000, costMxn: 0.24, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-OCF-005', np: 'CF1', qtyInitial: 2500, az: 2500, costMxn: 0.28, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-OCF-006', np: 'RN1', qtyInitial: 2000, az: 2000, costMxn: 0.26, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-OCF-007', np: 'CN1', qtyInitial: 500, az: 500, costMxn: 0.35, supplier: 'PROVEEDOR RESINAS MX' }
+    ];
+    ocfSeedEntries.forEach((se) => {
+      if (!ops.entries.some((e) => e.entryNumber === se.entryNumber)) {
+        ops.entries.push({
+          id: nextEntryId++,
+          entryNumber: se.entryNumber,
+          releaseNumber: 'REL-OCF-01',
+          oc: 'OC-OCF-001',
+          np: se.np,
+          owner,
+          receivedAt: tYest,
+          condition: 'Nuevo',
+          supplier: se.supplier,
+          importNumber: '',
+          pedimento: '',
+          invoiceFolio: 'F-OCF-001',
+          costMxn: se.costMxn,
+          qtyInitial: se.qtyInitial,
+          stock: { AZ: se.az, FULL: 0, DEV: 0 },
+          status: 'INGRESADA'
+        });
+      }
+    });
+
+    // 8 recetas reales de Fibra y Resina (OCF) del documento de especificación
+    ops.recipes = Array.isArray(ops.recipes) ? ops.recipes : [];
+    let nextRecId = Math.max(100, ...ops.recipes.map((r) => Number(r.id) || 0)) + 1;
+    const ocfDemoRecipes = [
+      {
+        ID_Omova: 'KFI10100-10104',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '1495947806',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/kit-fibra-60x20',
+        Directo: '',
+        Descripción: 'Fibra Carbono Real 60 X 20 Cm + Kit Resina 3k Twill Omova',
+        Transmisión: '',
+        Clasificación_Producto: 'KIT FIBRA',
+        Marca_Auto: '3K TWILL 2X2',
+        Modelo_Auto: 'NEGRO',
+        Año_Inicio: '60',
+        Año_Final: '20',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '699',
+        RECETA: 'OCF-001, 1200\nOM1, 120\nCF1, 60'
+      },
+      {
+        ID_Omova: 'KFO10100-10101',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '1475615594',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/kit-forrar-100x25',
+        Directo: '',
+        Descripción: 'Fibra Carbono Real 100 X 25 Cm + Kit Forrar 3k Twill Omova',
+        Transmisión: '',
+        Clasificación_Producto: 'KIT FORRAR',
+        Marca_Auto: '3K TWILL 2X2',
+        Modelo_Auto: 'NEGRO',
+        Año_Inicio: '100',
+        Año_Final: '25',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '1199',
+        RECETA: 'OCF-001, 2500\nRN1, 150\nOM1, 250\nCF1, 125\nCN1, 23'
+      },
+      {
+        ID_Omova: 'FIB10100-10105',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '1774684792',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/fibra-100x10',
+        Directo: '',
+        Descripción: 'Fibra Carbono Real Medida 100 X 10 Cm 3k Twill Omova',
+        Transmisión: '',
+        Clasificación_Producto: 'FIBRA',
+        Marca_Auto: '3K TWILL 2X2',
+        Modelo_Auto: 'NEGRO',
+        Año_Inicio: '100',
+        Año_Final: '10',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '349',
+        RECETA: 'OCF-001, 1000'
+      },
+      {
+        ID_Omova: 'FIB10100-10101',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '3586714002',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/fibra-forjada-1kg',
+        Directo: '',
+        Descripción: '1kg Fibra De Carbono Real Forjada 12k Color Negro',
+        Transmisión: '',
+        Clasificación_Producto: 'FIBRA',
+        Marca_Auto: '12K TWILL 2X2',
+        Modelo_Auto: 'NEGRO',
+        Año_Inicio: '100',
+        Año_Final: '154',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '1890',
+        RECETA: 'OCF-006, 15400'
+      },
+      {
+        ID_Omova: 'RES10100-10101',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '1449366697',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/resina-om1-1kg',
+        Directo: '',
+        Descripción: '1 Kilo Resina Para Fibra De Carbono + Catalizador Omova',
+        Transmisión: '',
+        Clasificación_Producto: 'RESINA',
+        Marca_Auto: 'OM1',
+        Modelo_Auto: '',
+        Año_Inicio: '',
+        Año_Final: '',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '649',
+        RECETA: 'OM1, 1000\nCF1, 500'
+      },
+      {
+        ID_Omova: 'KFF10100-10103',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '5058003052',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/kit-forrar-flake-verde',
+        Directo: '',
+        Descripción: 'Fibra Carbon 100x10cm + Kit Forrar 12k Forjada + Flake Verde',
+        Transmisión: '',
+        Clasificación_Producto: 'KIT FORRAR + FLAKES',
+        Marca_Auto: '12K TWILL 2X2',
+        Modelo_Auto: 'NEGRO',
+        Año_Inicio: '100',
+        Año_Final: '10',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '849',
+        RECETA: 'OCF-006, 1000\nCFF-003, 1\nRN1, 60\nOM1, 100\nCF1, 50\nCN1, 9'
+      },
+      {
+        ID_Omova: 'KFI10100-10139',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '2446339903',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/kit-fibra-flake-morado',
+        Directo: '',
+        Descripción: 'Fibra Carbono 60x20cm+kit Resina 3ktwill Omova Flakes Morado',
+        Transmisión: '',
+        Clasificación_Producto: 'KIT FIBRA + FLAKES',
+        Marca_Auto: '3K TWILL 2X2',
+        Modelo_Auto: 'NEGRO',
+        Año_Inicio: '60',
+        Año_Final: '20',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '789',
+        RECETA: 'OCF-001, 1200\nCFF-005, 1\nOM1, 120\nCF1, 60'
+      },
+      {
+        ID_Omova: 'FIB10100-10114',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '2702483397',
+        '#_ASIN_AMZ': '',
+        ID_Web_AFZ: '',
+        URL_OCF: 'omovacarbonfiber.com/fibra-flake-rojo',
+        Directo: '',
+        Descripción: 'Fibra Carbono 100x10cm + Flake Rojo',
+        Transmisión: '',
+        Clasificación_Producto: 'FIBRA + FLAKES',
+        Marca_Auto: '3K TWILL 2X2',
+        Modelo_Auto: 'NEGRO',
+        Año_Inicio: '100',
+        Año_Final: '10',
+        Final_Producción: '',
+        Marca_Aceite: '',
+        Especificación_Aceite: '',
+        Precio_lista: '449',
+        RECETA: 'OCF-006, 1000\nCFF-001, 1'
+      }
+    ];
+    let addedOcfRecipes = false;
+    ocfDemoRecipes.forEach((rec) => {
+      if (!ops.recipes.some((r) => String(r.ID_Omova || '').toUpperCase() === rec.ID_Omova)) {
+        ops.recipes.push({ id: nextRecId++, ...rec });
+        addedOcfRecipes = true;
+      }
+    });
+    if (addedOcfRecipes || !Array.isArray(ops.hubImports) || !ops.hubImports.length) {
+      ops.hubImports = buildHubImportsFromRecipes(ops.recipes, ops.parts);
+    }
+
+    // 2 ventas OCF en Panel de surtido para mostrar unidades (cm³, g, pza) e instrucción de corte
+    const ocfDemoSales = [
+      {
+        number: '2000014756155941',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 09:30`,
+        deliveryAt: hPlus2.display,
+        deliveryRaw: hPlus2.raw,
+        status: 'in_fulfillment',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1475615594',
+            idOmova: 'KFO10100-10101',
+            classification: 'KIT FORRAR',
+            title: 'Fibra Carbono Real 100 X 25 Cm + Kit Forrar 3k Twill Omova',
+            price: 1199,
+            largoCm: 100,
+            altoCm: 25,
+            tejido: '3K TWILL 2X2',
+            color: 'NEGRO',
+            components: [
+              { np: 'OCF-001', qty: 2500, scanned: 0 },
+              { np: 'RN1', qty: 150, scanned: 0 },
+              { np: 'OM1', qty: 250, scanned: 0 },
+              { np: 'CF1', qty: 125, scanned: 0 },
+              { np: 'CN1', qty: 23, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        number: '2000015058003052',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 10:05`,
+        deliveryAt: hPlus10.display,
+        deliveryRaw: hPlus10.raw,
+        status: 'in_fulfillment',
+        printed: false,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '5058003052',
+            idOmova: 'KFF10100-10103',
+            classification: 'KIT FORRAR + FLAKES',
+            title: 'Fibra Carbon 100x10cm + Kit Forrar 12k Forjada + Flake Verde',
+            price: 849,
+            largoCm: 100,
+            altoCm: 10,
+            tejido: '12K TWILL 2X2',
+            color: 'NEGRO',
+            components: [
+              { np: 'OCF-006', qty: 1000, scanned: 0 },
+              { np: 'CFF-003', qty: 1, scanned: 0 },
+              { np: 'RN1', qty: 60, scanned: 0 },
+              { np: 'OM1', qty: 100, scanned: 0 },
+              { np: 'CF1', qty: 50, scanned: 0 },
+              { np: 'CN1', qty: 9, scanned: 0 }
+            ]
+          }
+        ]
+      }
+    ];
+    ocfDemoSales.forEach((ds) => {
+      if (!hasSaleNum(ds.number)) {
+        ops.sales.push({ id: nextSaleId++, ...ds });
+      }
+    });
+
     return ops;
   }
 
@@ -1505,9 +1973,14 @@
     });
   }
 
-  function buildHubRowsFromRecipes(recipes) {
+  function buildHubRowsFromRecipes(recipes, partsList) {
     const rows = [];
     const issues = [];
+    const catalogSet = new Set(
+      (Array.isArray(partsList) ? partsList : (state && state.ops && state.ops.parts) || [])
+        .map((p) => String(p.np || '').trim().toUpperCase())
+        .filter(Boolean)
+    );
     recipes.forEach((r, idx) => {
       const rowNum = idx + 2;
       const comps = parseRecipeComponents(r.RECETA);
@@ -1518,13 +1991,21 @@
       const cyls = r.Cantidad_Cilindros || r.Cilindros || '';
       const cylDet = r.Detalle_Cilindros || r.Conf_Motor || '';
       const rowIssues = [];
-      if (!r['#_ASIN_AMZ']) {
+      const rawIdOmova = String(r.ID_Omova || '').trim();
+      const rawClas = String(r.Clasificación_Producto || r.Clasificacion_Producto || r.Categoría || r.Categoria || '').trim();
+      const clasUpper = rawClas.toUpperCase().replace(/\s+/g, ' ');
+      const normClas = rawClas.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const isOcf = isOcfCategory(rawClas) || /^(KFI|KFO|FIB|RES|KFF)\d/i.test(rawIdOmova);
+      const isOcfResina = clasUpper === 'RESINA';
+      const isOilOrFiber = /aceite|fibra/i.test(normClas) || isOcf;
+      const ocfEnabled = isOcf && state.requestedChangesEnabled;
+
+      if (!r['#_ASIN_AMZ'] && !isOcf) {
         rowIssues.push({ row: rowNum, severity: 'warning', rule: 'AMZ_OPTIONAL_EMPTY', field: '#_ASIN_AMZ', message: 'ASIN de Amazon vacío; publicación quedará solo en ML/Web.', raw: '' });
       }
-      if (!urlOcf) {
+      if (!urlOcf && !isOcf) {
         rowIssues.push({ row: rowNum, severity: 'warning', rule: 'URL_OCF_EMPTY', field: 'URL_Web_OCF', message: 'Sin URL de Omova Carbon Fiber asignada.', raw: '' });
       }
-      const rawIdOmova = String(r.ID_Omova || '').trim();
       if (!rawIdOmova) {
         rowIssues.push({ row: rowNum, severity: 'error', rule: 'ID_OMOVA_REQUIRED', field: 'ID_Omova', message: 'Falta clave ID_Omova.', raw: '' });
       } else if (!state.requestedChangesEnabled && !/^[A-Z]{3}(\d{5}-\d{5}|-\d{4})$/.test(rawIdOmova)) {
@@ -1549,12 +2030,7 @@
         });
       }
       const rawTrans = String(r.Transmisión || r.Transmision || '').trim();
-      const rawClas = String(r.Clasificación_Producto || r.Clasificacion_Producto || r.Categoría || r.Categoria || '').trim();
-      const normClas = rawClas.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const isOilOrFiber = /aceite|fibra/i.test(normClas);
-      const isCarbonFiber = /fibra\s*(de\s*)?carbono|carbon\s*fiber|^cf$/i.test(normClas);
-      const carbonExempt = isCarbonFiber && state.requestedChangesEnabled;
-      if (!rawTrans && !carbonExempt) {
+      if (!rawTrans && !ocfEnabled) {
         if (!isOilOrFiber) {
           rowIssues.push({
             row: rowNum,
@@ -1570,52 +2046,150 @@
             severity: 'error',
             rule: 'TRANSMISION_REQUIRED',
             field: 'Transmisión',
-            message: 'En línea se exige Transmisión obligatoria incluso cuando la categoría es Aceite o Fibra (sin el cambio #13).',
+            message: 'En línea se exige Transmisión obligatoria incluso en Aceite o Fibra/Resina OCF.',
             raw: rawClas
           });
         }
       }
-      // Cambio #14: Fibra de carbono → Marca, Modelo, Año inicio y Año final opcionales
-      [
-        ['Marca_Auto', 'Marca Auto', r.Marca_Auto],
-        ['Modelo_Auto', 'Modelo Auto', r.Modelo_Auto],
-        ['Año_Inicio', 'Año Inicio', r.Año_Inicio != null ? r.Año_Inicio : r.Ano_Inicio],
-        ['Año_Final', 'Año Final', r.Año_Final != null ? r.Año_Final : r.Ano_Final]
-      ].forEach(([field, label, val]) => {
-        if (String(val == null ? '' : val).trim() || carbonExempt) return;
-        rowIssues.push({
-          row: rowNum,
-          severity: 'error',
-          rule: `${field.toUpperCase().replace('Ñ', 'N')}_REQUIRED`,
-          field,
-          message: isCarbonFiber
-            ? `En línea se exige ${label} obligatorio incluso cuando la categoría es Fibra de carbono (sin el cambio #14).`
-            : `Falta especificar ${label}.`,
-          raw: isCarbonFiber ? rawClas : ''
+
+      const rawO = String(r.Marca_Auto == null ? '' : r.Marca_Auto).trim();
+      const rawP = String(r.Modelo_Auto == null ? '' : r.Modelo_Auto).trim();
+      const rawQ = String(r.Año_Inicio != null ? r.Año_Inicio : (r.Ano_Inicio != null ? r.Ano_Inicio : '')).trim();
+      const rawR = String(r.Año_Final != null ? r.Año_Final : (r.Ano_Final != null ? r.Ano_Final : '')).trim();
+      const largoCm = isOcf && !isOcfResina && rawQ ? num(rawQ) : 0;
+      const altoCm = isOcf && !isOcfResina && rawR ? num(rawR) : 0;
+
+      const isOcfOfficial = OCF_CATEGORIES.includes(clasUpper);
+      if (isOcf && state.requestedChangesEnabled) {
+        // Perfil OCF activo: en las 7 categorías oficiales O = Tejido/Resina (obligatorio); P = Color (opcional en RESINA); Q/R = Largo × Alto cm (>0 en fibra, vacíos permitidos en RESINA). En categoría heredada "Fibra de carbono" (Cambio #14) O–R siguen opcionales.
+        if (isOcfOfficial) {
+          if (!rawO) {
+            rowIssues.push({ row: rowNum, severity: 'error', rule: 'OCF_TEJIDO_REQUIRED', field: 'Marca_Auto (Col. O)', message: 'Falta especificar Tejido o Tipo de resina (Col. O).', raw: '' });
+          }
+          if (!isOcfResina) {
+            if (!rawP) {
+              rowIssues.push({ row: rowNum, severity: 'error', rule: 'OCF_COLOR_REQUIRED', field: 'Modelo_Auto (Col. P)', message: 'Falta especificar Color de la fibra (Col. P).', raw: '' });
+            }
+            if (!(largoCm > 0)) {
+              rowIssues.push({ row: rowNum, severity: 'error', rule: 'OCF_LARGO_REQUIRED', field: 'Año_Inicio (Col. Q · Largo cm)', message: 'Largo (cm) debe ser un número positivo mayor a 0.', raw: rawQ });
+            }
+            if (!(altoCm > 0)) {
+              rowIssues.push({ row: rowNum, severity: 'error', rule: 'OCF_ALTO_REQUIRED', field: 'Año_Final (Col. R · Alto cm)', message: 'Alto (cm) debe ser un número positivo mayor a 0.', raw: rawR });
+            }
+          }
+        }
+      } else {
+        // Validación Automotriz (o modo actual en línea antes de activar perfil OCF)
+        [
+          ['Marca_Auto', 'Marca Auto', rawO],
+          ['Modelo_Auto', 'Modelo Auto', rawP],
+          ['Año_Inicio', 'Año Inicio', rawQ],
+          ['Año_Final', 'Año Final', rawR]
+        ].forEach(([field, label, val]) => {
+          if (val) return;
+          rowIssues.push({
+            row: rowNum,
+            severity: 'error',
+            rule: `${field.toUpperCase().replace('Ñ', 'N')}_REQUIRED`,
+            field,
+            message: isOcf
+              ? `En línea se exige ${label} obligatorio incluso en productos OCF (${rawClas}).`
+              : `Falta especificar ${label}.`,
+            raw: isOcf ? rawClas : ''
+          });
         });
-      });
-      // Formato de números de parte en RECETA: tradicional OMJ-001; Fibra de carbono admite OM1, CF1 (cambio #14)
-      const traditionalNp = /^[A-Z]+-\d+$/i;
-      const carbonNp = /^[A-Z]+\d+$/i;
+        if (isOcf && !state.requestedChangesEnabled && rawQ && rawR) {
+          const qn = num(rawQ);
+          const rn = num(rawR);
+          if (qn < 1900 || rn < 1900 || qn > rn) {
+            rowIssues.push({
+              row: rowNum,
+              severity: 'error',
+              rule: 'YEAR_RANGE_INVALID',
+              field: 'Año_Inicio / Año_Final',
+              message: `En línea Q (${rawQ}) y R (${rawR}) se validan como años 4 dígitos con Año_Inicio <= Año_Final; en OCF son medidas Largo × Alto (cm).`,
+              raw: `${rawQ} × ${rawR}`
+            });
+          }
+        }
+      }
+
+      // Validación de códigos de receta (OCF: OCF-###, CFF-### y 6 códigos cortos sin guion)
+      const traditionalNp = /^[A-Z]+-\d+(?:\.\d+)?$/i;
+      const ocfFlakeWrongPrefix = /^CCF-\d+$/i;
+      let fiberActualCm3 = 0;
       comps.forEach((c) => {
-        const code = String(c.codigo || '').trim();
-        if (!code || traditionalNp.test(code)) return;
-        if (carbonExempt && carbonNp.test(code)) return;
+        const code = String(c.codigo || '').trim().toUpperCase();
+        const qtyVal = num(c.cantidad);
+        if (!code) {
+          rowIssues.push({
+            row: rowNum,
+            severity: 'error',
+            rule: 'component-missing-code',
+            field: 'RECETA',
+            message: `Hay cantidad (${c.cantidad}) sin código de componente.`,
+            raw: String(c.cantidad || '')
+          });
+          return;
+        }
+        if (/^OCF-\d+$/i.test(code)) {
+          fiberActualCm3 += qtyVal;
+        }
+        if (ocfFlakeWrongPrefix.test(code)) {
+          rowIssues.push({
+            row: rowNum,
+            severity: 'warning',
+            rule: 'OCF_FLAKE_PREFIX',
+            field: 'CFF_Flakes (Cols. 75/76)',
+            message: `El código "${code}" usa prefijo CCF-. El prefijo oficial confirmado para flakes es CFF-### (ej. ${code.replace(/^CCF-/i, 'CFF-')}).`,
+            raw: code
+          });
+        } else if (!traditionalNp.test(code)) {
+          const isShortOcf = OCF_SHORT_CODES.includes(code);
+          if (!(ocfEnabled && isShortOcf)) {
+            rowIssues.push({
+              row: rowNum,
+              severity: 'error',
+              rule: 'RECIPE_PART_FORMAT',
+              field: 'RECETA',
+              message: isOcf && isShortOcf
+                ? `En línea se rechaza el código corto "${code}" por no tener guion; con el perfil OCF se habilitan OM1, CF1, RN1, CN1, OMUV2 y CFUV2.`
+                : `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001${isOcf ? ', OCF-###, CFF-### o OM1/CF1/RN1/CN1/OMUV2/CFUV2' : ''}).`,
+              raw: code
+            });
+          }
+        }
+        if (catalogSet.size && !catalogSet.has(code)) {
+          rowIssues.push({
+            row: rowNum,
+            severity: 'warning',
+            rule: 'component-not-in-catalog',
+            field: 'RECETA',
+            message: `${code} aún no está dado de alta en Números de parte.`,
+            raw: code
+          });
+        }
+      });
+
+      // Validación cruzada Largo × Alto = cm³ de fibra
+      const fiberExpectedCm3 = isOcf && !isOcfResina && largoCm > 0 && altoCm > 0 ? Math.round(largoCm * altoCm * 1000) / 1000 : 0;
+      const fiberMatch = fiberExpectedCm3 > 0 && fiberActualCm3 > 0 ? Math.abs(fiberExpectedCm3 - fiberActualCm3) < 0.01 : null;
+      if (ocfEnabled && fiberExpectedCm3 > 0 && fiberActualCm3 > 0 && !fiberMatch) {
         rowIssues.push({
           row: rowNum,
-          severity: 'error',
-          rule: 'RECIPE_PART_FORMAT',
-          field: 'RECETA',
-          message: isCarbonFiber && carbonNp.test(code)
-            ? `En línea se exige el formato tradicional (ej. OMJ-001) para "${code}"; con el cambio #14 Fibra de carbono admite OM1, CF1.`
-            : `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001${isCarbonFiber ? ', u OM1 / CF1 para Fibra de carbono' : ''}).`,
-          raw: code
+          severity: 'warning',
+          rule: 'OCF_AREA_MISMATCH',
+          field: 'OCF_Fibra (Cant._24)',
+          message: `La cantidad de fibra (${formatNumberSmart(fiberActualCm3)} cm³) no coincide con Largo × Alto (${largoCm} × ${altoCm} = ${formatNumberSmart(fiberExpectedCm3)} cm³).`,
+          raw: `${largoCm}×${altoCm} vs ${fiberActualCm3}`
         });
-      });
+      }
+
       issues.push(...rowIssues);
       rows.push({
         rowNumber: rowNum,
         idOmova: r.ID_Omova || '',
+        entity: r.Entidad_Fiscal || 'MOVO9710209P9',
         pubMl: r['#_Publicación_ML'] || '',
         asin: r['#_ASIN_AMZ'] || '',
         idWeb,
@@ -1623,10 +2197,17 @@
         urlOcf,
         description: r.Descripción || '',
         classification: r.Clasificación_Producto || '',
+        isOcf,
+        isOcfResina,
+        largoCm,
+        altoCm,
+        fiberExpectedCm3,
+        fiberActualCm3,
+        fiberMatch,
         transmission: r.Transmisión || '',
         brand: r.Marca_Auto || '',
         model: r.Modelo_Auto || '',
-        years: [r.Año_Inicio, r.Año_Final].filter(Boolean).join('–'),
+        years: isOcf ? (largoCm && altoCm ? `${largoCm} × ${altoCm} cm` : '—') : [r.Año_Inicio, r.Año_Final].filter(Boolean).join('–'),
         endProduction: r.Final_Producción || '',
         volume: vol,
         cylinders: cyls,
@@ -1642,8 +2223,8 @@
     return { rows, issues };
   }
 
-  function buildHubImportsFromRecipes(recipes) {
-    const built = buildHubRowsFromRecipes(recipes);
+  function buildHubImportsFromRecipes(recipes, partsList) {
+    const built = buildHubRowsFromRecipes(recipes, partsList);
     return [
       {
         id: 3,
@@ -1687,7 +2268,7 @@
         const parsed = JSON.parse(saved);
         if (parsed && parsed.seq && parsed.parts) {
           if (!Array.isArray(parsed.exceptions)) parsed.exceptions = buildDefaultExceptions();
-          return parsed;
+          return ensureDemoScenarios(parsed);
         }
       }
     } catch (e) {}
@@ -1776,6 +2357,7 @@
           np: e.np,
           desc: partObj.desc || e.np,
           cat: partObj.cat || '',
+          unit: partObj.unit || partObj.unidad || getPartUnit(e.np, ops.parts),
           owner: e.owner,
           AZ: 0,
           FULL: 0,
@@ -3087,6 +3669,20 @@
     setRequestedChanges(enabled) {
       state.requestedChangesEnabled = !!enabled;
       try { localStorage.setItem(REQ_CHANGES_KEY, String(!!enabled)); } catch (e) {}
+      if (state.ops && Array.isArray(state.ops.hubImports)) {
+        state.ops.hubImports.forEach((imp) => {
+          const src = Array.isArray(imp.rawRecipes) && imp.rawRecipes.length ? imp.rawRecipes : state.ops.recipes;
+          const built = buildHubRowsFromRecipes(src, state.ops.parts);
+          imp.totalRows = built.rows.length;
+          imp.validRows = built.rows.filter((x) => x.errorsCount === 0).length;
+          imp.invalidRows = built.rows.filter((x) => x.errorsCount > 0).length;
+          imp.withWarningRows = built.rows.filter((x) => x.warningsCount > 0).length;
+          imp.errorsCount = built.issues.filter((x) => x.severity === 'error').length;
+          imp.warningsCount = built.issues.filter((x) => x.severity === 'warning').length;
+          imp.rows = built.rows;
+          imp.issues = built.issues;
+        });
+      }
       notify();
     },
     // 1. Listados base
@@ -3613,7 +4209,7 @@
 
     // 6. Omova Hub imports
     uploadHubImport(fileName, rawRecipes) {
-      const built = buildHubRowsFromRecipes(rawRecipes);
+      const built = buildHubRowsFromRecipes(rawRecipes, state.ops.parts);
       state.ops.seq.imp += 1;
       const newImp = {
         id: state.ops.seq.imp,
@@ -4185,6 +4781,7 @@
     subscribe,
     pick,
     num,
-    parseRecipeComponents
+    parseRecipeComponents,
+    ocf: OCF_SPEC
   };
 })(window);

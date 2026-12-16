@@ -261,10 +261,17 @@
     const cats = [...new Set(all.map((p) => p.cat).filter(Boolean))].sort();
     const q = invState.partsQuery.trim().toLowerCase();
 
+    const ocf = HubDB.ocf;
+    const ocfCount = all.filter((p) => p.ocfCatalog || (ocf && ocf.PARTS_MAP[String(p.np || '').toUpperCase()])).length;
     const filtered = all.filter((p) => {
       const matchQ = !q || p.np.toLowerCase().includes(q) || p.oem.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q);
       const matchC = !invState.partsCat || p.cat === invState.partsCat;
-      const matchM = invState.partsMode === 'all' || !p.oem || p.oem === 'N/A' || !p.cat;
+      const isOcfPart = !!(p.ocfCatalog || (ocf && ocf.PARTS_MAP[String(p.np || '').toUpperCase()]));
+      const matchM = invState.partsMode === 'all'
+        ? true
+        : invState.partsMode === 'ocf21'
+        ? isOcfPart
+        : (!p.oem || p.oem === 'N/A' || !p.cat);
       return matchQ && matchC && matchM;
     });
 
@@ -299,6 +306,7 @@
             </select>
             <div class="filter-buttons">
               <button type="button" class="${invState.partsMode === 'all' ? 'active' : ''}" onclick="HubViewsInv.setPartsMode('all')">Todos</button>
+              <button type="button" class="${invState.partsMode === 'ocf21' ? 'active' : ''}" onclick="HubViewsInv.setPartsMode('ocf21')">Alta OCF (${ocfCount})</button>
               <button type="button" class="${invState.partsMode === 'incomplete' ? 'active' : ''}" onclick="HubViewsInv.setPartsMode('incomplete')">Por completar</button>
             </div>
             <span>${filtered.length} números de parte</span>
@@ -324,14 +332,17 @@
               <tbody>
                 ${pageRows.length
                   ? pageRows
-                      .map(
-                        (p) => `<tr>
-                          <td><strong>${esc(p.np)}</strong></td>
+                      .map((p) => {
+                        const unitRaw = String(p.unidad || p.unit || 'PZA').trim().toUpperCase();
+                        const unitTxt = ocf ? ocf.unitShort(unitRaw) : unitRaw.toLowerCase();
+                        const isOcfP = !!(p.ocfCatalog || (ocf && ocf.PARTS_MAP[String(p.np || '').toUpperCase()]));
+                        return `<tr>
+                          <td><strong>${esc(p.np)}</strong>${isOcfP ? ' <span class="ocf-mini-tag">OCF</span>' : ''}</td>
                           <td>${esc(p.oem)}</td>
                           <td class="description">${esc(p.desc)}</td>
                           <td>${esc(p.cat)}</td>
-                          <td>${esc(p.unidad || p.unit || 'PZA')}</td>
-                          <td class="existence"><strong>${p.existencia.toLocaleString('es-MX')}</strong></td>
+                          <td><span class="ocf-unit-pill">${esc(unitRaw)}</span></td>
+                          <td class="existence"><strong>${p.existencia.toLocaleString('es-MX')}</strong> <small class="ocf-unit-inline">${esc(unitTxt)}</small></td>
                           <td class="numeric">${esc(p.r1)}</td>
                           <td class="numeric">${esc(p.r3)}</td>
                           <td class="numeric">${esc(p.r6)}</td>
@@ -341,8 +352,8 @@
                             <button type="button" onclick="HubViewsInv.openPartModal('${esc(p.np)}')">Editar</button>
                             <button type="button" class="delete-record" title="Eliminar" onclick="HubViewsInv.confirmRemove('parts', '${esc(p.np)}')">Eliminar</button>
                           </td>
-                        </tr>`
-                      )
+                        </tr>`;
+                      })
                       .join('')
                   : '<tr><td colspan="11" class="empty">Sin números de parte que coincidan con el filtro.</td></tr>'}
               </tbody>
@@ -1007,11 +1018,14 @@
     const dev = all.reduce((a, s) => a + s.DEV, 0);
     const surtidasSinSalida = (db.derived && db.derived.surtidasSinSalida) || 0;
 
+    const ocf = HubDB.ocf;
     const rowsHtml = filtered.length
       ? filtered
           .map((s) => {
             const key = `${s.np}__${s.owner}`;
             const isExp = !!invState.expandedStock[key];
+            const uShort = ocf ? ocf.unitShort(s.unit || ocf.getPartUnit(s.np)) : 'pza';
+            const fmtU = (v) => `${(ocf ? ocf.formatNumberSmart(v) : v.toLocaleString('es-MX'))} <small class="ocf-unit-inline">${esc(uShort)}</small>`;
             const subRows = isExp
               ? `<tr class="entry-row"><td colspan="7">
                   <table class="nested-table">
@@ -1024,10 +1038,10 @@
                           (e) => `<tr>
                             <td><strong>${esc(e.entryNumber)}</strong>${e.isFirstFifo ? '<span class="next-entry-badge">Primera para tomar</span>' : ''}</td>
                             <td>${esc(e.receivedAt)}</td>
-                            <td>AZ: <b>${e.stock.AZ}</b> · FULL: <b>${e.stock.FULL}</b> · DEV: <b>${e.stock.DEV}</b></td>
+                            <td>AZ: <b>${ocf ? ocf.formatNumberSmart(e.stock.AZ) : e.stock.AZ} ${esc(uShort)}</b> · FULL: <b>${ocf ? ocf.formatNumberSmart(e.stock.FULL) : e.stock.FULL} ${esc(uShort)}</b> · DEV: <b>${ocf ? ocf.formatNumberSmart(e.stock.DEV) : e.stock.DEV} ${esc(uShort)}</b></td>
                             <td>${esc(e.condition)}</td>
                             <td>${esc(e.supplier)}</td>
-                            <td class="numeric"><strong>${e.total}</strong></td>
+                            <td class="numeric"><strong>${ocf ? ocf.formatNumberSmart(e.total) : e.total} ${esc(uShort)}</strong></td>
                             <td><button type="button" onclick="HubViewsInv.openTrace('${esc(e.entryNumber)}')">Trazabilidad</button></td>
                           </tr>`
                         )
@@ -1038,12 +1052,12 @@
               : '';
 
             return `<tr>
-              <td><strong>${esc(s.np)}</strong><small>${esc(s.desc)}</small></td>
+              <td><strong>${esc(s.np)}</strong> <span class="ocf-unit-pill">${esc(String(s.unit || 'PZA').toUpperCase())}</span><small>${esc(s.desc)}</small></td>
               <td>${esc(s.owner)}</td>
-              <td class="numeric">${s.AZ.toLocaleString('es-MX')}</td>
-              <td class="numeric">${s.FULL.toLocaleString('es-MX')}</td>
-              <td class="numeric">${s.DEV.toLocaleString('es-MX')}</td>
-              <td class="existence"><strong>${s.total.toLocaleString('es-MX')}</strong></td>
+              <td class="numeric">${fmtU(s.AZ)}</td>
+              <td class="numeric">${fmtU(s.FULL)}</td>
+              <td class="numeric">${fmtU(s.DEV)}</td>
+              <td class="existence"><strong>${fmtU(s.total)}</strong></td>
               <td><button type="button" onclick="HubViewsInv.toggleStock('${esc(key)}')">${isExp ? 'Ocultar' : 'Entradas'}</button></td>
             </tr>${subRows}`;
           })
@@ -1240,7 +1254,11 @@
               <label>OEM number<input name="oem" value="${esc(p.oem || '')}"></label>
               <label class="full">Descripción *<input name="desc" required value="${esc(p.desc || '')}"></label>
               <label>Categoría<input name="cat" value="${esc(p.cat || '')}"></label>
-              <label>Unidad<input name="unit" value="${esc(p.unit || p.unidad || 'PZA')}"></label>
+              <label>Unidad
+                <select name="unit">
+                  ${[...new Set(['PZA', 'LTS', 'CM3', 'GR', 'GARRAFA', String(p.unit || p.unidad || 'PZA').toUpperCase()])].map((u) => `<option value="${esc(u)}" ${u === String(p.unit || p.unidad || 'PZA').toUpperCase() ? 'selected' : ''}>${esc(u)}${u === 'CM3' ? ' (Fibra OCF · Largo × Alto)' : u === 'GR' ? ' (Resina / Catalizador)' : u === 'PZA' ? ' (Pieza / Flakes)' : ''}</option>`).join('')}
+                </select>
+              </label>
             </div>
             ${errHtml}
             <footer>

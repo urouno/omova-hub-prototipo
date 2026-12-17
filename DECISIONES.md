@@ -61,8 +61,9 @@ Por la misma razón, *Habilitar* una venta cancelada se bloquea si mientras tant
 
 Registro del desarrollador · 16 de diciembre de 2026
 
-- **16 y 17:** programados, aún no publicados.
-- **18 a 28:** revisados contra Omova HUB, aún no programados.
+Los cambios 16 a 28 **ya están publicados en línea** en Omova HUB desde el 17 de diciembre de 2026, con las respuestas D1 a D7 confirmadas abajo. Las notas de cada cambio describen cómo estaba el sistema antes de publicarlos.
+
+Al publicar, las ventas Full que seguían en el Panel de surtido pasaron a *Ver ventas* como *Por revisar* y se borraron sus escaneos parciales (D3).
 
 Las dudas también están en el prototipo (**ⓘ Ver → Dudas para confirmar antes de publicar**), con las respuestas confirmadas ya precargadas.
 

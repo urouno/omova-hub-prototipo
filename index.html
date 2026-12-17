@@ -426,7 +426,7 @@
         },
         getChangesDone() {
           const base = {};
-          for (let i = 1; i <= 15; i += 1) base[String(i)] = true;
+          for (let i = 1; i <= 28; i += 1) base[String(i)] = true;
           try {
             const saved = JSON.parse(localStorage.getItem('omova-hub-changes-done') || 'null');
             if (saved && typeof saved === 'object') {
@@ -633,7 +633,7 @@
                  </ul>
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Cómo probarlo:</strong> con 35 o más ventas en surtido, imprimir pendientes y comparar las hojas contra la lista: deben coincidir una a una, de la primera a la última. En el prototipo, con el switch encendido, cada venta muestra su posición en la lista y al imprimir se ve la cola en el orden de envío.</p>
 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(programado, aún no publicado)</span>
+                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>La impresión masiva imprime <strong>las mismas ventas que muestra la lista con los filtros que estén puestos</strong> (Ver, canal, tipo de producto), en el mismo orden. Si hay un filtro activo, solo se imprime lo filtrado.</li>
                      <li>Cada comanda del lote lleva <strong>"COMANDA N DE TOTAL · VENTA #…"</strong>, tanto en ticket térmico como en etiqueta 4×2. Al imprimir una sola comanda no aparece el consecutivo.</li>
@@ -644,7 +644,7 @@
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">17. Ventas Full de Mercado Libre: directo a Ver ventas para validación</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#b45309;"><strong>Nota:</strong> este cambio <strong>sigue pendiente en producción</strong>.</p>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#b45309;"><strong>Nota:</strong> este cambio <strong>ya está publicado en línea</strong> desde el 17 de diciembre de 2026.</p>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Carga de ventas diarias</em>, al <strong>Mandar a surtir</strong> una venta de Mercado Libre con el switch <strong>Full</strong> activado:</p>
                  <ul style="margin:4px 0 0;padding-left:20px;font-size:0.86rem;color:#475569;">
                    <li><strong>No</strong> debe entrar al <em>Panel de surtido</em> (no se imprime comanda ni se escanea, porque la surte Mercado Libre desde su bodega).</li>
@@ -654,7 +654,7 @@
                    <li>Las ventas que no son Full siguen yendo al <em>Panel de surtido</em> como hoy.</li>
                  </ul>
 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(programado, aún no publicado)</span>
+                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li><strong>Una venta Full se descuenta solo del almacén FULL, nunca de AZ.</strong> Esta regla está en Omova HUB desde el 9 de noviembre (antes la salida tomaba de AZ porque era el único almacén con piezas) y ya fue confirmada como correcta.</li>
                      <li><strong>Mientras FULL no tenga existencia</strong>, una venta Full se puede autorizar en <em>Ver ventas</em>, pero <strong>no se le puede dar salida de almacén</strong>: el sistema avisa qué pieza falta en FULL. Primero hay que pasar las piezas de AZ a FULL en <em>Inventario → Traslados</em>. Con este cambio todas las ventas Full llegan a <em>Ver ventas</em>, así que este aviso se verá más seguido.</li>
@@ -667,7 +667,7 @@
                  <strong style="color:#1e3a8a;">18. Mantener fijo el switch <code>Full</code> en Cargar ventas</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Hoy en producción, después de cargar una venta de Mercado Libre con <strong>Full</strong> activado, el formulario apaga el switch automáticamente. Debe <strong>quedarse encendido</strong> tras cargar cada venta hasta que el usuario lo apague manualmente o cambie de canal (fuera de Mercado Libre).</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: al guardar una venta, el formulario regresa el switch <strong>Full</strong> a apagado. Se corrige para que siga encendido hasta apagarlo o cambiar de canal.</li>
                      <li>Sin dudas.</li>
@@ -679,7 +679,7 @@
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Problema en producción:</strong> al crear una venta nueva (<code>POST /nova-vendor/sales/sales</code>), el servidor devuelve <code>status: null</code> en lugar de <code>"loaded"</code>. Eso hace que desaparezca el botón <strong>✎ Editar receta</strong> y se bloquee la casilla de selección hasta recargar la página.</p>
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué se necesita:</strong> devolver inmediatamente <code>status: "loaded"</code> en la respuesta al crear la venta para que la casilla quede habilitada y el botón <strong>✎ Editar receta</strong> sea visible sin recargar. Además, en <strong>ventas conjuntas</strong> (más de 1 producto), mostrar accesible <strong>✎ Editar receta</strong> en la columna <code>RECETA</code> sin que quede escondido únicamente dentro de <em>⌄ Ver productos</em>.</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: al crear la venta, la respuesta no trae el estatus <em>cargada</em>, por eso desaparecen <strong>✎ Editar receta</strong> y la casilla hasta recargar.</li>
                      <li>En ventas conjuntas, la columna <code>RECETA</code> mostrará cada ID con su propio <strong>✎ Editar receta</strong>, como en el prototipo (hoy solo aparece al abrir <em>⌄ Ver productos</em>).</li>
@@ -692,7 +692,7 @@
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Problema en producción:</strong> una venta con fecha de entrega vencida (día anterior) aparece etiquetada como <code>A TIEMPO</code> y arriba de una venta de hoy marcada como <code>URGENTE</code>.</p>
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué se necesita:</strong> toda venta con fecha/hora de entrega vencida debe marcarse como <strong><code>VENCIDA · URGENTE</code></strong> (o <code>URGENTE</code>), contabilizarse en el indicador de <em>Urgentes</em> y ordenarse primero por prioridad y luego por fecha/hora de entrega ascendente.</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: hoy la urgencia se calcula solo por día de calendario, así que una venta vencida de ayer sale <em>A TIEMPO</em>.</li>
                      <li>Las vencidas se marcarán <strong>VENCIDA · URGENTE</strong>, contarán en <em>Urgentes</em>, aparecerán con el filtro <em>Urgentes</em> y se ordenarán primero. El mismo orden aplica a la impresión masiva (cambio 16).</li>
@@ -704,7 +704,7 @@
                  <strong style="color:#1e3a8a;">21. Agregar buscador en Ver ventas</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Hoy <em>Ver ventas</em> solo tiene filtros por canal, revisión y periodo. Agregar un <strong>buscador instantáneo por <code># de venta</code>, publicación o SKU</strong> en la barra de filtros.</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: hoy <em>Ver ventas</em> no tiene buscador.</li>
                      <li>Buscará por # de venta, publicación, ID Omova o número de parte (SKU), junto con los filtros de canal, revisión, Full y periodo.</li>
@@ -716,7 +716,7 @@
                  <strong style="color:#1e3a8a;">22. Agregar paginación en Movimientos</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Hoy producción solo muestra los últimos 25 registros en <em>Inventario → Movimientos</em> sin forma de ver el historial anterior. Agregar <strong>paginación completa</strong> (Anterior / Siguiente, página actual/total) y <strong>selector de registros por página</strong> (25 / 50 / 100).</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: el servidor ya separa <em>Movimientos</em> en páginas de 25, pero la pantalla no tiene controles para pasar de página, así que solo se ven los últimos 25.</li>
                      <li>Se agregan <em>Anterior / Siguiente</em>, página actual/total y selector de 25 / 50 / 100 por página. Los filtros y la descarga XLSX siguen funcionando igual.</li>
@@ -728,7 +728,7 @@
                  <strong style="color:#1e3a8a;">23. Completar modal <code>＋ Carga histórica</code> en Ingresos</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Agregar en el modal <em>＋ Carga histórica</em> de <em>Inventario → Ingresos</em> los campos faltantes en producción: <strong>Almacén</strong>, <strong>Pedimento / Folio</strong>, <strong>Costo neto MXN</strong> y <strong>Piezas recibidas vs. Piezas disponibles</strong> (permitiendo capturar saldo disponible menor o igual a las recibidas).</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: hoy la <em>Carga histórica</em> solo pide propietario, proveedor, fecha, número de parte y piezas, y crea un release <em>por recibir</em>.</li>
                      <li>Se agregan <strong>Almacén</strong>, <strong>Pedimento / Folio</strong>, <strong>Costo neto MXN</strong> y <strong>Piezas recibidas vs. disponibles</strong> (disponibles nunca mayores que recibidas, igual que la Hoja 6).</li>
@@ -744,7 +744,7 @@
                    <li>En <strong>Ingresos</strong>: agregar <strong>buscador</strong> (por release, orden, proveedor, pedimento o parte) y <strong>paginación</strong> (la tabla en producción ya supera las 800 filas).</li>
                  </ul>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: <em>Órdenes y releases</em> y <em>Traslados</em> no tienen buscador, filtros, paginación ni descarga XLSX. <em>Ingresos</em> ya tiene descarga XLSX, pero no buscador ni paginación.</li>
                      <li>La descarga XLSX bajará lo que esté filtrado en pantalla.</li>
@@ -756,7 +756,7 @@
                  <strong style="color:#1e3a8a;">25. Evitar tablas cortadas a la derecha en pantalla de laptop (<code>1280×800</code>)</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Ver ventas</em>, <em>Listados base</em>, <em>Números de parte</em>, <em>Órdenes y releases</em> y <em>Movimientos</em>, los botones de acción a la derecha (<code>Sí/No</code>, <code>Editar</code>, <code>Costos</code>, <code>Eliminar</code>) se cortan fuera de la pantalla en laptops <code>1280×800</code>. Ajustar anchos de columna y asegurar contenedor responsivo con <code>min-width: 0</code> y <code>overflow-x: auto</code> limpio para que siempre se puedan ver y usar todas las acciones.</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Se ajustan las tablas de <em>Ver ventas</em>, <em>Listados base</em>, <em>Números de parte</em>, <em>Órdenes y releases</em> y <em>Movimientos</em> para que las acciones de la derecha siempre se vean en una laptop de 1280×800 (con desplazamiento horizontal cuando haga falta).</li>
                      <li>Se revisará en pantalla con datos reales antes de publicar.</li>
@@ -771,7 +771,7 @@
                    <li><strong>Ver detalle en Ver ventas:</strong> cuando una venta se surtió con una pieza equivalente mediante una regla de <em>Excepciones</em>, mostrar el aviso claro <strong>"Surtido con pieza equivalente (excepción)"</strong> en lugar de decir <em>"El surtido coincide con la receta"</em>.</li>
                  </ul>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Confirmado: en <em>Cargar ventas</em> los canales dicen <em>ML</em> y <em>Amazon</em>; se cambian a <strong>Mercado Libre</strong> y <strong>Amazon FBM</strong>, igual que en <em>Panel de surtido</em> y <em>Ver ventas</em>.</li>
                      <li>Confirmado: en <em>Ver detalle</em> una venta surtida con pieza equivalente dice <em>El surtido coincide con la receta</em>; se cambia por <strong>Surtido con pieza equivalente (excepción)</strong>.</li>
@@ -789,7 +789,7 @@
                  </ul>
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;">Revisar el orden de carga de scripts/paquetes de Laravel Nova o retirar paquetes obsoletos que esperan <code>window.Vue</code> antes del boot de Nova.</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Los dos paquetes que provocan los errores (<code>sanctum-tokens</code> y <code>nova-media-field</code>) <strong>no se usan en ninguna pantalla</strong> de Omova HUB; la solución es retirarlos. No cambia nada de lo que ve el usuario.</li>
                      <li>Nota interna: retirar paquetes requiere actualizar dependencias con acceso a Laravel Nova; se hará y probará en el equipo del desarrollador.</li>
@@ -801,7 +801,7 @@
                  <strong style="color:#1e3a8a;">28. Identificar visualmente como <code>Full</code> en Ver ventas</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Ver ventas</em>, mostrar de manera visual una etiqueta/distintivo <strong><code>FULL</code></strong> en cada venta (tanto en la tabla como en <em>Ver detalle</em>) siempre que se haya marcado el switch <strong>Full</strong> en el panel <em>Cargar ventas</em>.</p>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Ya incluido en el cambio 17: etiqueta <strong>FULL</strong> en la tabla y en <em>Ver detalle</em> de <em>Ver ventas</em>, más el filtro Full.</li>
                      <li>Sin dudas.</li>

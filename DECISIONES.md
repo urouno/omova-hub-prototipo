@@ -105,3 +105,32 @@ Las dudas también están en el prototipo (**ⓘ Ver → Dudas para confirmar an
 - **26.** Confirmado: en Cargar ventas los canales dicen *ML* y *Amazon*, y Ver detalle no avisa del surtido con pieza equivalente. Se corrigen ambos. Sin dudas.
 - **27.** Los paquetes que causan los errores de consola (`sanctum-tokens`, `nova-media-field`) no se usan en ninguna pantalla; se retiran. Sin cambio visible.
 - **28.** Ya incluido en el cambio 17. Sin dudas.
+
+# Cambio 29 · Fibra y Resina (OCF) — revisión contra Omova HUB
+
+Revisado el 17 de diciembre de 2026; aún no programado.
+
+## Qué hay hoy en Omova HUB
+
+- La carga de Omova Hub solo reconoce la clasificación *Fibra de carbono* (cambio 14). Las 7 categorías OCF (`KIT FIBRA`, `KIT FORRAR`, `FIBRA`, `RESINA` y las 3 con `+ FLAKES`) marcarían error: piden transmisión, marca, modelo y años, y `RESINA` ni siquiera se reconoce como fibra o aceite.
+- Año_Inicio y Año_Final se validan como años (1950–2100, inicio ≤ final) y se guardan como enteros.
+- Los códigos cortos (`OM1`, `CF1`, `RN1`, `CN1`, `OMUV2`, `CFUV2`) solo se aceptan en *Fibra de carbono*. El slot 32 se llama `CRN1`, y `CCF-` no avisa.
+- La unidad de cada número de parte ya existe (texto libre, hasta 40 caracteres) y se carga con el XLSX de Números de parte.
+- El Panel de surtido cuenta **1 unidad por escaneo**.
+- Existencias, entradas, releases, órdenes y traslados guardan **números enteros**.
+
+## Qué se programaría sin dudas
+
+- Reconocer las 7 categorías OCF con sus reglas: O = Tejido / Tipo de resina, P = Color (no en RESINA), Q × R = Largo × Alto en cm > 0 (no en RESINA), aviso si Largo × Alto ≠ cm³ de la fibra.
+- Aceptar los 6 códigos cortos en recetas OCF, `CN1` en el slot `CRN1` y aviso para `CCF-` → `CFF-`.
+- Filtro Automotriz / Fibra y Resina en Omova Hub y Recetas, las 7 categorías en el filtro de tipo de producto de Surtido, unidades junto a existencias y cantidades, e instrucción de corte en la comanda y el Panel.
+
+## Dudas para el cliente
+
+| # | Duda | Por qué importa |
+|---|---|---|
+| D8 | ¿Cómo se surten fibra (cm³) y resina (g) en el Panel: un escaneo confirma toda la cantidad, o se confirman con una casilla Cortado / Pesado? | Hoy 2,500 cm³ pedirían 2,500 escaneos. |
+| D9 | ¿Las resinas necesitan gramos con decimales (28.125 g)? | Implica pasar todo el inventario de enteros a decimales. |
+| D10 | ¿Largo y Alto pueden llevar decimales? | Esas columnas hoy guardan años enteros. |
+| D11 | ¿Órdenes, releases y entradas de fibra y resina se capturan en cm³ y gramos? | Si se compran por rollo o kilo hay que convertir al recibir. |
+| D12 | ¿Los 21 números de parte se dejan cargados al publicar o los cargan ustedes con el XLSX? | Ya se puede con el XLSX actual. |

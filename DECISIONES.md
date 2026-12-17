@@ -126,12 +126,12 @@ Revisado el 17 de diciembre de 2026; aún no programado.
 - Aceptar los 6 códigos cortos en recetas OCF, `CN1` en el slot `CRN1` y aviso para `CCF-` → `CFF-`.
 - Filtro Automotriz / Fibra y Resina en Omova Hub y Recetas, las 7 categorías en el filtro de tipo de producto de Surtido, unidades junto a existencias y cantidades, e instrucción de corte en la comanda y el Panel.
 
-## Dudas para el cliente
+## Dudas confirmadas (17 de diciembre de 2026)
 
-| # | Duda | Por qué importa |
-|---|---|---|
-| D8 | ¿Cómo se surten fibra (cm³) y resina (g) en el Panel: un escaneo confirma toda la cantidad, o se confirman con una casilla Cortado / Pesado? | Hoy 2,500 cm³ pedirían 2,500 escaneos. |
-| D9 | ¿Las resinas necesitan gramos con decimales (28.125 g)? | Implica pasar todo el inventario de enteros a decimales. |
-| D10 | ¿Largo y Alto pueden llevar decimales? | Esas columnas hoy guardan años enteros. |
-| D11 | ¿Órdenes, releases y entradas de fibra y resina se capturan en cm³ y gramos? | Si se compran por rollo o kilo hay que convertir al recibir. |
-| D12 | ¿Los 21 números de parte se dejan cargados al publicar o los cargan ustedes con el XLSX? | Ya se puede con el XLSX actual. |
+| # | Duda | Respuesta confirmada | Notas / detalle operativo |
+|---|---|---|---|
+| D8 | ¿Cómo se surten fibra (cm³) y resina (g) en el Panel: un escaneo confirma toda la cantidad, o se confirman con una casilla Cortado / Pesado? | **Un escaneo por componente confirma toda su cantidad (ej. 1 escaneo = 2,500 cm³)** | 1 escaneo del rollo o envase de resina/catalizador confirma toda la cantidad de la receta; los flakes (`CFF-###`, `PZA`) se escanean pieza por pieza como siempre. |
+| D9 | ¿Las resinas necesitan gramos con decimales (28.125 g)? | **No, gramos enteros alcanzan** | Todo el inventario se mantiene en enteros (`cm²`/`cm³` para fibra en rollo, `g` para chopped/resinas/catalizadores y `PZA` para flakes). Si una receta en Excel trae decimales en gramos, se redondea a entero. |
+| D10 | ¿Largo y Alto pueden llevar decimales? | **Siempre centímetros enteros** | Largo y Alto siempre son centímetros enteros (`Largo × Alto` = superficie en `cm²`, llamada `cm³` en el recetario). |
+| D11 | ¿Órdenes, releases y entradas de fibra y resina se capturan en cm³ y gramos? | **Se compran por rollo / kilo y hay que convertir** | Inventario tiene el dato de fibra en rollo en **metros cuadrados (`m²`)** y la fibra chopped (`OCF-006`, `OCF-007`) + resinas en **kilos**. El inventario y recetas viven en enteros (`cm²`/`cm³` y `g`), convirtiendo al recibir: **`1 m² = 10,000 cm²`** (sin depender del ancho del rollo) y **`1 kg = 1,000 g`**. Confirmar que el costo unitario neto MXN acepte decimales pequeños o se calcule desde el costo total. |
+| D12 | ¿Los 21 números de parte se dejan cargados al publicar o los cargan ustedes con el XLSX? | **Los cargamos nosotros con el XLSX** | Ya se cargaron **31 números de parte OCF** en Omova HUB (`CFF-001` a `CFF-020` en `PZA`; `OCF-001` a `OCF-005` y `OCF-008` a `OCF-011`; `OCF-006 CHOPPED` y `OCF-007 CHOPPED DIAMOND`). Se actualizarán las unidades de `M LINEAL` → `CM3`/`CM2` y `KILOS` → `GR` para alinearlas con las recetas. |

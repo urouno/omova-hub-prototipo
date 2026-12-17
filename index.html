@@ -476,7 +476,27 @@
           D4: { option: 'Por día de calendario + VENCIDA · URGENTE para las vencidas' },
           D5: { option: 'En todas las fechas' },
           D6: { option: 'Sí, igual que una fila de la Hoja 6' },
-          D7: { option: 'Varias partidas por carga' }
+          D7: { option: 'Varias partidas por carga' },
+          D8: {
+            option: 'Un escaneo por componente confirma toda su cantidad (ej. 1 escaneo = 2,500 cm³)',
+            note: '1 escaneo del rollo o envase de resina/catalizador confirma toda la cantidad de la receta (los flakes CFF-### en PZA se escanean pieza por pieza como siempre).'
+          },
+          D9: {
+            option: 'No, gramos enteros alcanzan',
+            note: 'Todo el inventario se mantiene en enteros (cm²/cm³ para fibra en rollo, gramos para chopped/resinas/catalizadores y PZA para flakes). Si una receta en Excel trae decimales en gramos, se redondea a entero.'
+          },
+          D10: {
+            option: 'Siempre centímetros enteros',
+            note: 'Largo y Alto siempre son centímetros enteros; Largo × Alto = superficie en cm² (llamada cm³ en el recetario).'
+          },
+          D11: {
+            option: 'Se compran por rollo / kilo y hay que convertir',
+            note: 'Inventario tiene el dato de la fibra en rollo en metros cuadrados (m²) y la fibra chopped (OCF-006, OCF-007) + resinas en kilos. El inventario y las recetas viven en enteros (cm²/cm³ y g), convirtiendo al recibir: 1 m² = 10,000 cm² (no depende del ancho del rollo) y 1 kg = 1,000 g. Confirmar que el costo unitario neto MXN acepte decimales pequeños o se calcule desde el costo total.'
+          },
+          D12: {
+            option: 'Los cargamos nosotros con el XLSX',
+            note: 'Ya se cargaron 31 números de parte OCF en Omova HUB (CFF-001 a CFF-020 en PZA; OCF-001 a OCF-005 y OCF-008 a OCF-011; OCF-006 CHOPPED y OCF-007 CHOPPED DIAMOND). Se actualizarán las unidades de M LINEAL → CM3/CM2 y KILOS → GR para alinearlas con las recetas.'
+          }
         },
         getClientAnswers() {
           const base = {};
@@ -525,7 +545,7 @@
                 <strong style="color:#92400e;">Dudas para confirmar antes de publicar · <span id="hub-questions-count">${HubApp.clientAnswersSummary()}</span></strong>
                 <button type="button" class="hub-btn-sm primary" onclick="HubApp.copyClientAnswers(this)">Copiar respuestas</button>
               </div>
-              <p style="margin:4px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas el 16 de diciembre de 2026 (ya precargadas y guardadas en <code>DECISIONES.md</code>). Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
+              <p style="margin:4px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026) y D8–D12 (17 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
               <div style="display:grid;gap:8px;">${items}</div>
             </div>`;
         },
@@ -824,8 +844,12 @@
                      <li>Los códigos cortos (<code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code>, <code>OMUV2</code>, <code>CFUV2</code>) hoy se aceptan solo en <em>Fibra de carbono</em>; el slot 32 se llama <code>CRN1</code> y debe aceptar <code>CN1</code>. <code>CCF-</code> marcará aviso para corregir a <code>CFF-</code>.</li>
                      <li>La unidad de los números de parte ya existe en Omova HUB (texto libre); se muestra junto a existencias y cantidades.</li>
                      <li><strong>Lo más grande:</strong> el surtido escanea pieza por pieza y el inventario solo guarda enteros. Por eso las dudas D8 a D12.</li>
+                     <li><strong>D8 confirmada:</strong> un escaneo por componente confirma toda su cantidad (los flakes <code>CFF-###</code> se escanean por pieza).</li>
+                     <li><strong>D9 confirmada:</strong> gramos enteros alcanzan (todo el inventario sigue en enteros).</li>
+                     <li><strong>D10 confirmada:</strong> Largo y Alto siempre en centímetros enteros.</li>
+                     <li><strong>D11 confirmada:</strong> se compran por <code>m²</code> (fibra en rollo) y <code>kg</code> (chopped y resinas), convirtiendo al recibir a enteros (<code>1 m² = 10,000 cm²</code> y <code>1 kg = 1,000 g</code>).</li>
+                     <li><strong>D12 confirmada:</strong> los carga el cliente con XLSX (ya se cargaron 31 claves OCF; se alinearán unidades a <code>CM3</code>/<code>CM2</code> y <code>GR</code>).</li>
                    </ul>
-                   <div style="margin-top:4px;"><strong>Dudas:</strong> D8, D9, D10, D11 y D12 (arriba, en <em>Dudas para confirmar antes de publicar</em>).</div>
                  </div>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.setHubLineFilter('ocf'); HubApp.go('/omova-hub');">Ver validación OCF en Omova Hub</button>

@@ -1830,8 +1830,44 @@
         RECETA: 'OCF-006, 1000\nCFF-001, 1'
       }
     ];
+    // Partes y receta demo para Cambio 30: cantidades separadas por coma emparejadas con códigos
+    const cambio30DemoParts = [
+      { np: 'OMAC-MTL-DCT', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN MOTUL MULTI DCTF', cat: 'ACEITE TRANSMISIÓN', unit: 'LITRO', r1: '0', r3: '0', r6: '0', r12: '0' },
+      { np: 'OMAC-MTL-MHF', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN MOTUL MULTI HF', cat: 'ACEITE TRANSMISIÓN', unit: 'LITRO', r1: '0', r3: '0', r6: '0', r12: '0' }
+    ];
+    cambio30DemoParts.forEach((p) => {
+      if (!ops.parts.some((x) => String(x.np || '').toUpperCase() === p.np)) {
+        ops.parts.push({ ...p });
+      }
+    });
+    const cambio30DemoRecipes = [
+      {
+        ID_Omova: 'KFT-0030',
+        Entidad_Fiscal: owner,
+        '#_Publicación_ML': '2891045530',
+        '#_ASIN_AMZ': 'B09X1DCT30',
+        ID_Web_AFZ: 'AFZ-030',
+        URL_OCF: '',
+        Directo: '',
+        Descripción: 'Kit Aceite Transmisión DCT (3 L Motul DCT + 1 L Motul MHF)',
+        Transmisión: 'DQ250 / DCT',
+        Clasificación_Producto: 'ACEITE',
+        Marca_Auto: 'VOLKSWAGEN',
+        Modelo_Auto: 'GOLF GTI / JETTA GLI',
+        Año_Inicio: '2015',
+        Año_Final: '2022',
+        Final_Producción: '2022',
+        Volumen_Cilindros: '2.0L',
+        Cantidad_Cilindros: '4',
+        Detalle_Cilindros: 'L4',
+        Marca_Aceite: 'MOTUL',
+        Especificación_Aceite: 'MULTI DCTF / MULTI HF',
+        Precio_lista: '1850',
+        RECETA: 'OMF-006, 1\nOMAC-MTL-DCT,OMAC-MTL-MHF + 3, 1'
+      }
+    ];
     let addedOcfRecipes = false;
-    ocfDemoRecipes.forEach((rec) => {
+    [...ocfDemoRecipes, ...cambio30DemoRecipes].forEach((rec) => {
       if (!ops.recipes.some((r) => String(r.ID_Omova || '').toUpperCase() === rec.ID_Omova)) {
         ops.recipes.push({ id: nextRecId++, ...rec });
         addedOcfRecipes = true;
@@ -1940,37 +1976,198 @@
     return ops;
   }
 
-  function parseRecipeComponents(recetaStr) {
-    const str = String(recetaStr || '').trim();
-    if (!str) return [];
-    // Soporta tanto "OMF-001, 1\nOMF-003, 1" / "OMF-001, 1 | ..." como "OMST-001 x1, OMF-006 x1"
-    const hasCommaQty = /,\s*\d+(?:\.\d+)?(?:\s*(?:\||\n|$))/.test(str);
-    const chunks = (hasCommaQty ? str.split(/\||\n/) : str.split(/\||\n|,/))
+  function parseSlotPair(slotLabel, rawCodes, rawQty, opts) {
+    const allowPaired = opts && typeof opts.allowPairedCommaQty === 'boolean'
+      ? opts.allowPairedCommaQty
+      : Boolean(state && state.requestedChangesEnabled);
+    const codeStr = String(rawCodes == null ? '' : rawCodes).trim();
+    const qtyStr = String(rawQty == null ? '' : rawQty).trim();
+    const codes = codeStr.split(',').map((s) => s.trim()).filter(Boolean);
+    const components = [];
+    const issues = [];
+
+    if (!codes.length) {
+      if (qtyStr) {
+        issues.push({
+          severity: 'error',
+          rule: 'component-missing-code',
+          field: slotLabel || 'RECETA',
+          message: `Hay cantidad (${qtyStr}) sin código de componente en ${slotLabel || 'RECETA'}.`,
+          raw: qtyStr
+        });
+      }
+      return { components, issues };
+    }
+
+    const isPositiveNum = (v) => /^\d+(?:\.\d+)?$/.test(v) && Number(v) > 0;
+    const hasCommaInQty = qtyStr.includes(',');
+
+    if (hasCommaInQty) {
+      const qtyTokens = qtyStr.split(',').map((s) => s.trim());
+      if (!allowPaired) {
+        issues.push({
+          severity: 'error',
+          rule: 'SLOT_COMMA_QTY_NOT_SUPPORTED',
+          field: slotLabel || 'RECETA',
+          message: `En línea la columna Cantidad solo acepta un valor numérico único; no admite cantidades separadas por coma ("${qtyStr}") emparejadas con los códigos (ver Cambio #30).`,
+          raw: `${codeStr} + ${qtyStr}`
+        });
+        codes.forEach((codigo, i) => {
+          const clave = codigo.split('-')[0] || 'COMP';
+          components.push({
+            slot: slotLabel || 'Slot',
+            indice: i + 1,
+            clave,
+            codigo,
+            cantidad: qtyStr,
+            orden: 0
+          });
+        });
+        return { components, issues };
+      }
+
+      if (qtyTokens.length !== codes.length) {
+        issues.push({
+          severity: 'error',
+          rule: 'COMPONENT_QTY_MISMATCH',
+          field: slotLabel || 'RECETA',
+          message: `Cantidad de valores (${qtyTokens.length}: "${qtyStr}") no coincide con los códigos del slot (${codes.length}: "${codes.join(', ')}").`,
+          raw: `${codeStr} + ${qtyStr}`
+        });
+        return { components, issues };
+      }
+
+      const invalidIdx = qtyTokens.findIndex((q) => !isPositiveNum(q));
+      if (invalidIdx !== -1) {
+        issues.push({
+          severity: 'error',
+          rule: 'COMPONENT_QTY_INVALID',
+          field: slotLabel || 'RECETA',
+          message: `Cantidad inválida "${qtyTokens[invalidIdx]}" para el código ${codes[invalidIdx]} en ${slotLabel || 'RECETA'}.`,
+          raw: `${codeStr} + ${qtyStr}`
+        });
+        return { components, issues };
+      }
+
+      codes.forEach((codigo, i) => {
+        const clave = codigo.split('-')[0] || 'COMP';
+        components.push({
+          slot: slotLabel || 'Slot',
+          indice: i + 1,
+          clave,
+          codigo,
+          cantidad: qtyTokens[i],
+          pairedFrom: `${codeStr} + ${qtyStr}`,
+          orden: 0
+        });
+      });
+      return { components, issues };
+    }
+
+    const singleQty = qtyStr || '1';
+    if (qtyStr && !isPositiveNum(qtyStr)) {
+      issues.push({
+        severity: 'error',
+        rule: 'COMPONENT_QTY_INVALID',
+        field: slotLabel || 'RECETA',
+        message: `Cantidad inválida "${qtyStr}" para ${codes.join(', ')} en ${slotLabel || 'RECETA'}.`,
+        raw: `${codeStr} + ${qtyStr}`
+      });
+    }
+    codes.forEach((codigo, i) => {
+      const clave = codigo.split('-')[0] || 'COMP';
+      components.push({
+        slot: slotLabel || 'Slot',
+        indice: i + 1,
+        clave,
+        codigo,
+        cantidad: singleQty,
+        orden: 0
+      });
+    });
+    return { components, issues };
+  }
+
+  function extractSlotPairsFromRawRow(r) {
+    if (!r || typeof r !== 'object') return [];
+    if (Array.isArray(r.__slots) && r.__slots.length) return r.__slots;
+    const keys = Object.keys(r);
+    const qtyColRe = /^cant(?:\.|idad)?(?:[\s._-]*\d+)?$/i;
+    const pairs = [];
+    for (let i = 0; i + 1 < keys.length; i += 1) {
+      if (qtyColRe.test(String(keys[i + 1] || '').trim())) {
+        const codeVal = String(r[keys[i]] == null ? '' : r[keys[i]]).trim();
+        const qtyVal = String(r[keys[i + 1]] == null ? '' : r[keys[i + 1]]).trim();
+        if (codeVal || qtyVal) {
+          pairs.push({ slot: keys[i], code: codeVal, qty: qtyVal });
+        }
+        i += 1;
+      }
+    }
+    return pairs;
+  }
+
+  function parseRecipeComponentsWithIssues(recetaOrRow, opts) {
+    const components = [];
+    const issues = [];
+    let orderSeq = 1;
+    const pushParsed = (res) => {
+      res.components.forEach((c) => {
+        components.push({ ...c, orden: orderSeq++ });
+      });
+      res.issues.forEach((iss) => issues.push(iss));
+    };
+
+    const rawRow = recetaOrRow && typeof recetaOrRow === 'object' ? recetaOrRow : null;
+    const recetaStr = rawRow ? String(rawRow.RECETA || '').trim() : String(recetaOrRow || '').trim();
+
+    if (!recetaStr && rawRow) {
+      const slotPairs = extractSlotPairsFromRawRow(rawRow);
+      slotPairs.forEach((sp, idx) => {
+        pushParsed(parseSlotPair(sp.slot || `Slot ${idx + 1}`, sp.code, sp.qty, opts));
+      });
+      return { components, issues };
+    }
+
+    if (!recetaStr) return { components, issues };
+
+    // Soporta "OMF-001, 1\nOMF-003, 1" / "OMF-001, 1 | ...", "OMST-001 x1, OMF-006 x1"
+    // y Cambio 30: "OMAC-MTL-DCT,OMAC-MTL-MHF + 3, 1" (códigos y cantidades emparejados por coma)
+    const hasPairedSep = /(?:\s\+\s|::|→|->|;)/.test(recetaStr);
+    const hasCommaQty = /,\s*\d+(?:\.\d+)?(?:\s*(?:\||\n|$))/.test(recetaStr);
+    const chunks = (hasPairedSep || hasCommaQty ? recetaStr.split(/\||\n/) : recetaStr.split(/\||\n|,/))
       .map((s) => s.trim())
       .filter(Boolean);
 
-    return chunks.map((chunk, idx) => {
-      let codigo = '';
-      let cantRaw = '1';
+    chunks.forEach((chunk, idx) => {
+      const slotLabel = `Slot ${idx + 1}`;
+      const pairedMatch = chunk.match(/^(.+?)\s*(?:\+|::|→|->|;)\s*(.+)$/);
+      if (pairedMatch) {
+        pushParsed(parseSlotPair(slotLabel, pairedMatch[1], pairedMatch[2], opts));
+        return;
+      }
       const xMatch = chunk.match(/^([A-Za-z0-9._-]+)\s*[x×]\s*(\d+(?:\.\d+)?)$/i);
       if (xMatch) {
-        codigo = xMatch[1].trim();
-        cantRaw = xMatch[2].trim();
-      } else {
-        const [codigoRaw, cRaw] = chunk.split(',').map((x) => x.trim());
-        codigo = codigoRaw || '';
-        cantRaw = cRaw || '1';
+        pushParsed(parseSlotPair(slotLabel, xMatch[1], xMatch[2], opts));
+        return;
       }
-      const clave = codigo.split('-')[0] || 'COMP';
-      return {
-        slot: `Slot ${idx + 1}`,
-        indice: idx + 1,
-        clave,
-        codigo,
-        cantidad: cantRaw || '1',
-        orden: idx + 1
-      };
+      const parts = chunk.split(',').map((x) => x.trim());
+      if (parts.length > 2) {
+        // Detectar N códigos seguidos de M cantidades en una misma línea (ej. "OMAC-MTL-DCT, OMAC-MTL-MHF, 3, 1")
+        const firstQtyIdx = parts.findIndex((p) => /^\d+(?:\.\d+)?$/.test(p));
+        if (firstQtyIdx > 0 && parts.slice(firstQtyIdx).every((p) => /^\d+(?:\.\d+)?$/.test(p))) {
+          pushParsed(parseSlotPair(slotLabel, parts.slice(0, firstQtyIdx).join(', '), parts.slice(firstQtyIdx).join(', '), opts));
+          return;
+        }
+      }
+      pushParsed(parseSlotPair(slotLabel, parts[0] || '', parts[1] || '1', opts));
     });
+
+    return { components, issues };
+  }
+
+  function parseRecipeComponents(recetaStr, opts) {
+    return parseRecipeComponentsWithIssues(recetaStr, opts).components;
   }
 
   function buildHubRowsFromRecipes(recipes, partsList) {
@@ -1983,14 +2180,15 @@
     );
     recipes.forEach((r, idx) => {
       const rowNum = idx + 2;
-      const comps = parseRecipeComponents(r.RECETA);
+      const parsedComps = parseRecipeComponentsWithIssues(r, { allowPairedCommaQty: state.requestedChangesEnabled });
+      const comps = parsedComps.components;
       const idWeb = r.ID_Web_AFZ || r['#_UPC_Web_AFZ'] || '';
       const urlOcf = r.URL_OCF || r.URL_Web_OCF || '';
       const directo = r.Directo || r['#_Ref_Directo'] || '';
       const vol = r.Volumen_Cilindros || r.Motor_Litros || '';
       const cyls = r.Cantidad_Cilindros || r.Cilindros || '';
       const cylDet = r.Detalle_Cilindros || r.Conf_Motor || '';
-      const rowIssues = [];
+      const rowIssues = parsedComps.issues.map((iss) => ({ row: rowNum, ...iss }));
       const rawIdOmova = String(r.ID_Omova || '').trim();
       const rawClas = String(r.Clasificación_Producto || r.Clasificacion_Producto || r.Categoría || r.Categoria || '').trim();
       const clasUpper = rawClas.toUpperCase().replace(/\s+/g, ' ');
@@ -2115,7 +2313,7 @@
       }
 
       // Validación de códigos de receta (OCF: OCF-###, CFF-### y 6 códigos cortos sin guion)
-      const traditionalNp = /^[A-Z]+-\d+(?:\.\d+)?$/i;
+      const traditionalNp = /^[A-Z]+-[A-Z0-9]+(?:-[A-Z0-9]+)*(?:\.\d+)?$/i;
       const ocfFlakeWrongPrefix = /^CCF-\d+$/i;
       let fiberActualCm3 = 0;
       comps.forEach((c) => {
@@ -2213,7 +2411,7 @@
         cylinders: cyls,
         cylDetail: cylDet,
         price: num(r.Precio_lista),
-        recipeRaw: r.RECETA || '',
+        recipeRaw: r.RECETA || extractSlotPairsFromRawRow(r).map((sp) => `${sp.code} + ${sp.qty || '1'}`).join('\n'),
         components: comps,
         errorsCount: rowIssues.filter((x) => x.severity === 'error').length,
         warningsCount: rowIssues.filter((x) => x.severity === 'warning').length,
@@ -2388,7 +2586,7 @@
     const componentes = [];
     let compId = 1;
     ops.recipes.forEach((r) => {
-      parseRecipeComponents(r.RECETA).forEach((c) => {
+      parseRecipeComponents(r).forEach((c) => {
         componentes.push({
           id: compId++,
           receta: r.ID_Omova,
@@ -2398,7 +2596,7 @@
           codigo: c.codigo,
           cantidad: c.cantidad,
           orden: c.orden,
-          rawCodes: r.RECETA
+          rawCodes: r.RECETA || extractSlotPairsFromRawRow(r).map((sp) => `${sp.code} + ${sp.qty || '1'}`).join('\n')
         });
       });
     });
@@ -2662,7 +2860,9 @@
         for (let k = 32; k + 1 < cells.length; k += 2) {
           const code = cleanSheetVal(cells[k]);
           const q = cleanSheetVal(cells[k + 1]) || '1';
-          if (code) slotPairs.push(`${code}, ${q}`);
+          if (code || q !== '1') {
+            slotPairs.push(code.includes(',') || q.includes(',') ? `${code} + ${q}` : `${code}, ${q}`);
+          }
         }
         recetaStr = slotPairs.join('\n');
       }

@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (29)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (30)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -305,9 +305,9 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261216-3"></script>
+  <script src="js/sheets-db.js?v=20261218-1"></script>
   <script src="js/part-picker.js?v=20261204-5"></script>
-  <script src="js/views-hub.js?v=20261216-3"></script>
+  <script src="js/views-hub.js?v=20261218-1"></script>
   <script src="js/views-inventario.js?v=20261216-3"></script>
   <script src="js/views-ventas.js?v=20261216-3"></script>
   <script src="js/views.js?v=20261204-5"></script>
@@ -573,7 +573,7 @@
                  <strong style="color:#1e3a8a;">${n}.`
           );
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (29)',
+            'Cambios solicitados al desarrollador (30)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -856,6 +856,18 @@
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.setNovaLineFilter('ocf'); HubApp.go('/resources/omova-hub-recipes');">Ver Recetas OCF</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Ver Panel de surtido</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setPartsMode('ocf21'); HubApp.go('/inventario/numeros-de-parte');">Ver 21 partes OCF</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">30. Cantidades separadas por coma emparejadas con los códigos en el importador de Omova Hub</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Permitir que en un mismo slot del recetario (columna de código + columna de cantidad), cuando hay varios códigos separados por coma y varias cantidades separadas por coma, el importador de <em>Omova Hub</em> las <strong>empareje 1 a 1 por posición</strong>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Ejemplo:</strong> código <code>OMAC-MTL-DCT,OMAC-MTL-MHF</code> + cantidad <code>3, 1</code> debe guardar <strong><code>3</code></strong> para <code>OMAC-MTL-DCT</code> y <strong><code>1</code></strong> para <code>OMAC-MTL-MHF</code> (ignorando espacios alrededor de las comas).</li>
+                   <li><strong>Compatibilidad:</strong> si hay varios códigos separados por coma y una sola cantidad (ej. <code>2</code>), esa única cantidad sigue aplicando a todos los códigos del slot como hasta hoy.</li>
+                   <li><strong>Validación:</strong> si hay más de una cantidad separada por coma y el número de cantidades no coincide con el número de códigos (ej. 2 códigos y 3 cantidades), o alguna cantidad no es un número positivo válido, marcar error de validación claro en esa fila/slot.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/omova-hub'); HubViewsHub.selectRowByIdOmova('KFT-0030');">Ver ejemplo en Omova Hub (KFT-0030)</button>
                  </div>
                </div>
              </div>

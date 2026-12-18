@@ -470,7 +470,7 @@
                               <td>${esc(c.slot)}</td>
                               <td>${esc(c.clave)}</td>
                               <td><strong>${esc(c.codigo)}</strong></td>
-                              <td>${esc(c.cantidad)}</td>
+                              <td><strong>${esc(c.cantidad)}</strong>${c.pairedFrom ? ` <span class="nova-resource-badge green" title="Emparejado desde ${esc(c.pairedFrom)}" style="font-size:10px;padding:1px 6px;">emparejado</span>` : ''}</td>
                             </tr>`
                           )
                           .join('')
@@ -1239,6 +1239,22 @@
     },
     selectRow(rowNumber) {
       hubState.selectedRowNumber = rowNumber;
+      HubApp.render();
+    },
+    selectRowByIdOmova(idOmova) {
+      const target = String(idOmova || '').trim().toUpperCase();
+      hubState.hubLineFilter = 'all';
+      hubState.rowFilter = 'all';
+      hubState.rowsSearch = '';
+      const imports = (HubDB.state.derived && HubDB.state.derived.hubImports) || [];
+      const imp = imports.find((i) => i.id === hubState.selectedImportId) || imports[0];
+      if (imp && Array.isArray(imp.rows)) {
+        const idx = imp.rows.findIndex((r) => String(r.idOmova || '').trim().toUpperCase() === target);
+        if (idx !== -1) {
+          hubState.selectedRowNumber = imp.rows[idx].rowNumber;
+          hubState.rowsPage = Math.floor(idx / hubState.rowsPerPage) + 1;
+        }
+      }
       HubApp.render();
     },
     setRowFilter(f) {

@@ -1,10 +1,8 @@
-// Vistas de Inventario enriquecidas para Etapa 2 (Finanzas) en Omova HUB v2
-// Mantiene intactas las 4 vistas no modificadas (delegando a HubViewsInv) y evoluciona las 5 vistas del plan:
-// 1. Listados base (Proveedores estructurados + Números de importación)
-// 2. Números de parte (Categoría de compra, IVA, Caja/Litros, Precios vigentes en Detalle)
-// 3. Órdenes y releases (Flujo de aprobación, doble estatus, +OP con confirmación, Expediente)
-// 4. Recepción de material (Evidencia adjunta + disparo automático de vencimiento CXP)
-// 5. Ingresos (Visibilidad de moneda original y tipo de cambio)
+// Vistas de Inventario 1:1 con Omova HUB en producción + Integración Etapa 2 (Finanzas)
+// Conserva paginación, filtros reales, releases, entradas PEPS (db.derived.entries), integridad referencial y XLSX,
+// e integra: Proveedores estructurados, Importaciones completas, IVA/Caja-Litros/Precios vigentes,
+// Flujo Borrador→Solicitada→En validación→Autorizada, Doble estatus, Expediente 4 pestañas, +OP con confirmación,
+// puente automático Recepción→CXP y Moneda/TC en Ingresos.
 (function (global) {
   'use strict';
 
@@ -15,19 +13,48 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
 
+  const downloadSvg =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" class="download-icon"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"></path></svg>';
+
   const st = {
     listadosTab: 'Proveedores',
     partsQuery: '',
     partsCat: '',
+    partsMode: 'all', // all | incomplete | ocf21
+    partsPage: 1,
+    partsPerPage: 25,
     ordQuery: '',
     ordOpStatus: '',
     ordFinStatus: '',
     ordOwner: '',
     ordCurrency: '',
+    ordPage: 1,
+    ordPerPage: 25,
     expandedOrders: {},
-    recQuery: '',
-    ingQuery: ''
+    recStage: 'to_receive', // to_receive | to_ingress | all
+    recOwner: '',
+    expandedReleases: {},
+    ingQuery: '',
+    ingOwner: '',
+    ingPage: 1,
+    ingPerPage: 25
   };
+
+  function exportXlsx(filename, headers, rows) {
+    if (typeof XLSX !== 'undefined') {
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Datos');
+      XLSX.writeFile(wb, `${filename}.xlsx`);
+      return;
+    }
+    const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${filename}.csv`;
+    a.click();
+  }
 
   function opBadge(status) {
     const map = {
@@ -61,10 +88,30 @@
     const role = FinStore.getRole();
     return `
       <div class="fin-role-banner">
-        <div>
-          <strong>Rol activo: ${esc(role.badge)}</strong> — ${esc(contextNote || role.summary)}
-        </div>
+        <div><strong>Rol activo: ${esc(role.badge)}</strong> — ${esc(contextNote || role.summary)}</div>
         <button type="button" class="v2-role-matrix-btn" onclick="HubAppV2.openRoleMatrix()">Ver matriz de permisos</button>
+      </div>`;
+  }
+
+  function renderPagination(total, page, perPage, pageFn, perPageFn, label) {
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * perPage;
+    const end = Math.min(total, start + perPage);
+    return `
+      <div class="catalog-pagination">
+        <span>Mostrando ${total ? `${start + 1}–${end}` : '0'} de ${total} ${label}</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+            Por página
+            <select class="pagination-per-page" onchange="${perPageFn}(this.value)">
+              ${[25, 50, 100].map((n) => `<option value="${n}" ${perPage === n ? 'selected' : ''}>${n}</option>`).join('')}
+            </select>
+          </label>
+          <button type="button" ${safePage <= 1 ? 'disabled' : ''} onclick="${pageFn}(${safePage - 1})">Anterior</button>
+          <span>Página ${safePage} de ${totalPages}</span>
+          <button type="button" ${safePage >= totalPages ? 'disabled' : ''} onclick="${pageFn}(${safePage + 1})">Siguiente</button>
+        </div>
       </div>`;
   }
 
@@ -83,15 +130,29 @@
       const list = d.fiscalEntities || [];
       const relLabel = { own: 'Entidad propia', customer: 'Cliente', supplier: 'Proveedor' };
       bodyHtml = `
+        <form class="fiscal-entity-form" style="padding:14px 16px 0;" onsubmit="event.preventDefault(); HubViewsInvV2.submitBaseListing('Entidades fiscales', this);">
+          <input name="col1" placeholder="RFC (12 o 13 caracteres)" maxlength="13" required>
+          <input name="col2" placeholder="Nombre o razón social" required>
+          <select name="col3">
+            <option value="own">Entidad propia</option>
+            <option value="customer">Cliente</option>
+            <option value="supplier">Proveedor</option>
+          </select>
+          <button type="submit" class="upload">Agregar</button>
+        </form>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>RFC</th><th>NOMBRE / RAZÓN SOCIAL</th><th>RELACIÓN</th><th>ESTADO</th></tr></thead>
+            <thead><tr><th>RFC</th><th>NOMBRE / RAZÓN SOCIAL</th><th>RELACIÓN</th><th>ESTADO</th><th></th></tr></thead>
             <tbody>
               ${list.map((it) => `<tr>
                 <td><strong>${esc(it.rfc)}</strong></td>
                 <td>${esc(it.name)}</td>
                 <td><span class="relationship-badge ${esc(it.relationship)}">${esc(relLabel[it.relationship] || it.relationship)}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
+                <td class="entity-actions">
+                  <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Entidades fiscales', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                  <button type="button" class="delete-record" onclick="HubViewsInvV2.tryDelete('fiscalEntities', ${it.id}, 'Entidades fiscales')">Eliminar</button>
+                </td>
               </tr>`).join('')}
             </tbody>
           </table>
@@ -99,14 +160,23 @@
     } else if (tab === 'Almacenes') {
       const list = d.warehouses || [];
       bodyHtml = `
+        <form class="fiscal-entity-form" style="padding:14px 16px 0;" onsubmit="event.preventDefault(); HubViewsInvV2.submitBaseListing('Almacenes', this);">
+          <input name="col1" placeholder="Clave (ej. GDL)" maxlength="12" required>
+          <input name="col2" placeholder="Nombre del almacén" required>
+          <button type="submit" class="upload">Agregar</button>
+        </form>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>CLAVE</th><th>ALMACÉN</th><th>ESTADO</th></tr></thead>
+            <thead><tr><th>CLAVE</th><th>ALMACÉN</th><th>ESTADO</th><th></th></tr></thead>
             <tbody>
               ${list.map((w) => `<tr>
                 <td><strong>${esc(w.code)}</strong></td>
                 <td>${esc(w.name)}</td>
                 <td><span class="entity-status ${w.active ? '' : 'inactive'}">${w.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
+                <td class="entity-actions">
+                  <button type="button" class="${w.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Almacenes', ${w.id})">${w.active ? 'Inactivar' : 'Activar'}</button>
+                  <button type="button" class="delete-record" onclick="HubViewsInvV2.tryDelete('warehouses', ${w.id}, 'Almacenes')">Eliminar</button>
+                </td>
               </tr>`).join('')}
             </tbody>
           </table>
@@ -115,8 +185,8 @@
       const suppliers = FinStore.getAllSuppliers(db);
       bodyHtml = `
         <div class="catalog-controls" style="justify-content:space-between;">
-          <span style="font-size:12.5px;color:#475569;">Condiciones de pago estructuradas (moneda, días de crédito, % anticipo, fecha base y datos bancarios).</span>
-          <button type="button" class="fin-btn primary" ${canEditSup ? '' : 'disabled title="Sin permiso para editar proveedores"'} onclick="HubViewsInvV2.openSupplierModal()">＋ Nuevo proveedor</button>
+          <span style="font-size:12.5px;color:#475569;"><strong>${suppliers.length} proveedores</strong> · Condiciones de pago estructuradas (moneda, crédito, % anticipo, fecha base y CLABE/SWIFT).</span>
+          <button type="button" class="upload" ${canEditSup ? '' : 'disabled title="Sin permiso para editar proveedores"'} onclick="HubViewsInvV2.openSupplierModal()">＋ Nuevo proveedor</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -129,6 +199,7 @@
                 <th>CONDICIÓN / CRÉDITO</th>
                 <th>FECHA BASE</th>
                 <th>CONTACTO / PAGOS</th>
+                <th>ESTADO</th>
                 <th></th>
               </tr>
             </thead>
@@ -144,21 +215,23 @@
                   <td><strong>${esc(s.taxId)}</strong></td>
                   <td>
                     <strong>${esc(f.commercialName || s.name)}</strong>
-                    <div style="font-size:11.5px;color:#64748b;">${esc(f.legalName || s.name)}</div>
+                    <div style="font-size:11px;color:#64748b;">${esc(f.legalName || s.name)}</div>
                   </td>
                   <td><span class="relationship-badge ${s.origin === 'Internacional' ? 'international' : 'national'}">${esc(s.origin)}</span></td>
                   <td><span class="fin-currency-chip">${esc(f.defaultCurrency || 'MXN')}</span></td>
                   <td>
                     <strong>${esc(condTxt)}</strong>
-                    ${f.notes ? `<div style="font-size:11px;color:#64748b;max-width:210px;">${esc(f.notes)}</div>` : ''}
+                    ${f.notes ? `<div style="font-size:11px;color:#64748b;max-width:200px;">${esc(f.notes)}</div>` : ''}
                   </td>
                   <td><span class="fin-type-pill">${esc(f.dueBase || 'Factura')}</span></td>
                   <td>
                     <div style="font-size:12px;">${esc(f.contact || '—')}</div>
                     <div style="font-size:11px;color:#64748b;">${esc(f.paymentEmail || '—')}</div>
                   </td>
+                  <td><span class="entity-status ${s.active !== false ? '' : 'inactive'}">${s.active !== false ? 'ACTIVO' : 'INACTIVO'}</span></td>
                   <td class="fin-actions">
                     <button type="button" class="fin-btn" onclick="HubViewsInvV2.openSupplierModal('${esc(s.name)}')">${canEditSup ? '✎ Editar' : 'Ver ficha'}</button>
+                    ${s.id < 900 ? `<button type="button" class="fin-btn" onclick="HubDB.actions.toggleListing('Proveedores', ${s.id})">${s.active ? 'Inactivar' : 'Activar'}</button>` : ''}
                   </td>
                 </tr>`;
               }).join('')}
@@ -169,9 +242,12 @@
       const imports = d.importNumbers || [];
       const allOrders = FinStore.getAllUnifiedOrders(db);
       bodyHtml = `
-        <div class="catalog-controls" style="justify-content:space-between;">
-          <span style="font-size:12.5px;color:#475569;">Vista consolidada de importaciones: Incoterm, agente aduanal, tipo de cambio y órdenes/pagos vinculados.</span>
-        </div>
+        <form class="fiscal-entity-form" style="padding:14px 16px 0;" onsubmit="event.preventDefault(); HubViewsInvV2.submitBaseListing('Números de importación', this);">
+          <input name="col1" placeholder="Número (ej. 7TH)" required>
+          <input name="col2" placeholder="Pedimento (opcional)">
+          <input name="col3" placeholder="Descripción">
+          <button type="submit" class="upload">Agregar</button>
+        </form>
         <div class="table-wrap">
           <table>
             <thead>
@@ -192,10 +268,10 @@
                 return `<tr>
                   <td>
                     <strong>${esc(im.number)}</strong>
-                    <div style="font-size:11.5px;color:#64748b;">Ped: ${esc(im.pedimento || '—')}</div>
+                    <div style="font-size:11px;color:#64748b;">Ped: ${esc(im.pedimento || '—')}</div>
                     <div style="font-size:11px;color:#475569;">${esc(im.description || '')}</div>
                   </td>
-                  <td><strong>${esc(m.originCountry)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(m.incoterm)}</div></td>
+                  <td><strong>${esc(m.originCountry)}</strong><div style="font-size:11px;color:#64748b;">${esc(m.incoterm)}</div></td>
                   <td>${esc(m.customsBroker || '—')}</td>
                   <td><strong>$${Number(m.exchangeRateMxn || 0).toFixed(2)}</strong></td>
                   <td>${FinStore.moneyFmt(m.estimatedCustomsMxn, 'MXN')}</td>
@@ -215,13 +291,13 @@
       <main class="inventory-page">
         <header class="catalog-header">
           <div>
-            <h1>Listados base <span class="v2-stage-pill" style="vertical-align:middle;margin-left:6px;">Etapa 2</span></h1>
-            <p>Catálogos base del HUB enriquecidos con condiciones financieras de proveedores y control de importaciones.</p>
+            <h1>Listados base</h1>
+            <p>Catálogos de operación y condiciones financieras de proveedores e importaciones.</p>
           </div>
         </header>
         ${roleBannerHtml()}
         <section class="catalog-card">
-          <div class="fin-subtabs" style="padding:14px 14px 0;">
+          <div class="catalog-tabs" style="padding:14px 16px 0;display:flex;gap:8px;flex-wrap:wrap;">
             ${tabs.map((t) => `<button type="button" class="fin-subtab ${tab === t ? 'is-active' : ''}" onclick="HubViewsInvV2.setListadosTab('${esc(t)}')">${esc(t)}</button>`).join('')}
           </div>
           ${bodyHtml}
@@ -236,40 +312,67 @@
     const parts = (db.derived && db.derived.numerosDeParte) || [];
     const canEdit = FinStore.can('editPrices');
     const q = st.partsQuery.trim().toLowerCase();
+
     const filtered = parts.filter((p) => {
       const m = FinStore.getPartMeta(p.np);
+      if (st.partsMode === 'incomplete' && p.oem && p.cat && p.unit) return false;
+      if (st.partsMode === 'ocf21' && !/^(CM2|CM3|GR)$/i.test(String(p.unit || '')) && !/FIBRA|RESINA|FLAKE/i.test(String(p.cat || '') + ' ' + String(p.desc || ''))) return false;
       if (st.partsCat && m.purchaseCategory !== st.partsCat) return false;
-      if (q && !(p.np + ' ' + p.oem + ' ' + p.desc + ' ' + p.cat).toLowerCase().includes(q)) return false;
+      if (q && !(p.np + ' ' + (p.oem || '') + ' ' + (p.desc || '') + ' ' + (p.cat || '')).toLowerCase().includes(q)) return false;
       return true;
-    }).slice(0, 60);
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / st.partsPerPage));
+    const safePage = Math.min(st.partsPage, totalPages);
+    const start = (safePage - 1) * st.partsPerPage;
+    const pageRows = filtered.slice(start, start + st.partsPerPage);
+
+    const withPrices = parts.filter((p) => FinStore.getLatestPricesByPart(p.np).length > 0).length;
+    const boxLitersCount = parts.filter((p) => FinStore.getPartMeta(p.np).hasBoxLiters).length;
 
     return `
       <main class="inventory-page">
         <header class="catalog-header">
           <div>
-            <h1>Números de parte <span class="v2-stage-pill" style="vertical-align:middle;margin-left:6px;">Etapa 2</span></h1>
-            <p>Catálogo de partes con categoría de compra, IVA aplicable, presentación caja/litros y precios vigentes por proveedor.</p>
+            <h1>Números de parte</h1>
+            <p>Catálogo real del HUB (${parts.length} partes) enriquecido con categoría de compra, IVA, caja/litros y precios vigentes.</p>
           </div>
           <div class="header-actions">
-            <button type="button" class="download" onclick="HubAppV2.go('/finanzas/precios')">Ir a Precios y comparador ↗</button>
+            <button type="button" class="download" onclick="HubViewsInvV2.exportParts()">${downloadSvg}Descargar XLSX</button>
+            <button type="button" class="download" onclick="HubAppV2.go('/finanzas/precios')">Precios y comparador ↗</button>
+            <button type="button" class="upload" ${canEdit ? '' : 'disabled'} onclick="HubViewsInvV2.openNewPartModal()">＋ Nuevo número de parte</button>
           </div>
         </header>
+
         ${roleBannerHtml()}
+
+        <section class="purchase-summary">
+          <article><span>TOTAL PARTES</span><strong>${parts.length.toLocaleString('es-MX')}</strong></article>
+          <article><span>CON PRECIO VIGENTE</span><strong>${withPrices}</strong></article>
+          <article><span>CAJA / LITROS</span><strong>${boxLitersCount}</strong></article>
+          <article><span>FILTRADAS</span><strong>${filtered.length.toLocaleString('es-MX')}</strong></article>
+        </section>
+
         <section class="catalog-card">
           <div class="catalog-controls">
-            <input id="v2-parts-q" type="search" placeholder="Buscar clave, OEM o descripción…" value="${esc(st.partsQuery)}" oninput="HubViewsInvV2.setPartsFilter('partsQuery', this.value)">
+            <input id="v2-parts-q" type="search" placeholder="Buscar clave, OEM, categoría o descripción…" value="${esc(st.partsQuery)}" oninput="HubViewsInvV2.setPartsFilter('partsQuery', this.value)">
             <select onchange="HubViewsInvV2.setPartsFilter('partsCat', this.value)">
-              <option value="">Todas las categorías de compra</option>
+              <option value="">Categoría de compra (todas)</option>
               ${['Material directo', 'Material indirecto', 'Importación'].map((c) => `<option value="${c}" ${st.partsCat === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
-            <span>Mostrando ${filtered.length} de ${parts.length} partes</span>
+            <select onchange="HubViewsInvV2.setPartsFilter('partsMode', this.value)">
+              <option value="all" ${st.partsMode === 'all' ? 'selected' : ''}>Todos los números de parte</option>
+              <option value="incomplete" ${st.partsMode === 'incomplete' ? 'selected' : ''}>Incompletos (sin OEM/cat/unidad)</option>
+              <option value="ocf21" ${st.partsMode === 'ocf21' ? 'selected' : ''}>Fibra / Resina (OCF)</option>
+            </select>
+            <span>${filtered.length} partes</span>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>CLAVE / OEM</th>
-                  <th>DESCRIPCIÓN</th>
+                  <th>DESCRIPCIÓN / CATEGORÍA</th>
                   <th>CATEGORÍA COMPRA</th>
                   <th>IVA</th>
                   <th>PRESENTACIÓN</th>
@@ -278,26 +381,27 @@
                 </tr>
               </thead>
               <tbody>
-                ${filtered.map((p) => {
+                ${pageRows.length ? pageRows.map((p) => {
                   const m = FinStore.getPartMeta(p.np);
                   const prices = FinStore.getLatestPricesByPart(p.np);
                   const best = prices[0];
                   return `<tr>
                     <td><strong>${esc(p.np)}</strong><div style="font-size:11px;color:#64748b;">${esc(p.oem || '—')}</div></td>
-                    <td>${esc(p.desc)}<div style="font-size:11px;color:#64748b;">Unidad: ${esc(p.unit || 'PZA')}</div></td>
+                    <td>${esc(p.desc)}<div style="font-size:11px;color:#64748b;">${esc(p.cat || '—')} · Unidad: ${esc(p.unit || 'PZA')}</div></td>
                     <td>${typePill(m.purchaseCategory)}</td>
                     <td><strong>${m.ivaRate}%</strong></td>
                     <td>${m.hasBoxLiters ? `<span class="fin-badge op-solicitada">Caja · ${m.litersPerBox || 12} L</span>` : esc(p.unit || 'PZA')}</td>
                     <td>${best ? `<strong>${FinStore.moneyFmt(best.priceExVat, best.currency)} ${best.currency}</strong><div style="font-size:11px;color:#64748b;">${prices.length} prov.</div>` : '<span style="color:#94a3b8;">Sin vigencia</span>'}</td>
                     <td class="fin-actions">
                       <button type="button" class="fin-btn" onclick="HubViewsInvV2.openPartDetailModal('${esc(p.np)}')">Detalle</button>
-                      <button type="button" class="fin-btn" ${canEdit ? '' : 'disabled'} onclick="HubViewsInvV2.openPartFinEditModal('${esc(p.np)}')">✎ Config. compra</button>
+                      <button type="button" class="fin-btn" ${canEdit ? '' : 'disabled'} onclick="HubViewsInvV2.openPartFinEditModal('${esc(p.np)}')">✎ Config.</button>
                     </td>
                   </tr>`;
-                }).join('')}
+                }).join('') : '<tr><td colspan="7" class="empty">Sin números de parte con los filtros actuales.</td></tr>'}
               </tbody>
             </table>
           </div>
+          ${renderPagination(filtered.length, safePage, st.partsPerPage, 'HubViewsInvV2.setPartsPage', 'HubViewsInvV2.setPartsPerPage', 'partes')}
         </section>
       </main>`;
   }
@@ -316,9 +420,14 @@
       if (st.ordOwner && o.owner !== st.ordOwner) return false;
       if (st.ordCurrency && o.currency !== st.ordCurrency) return false;
       const q = st.ordQuery.trim().toLowerCase();
-      if (q && !(o.folio + ' ' + o.linkedOp + ' ' + o.supplier + ' ' + o.notes).toLowerCase().includes(q)) return false;
+      if (q && !(o.folio + ' ' + o.linkedOp + ' ' + o.supplier + ' ' + o.notes + ' ' + o.lines.map((l) => l.np).join(' ')).toLowerCase().includes(q)) return false;
       return true;
     });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / st.ordPerPage));
+    const safePage = Math.min(st.ordPage, totalPages);
+    const start = (safePage - 1) * st.ordPerPage;
+    const pageRows = filtered.slice(start, start + st.ordPerPage);
 
     const inDraft = orders.filter((o) => ['Borrador', 'Solicitada', 'En validación'].includes(o.opStatus)).length;
     const authorized = orders.filter((o) => o.fin.isCommitted).length;
@@ -335,56 +444,41 @@
       <main class="inventory-page">
         <header class="catalog-header">
           <div>
-            <h1>Órdenes y releases <span class="v2-stage-pill" style="vertical-align:middle;margin-left:6px;">Etapa 2</span></h1>
-            <p>Ciclo integrado Borrador → Solicitada → En validación → Autorizada, doble estatus y Expediente digital de orden.</p>
+            <h1>Órdenes y releases</h1>
+            <p>Control real de partidas, releases y saldos integrado con flujo de autorización, doble estatus y Expediente digital.</p>
           </div>
           <div class="header-actions">
+            <button type="button" class="download" onclick="HubViewsInvV2.exportOrders()">${downloadSvg}Descargar XLSX</button>
             <button type="button" class="upload" ${canDraft ? '' : 'disabled title="Tu rol actual no puede crear órdenes"'} onclick="HubViewsInvV2.openNewOrderModal()">＋ Nueva orden</button>
           </div>
         </header>
 
         ${roleBannerHtml('Solo las órdenes Autorizadas permiten crear Releases y generan compromiso en Cuentas por pagar.')}
 
-        <section class="fin-kpi-grid">
-          <article class="fin-kpi-card">
-            <span class="fin-kpi-label">EN FLUJO DE APROBACIÓN</span>
-            <strong class="fin-kpi-value">${inDraft}</strong>
-            <span class="fin-kpi-sub">Borrador / Solicitada / En validación</span>
-          </article>
-          <article class="fin-kpi-card is-green">
-            <span class="fin-kpi-label">ÓRDENES AUTORIZADAS</span>
-            <strong class="fin-kpi-value">${authorized}</strong>
-            <span class="fin-kpi-sub">Habilitadas para Release y CXP</span>
-          </article>
-          <article class="fin-kpi-card">
-            <span class="fin-kpi-label">SALDO PENDIENTE MXN</span>
-            <strong class="fin-kpi-value">${FinStore.moneyFmt(mxnBalance, 'MXN')}</strong>
-            <span class="fin-kpi-sub">Importes sin conversión</span>
-          </article>
-          <article class="fin-kpi-card">
-            <span class="fin-kpi-label">SALDO PENDIENTE USD</span>
-            <strong class="fin-kpi-value">${FinStore.moneyFmt(usdBalance, 'USD')}</strong>
-            <span class="fin-kpi-sub">Importes sin conversión</span>
-          </article>
+        <section class="purchase-summary">
+          <article><span>EN APROBACIÓN</span><strong>${inDraft}</strong></article>
+          <article><span>AUTORIZADAS</span><strong>${authorized}</strong></article>
+          <article><span>SALDO PENDIENTE MXN</span><strong>${FinStore.moneyFmt(mxnBalance, 'MXN')}</strong></article>
+          <article><span>SALDO PENDIENTE USD</span><strong>${FinStore.moneyFmt(usdBalance, 'USD')}</strong></article>
         </section>
 
         <section class="catalog-card">
           <div class="catalog-controls">
-            <input id="v2-ord-q" type="search" placeholder="Buscar por OC, OP, proveedor o notas…" value="${esc(st.ordQuery)}" oninput="HubViewsInvV2.setOrdFilter('ordQuery', this.value)">
+            <input id="v2-ord-q" type="search" placeholder="Buscar por OC, OP, proveedor o parte…" value="${esc(st.ordQuery)}" oninput="HubViewsInvV2.setOrdFilter('ordQuery', this.value)">
             <select onchange="HubViewsInvV2.setOrdFilter('ordOpStatus', this.value)">
-              <option value="">Estatus operativo (todos)</option>
+              <option value="">Operativo (todos)</option>
               ${['Borrador', 'Solicitada', 'En validación', 'Autorizada', 'Enviada', 'Recepción parcial', 'Recibida', 'Cancelada'].map((x) => `<option value="${x}" ${st.ordOpStatus === x ? 'selected' : ''}>${x}</option>`).join('')}
             </select>
             <select onchange="HubViewsInvV2.setOrdFilter('ordFinStatus', this.value)">
-              <option value="">Estatus financiero (todos)</option>
+              <option value="">Financiero (todos)</option>
               ${['Sin compromiso', 'Pendiente', 'Próximo a vencer', 'Vencido', 'Sin vencimiento', 'Pago parcial', 'Liquidado'].map((x) => `<option value="${x}" ${st.ordFinStatus === x ? 'selected' : ''}>${x}</option>`).join('')}
             </select>
             <select onchange="HubViewsInvV2.setOrdFilter('ordOwner', this.value)">
-              <option value="">Todos los propietarios</option>
+              <option value="">Propietario (todos)</option>
               ${owners.map((o) => `<option value="${esc(o.rfc)}" ${st.ordOwner === o.rfc ? 'selected' : ''}>${esc(o.rfc)}</option>`).join('')}
             </select>
             <select onchange="HubViewsInvV2.setOrdFilter('ordCurrency', this.value)">
-              <option value="">Moneda (todas)</option>
+              <option value="">Moneda</option>
               ${['MXN', 'USD', 'EUR', 'CNY'].map((c) => `<option value="${c}" ${st.ordCurrency === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
             <span>${filtered.length} órdenes</span>
@@ -397,23 +491,27 @@
                   <th>ORDEN / TIPO</th>
                   <th>PROVEEDOR</th>
                   <th>PROPIETARIO</th>
+                  <th>PARTIDAS / REL</th>
                   <th>TOTAL (MONEDA)</th>
-                  <th>ESTATUS OPERATIVO</th>
-                  <th>ESTATUS FINANCIERO (CXP)</th>
+                  <th>OPERATIVO</th>
+                  <th>FINANCIERO (CXP)</th>
                   <th>ACCIONES</th>
                 </tr>
               </thead>
               <tbody>
-                ${filtered.length ? filtered.map((o) => {
+                ${pageRows.length ? pageRows.map((o) => {
                   const isExp = !!st.expandedOrders[o.folio];
                   const oRels = releases.filter((r) => r.oc === o.folio);
+                  const authQty = o.lines.reduce((s, l) => s + Number(l.authorized || 0), 0);
+                  const ordQty = o.lines.reduce((s, l) => s + Number(l.ordered || 0), 0);
+                  const ingQty = oRels.reduce((s, r) => s + (r.lines || []).reduce((a, l) => a + Number(l.ingressed || 0), 0), 0);
                   const canCreateRel = o.fin.isCommitted && canRelease;
                   return `
                     <tr>
                       <td>
                         <button type="button" class="fin-btn" style="padding:2px 6px;margin-right:4px;" onclick="HubViewsInvV2.toggleOrderExpand('${esc(o.folio)}')">${isExp ? '▾' : '▸'}</button>
                         <strong>${esc(o.folio)}</strong>
-                        ${o.linkedOp ? `<span class="fin-type-pill odp" style="margin-left:4px;">${esc(o.linkedOp)}</span>` : ''}
+                        ${o.linkedOp ? `<span class="fin-type-pill odp" style="margin-left:3px;">${esc(o.linkedOp)}</span>` : ''}
                         <div style="margin-top:3px;">${typePill(o.category)} ${o.importNumber ? `<span class="fin-type-pill">Imp: ${esc(o.importNumber)}</span>` : ''}</div>
                       </td>
                       <td>
@@ -421,6 +519,10 @@
                         <div style="font-size:11px;color:#64748b;">${esc(o.paymentCondition)} · ${o.creditDays}d (${esc(o.dueBase)})</div>
                       </td>
                       <td><strong>${esc(o.owner)}</strong><div style="font-size:11px;color:#64748b;">${esc(o.requester)}</div></td>
+                      <td>
+                        <strong>${o.lines.length} part.</strong> · ${oRels.length} rel.
+                        <div style="font-size:11px;color:#64748b;">Aut: ${authQty} · Ped: ${ordQty} · Ing: ${ingQty}</div>
+                      </td>
                       <td>
                         <strong>${FinStore.moneyFmt(o.total, o.currency)}</strong><span class="fin-currency-chip">${esc(o.currency)}</span>
                         ${o.fin.paid > 0 ? `<div style="font-size:11px;color:#15803d;">Pagado: ${FinStore.moneyFmt(o.fin.paid, o.currency)}</div>` : ''}
@@ -436,55 +538,99 @@
                         ${o.opStatus === 'Solicitada' ? `<button type="button" class="fin-btn" ${canValidate ? '' : 'disabled'} onclick="FinStore.actions.transitionOrderStatus('${esc(o.folio)}','En validación')">Validar</button>` : ''}
                         ${o.opStatus === 'En validación' ? `<button type="button" class="fin-btn success" ${canAuthorize ? '' : 'disabled'} onclick="FinStore.actions.transitionOrderStatus('${esc(o.folio)}','Autorizada')">Autorizar</button>` : ''}
                         <button type="button" class="fin-btn" onclick="HubViewsFin.openLinkOpModal('${esc(o.folio)}')" title="Crear o vincular Orden de pago con confirmación">＋ OP</button>
-                        <button type="button" class="fin-btn" ${canCreateRel ? '' : 'disabled title="Requiere orden Autorizada y rol Solicitante"'} onclick="HubViewsInvV2.openQuickReleaseNotice('${esc(o.folio)}')">Nuevo release</button>
+                        <button type="button" class="fin-btn" ${canCreateRel ? '' : 'disabled title="Requiere orden Autorizada y rol Solicitante"'} onclick="HubViewsInvV2.openNewReleaseModal('${esc(o.folio)}')">Nuevo release</button>
                       </td>
                     </tr>
-                    ${isExp ? `<tr><td colspan="7" style="background:#f8fafc;padding:12px 16px;">
-                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    ${isExp ? `<tr><td colspan="8" style="background:#f8fafc;padding:12px 16px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
                         <strong style="font-size:12.5px;color:#0f172a;">Partidas (${o.lines.length}) y Releases (${oRels.length})</strong>
                         <span style="font-size:12px;color:#64748b;">${esc(o.notes || 'Sin notas')}</span>
                       </div>
-                      <table style="width:100%;font-size:12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;">
-                        <thead><tr><th>PARTE</th><th>AUTORIZADO</th><th>PRESENTACIÓN</th><th>PRECIO UNIT (${esc(o.currency)})</th><th>SUBTOTAL</th></tr></thead>
+                      <table style="width:100%;font-size:12px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:10px;">
+                        <thead><tr><th>PARTE</th><th>AUTORIZADO</th><th>PEDIDO</th><th>POR PEDIR</th><th>PRESENTACIÓN</th><th>PRECIO UNIT (${esc(o.currency)})</th><th>SUBTOTAL</th></tr></thead>
                         <tbody>
                           ${o.lines.map((l) => `<tr>
                             <td><strong>${esc(l.np)}</strong></td>
                             <td>${l.authorized}</td>
+                            <td>${l.ordered || 0}</td>
+                            <td><strong>${Math.max(0, Number(l.authorized || 0) - Number(l.ordered || 0))}</strong></td>
                             <td>${l.boxCount ? `${l.boxCount} cajas × ${l.litersPerBox}L` : 'Unidad'}</td>
                             <td>${FinStore.moneyFmt(l.unitCost, o.currency)}</td>
                             <td><strong>${FinStore.moneyFmt(l.lineSubtotal, o.currency)}</strong></td>
                           </tr>`).join('')}
                         </tbody>
                       </table>
+                      ${oRels.length ? `<div style="font-size:12px;"><strong>Releases generados:</strong>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                          ${oRels.map((r) => `<span style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:5px 9px;">
+                            <strong>${esc(r.number)}</strong> · ${r.stage === 'to_receive' ? 'Por recibir' : r.stage === 'to_ingress' ? 'Por ingresar' : 'Ingresado'}
+                            ${r.arrivedAt ? ` · Llegó ${esc(r.arrivedAt)}` : ''}
+                            ${r.importNumber ? ` · Imp ${esc(r.importNumber)}` : ''}
+                          </span>`).join('')}
+                        </div>
+                      </div>` : '<span style="font-size:12px;color:#64748b;">Sin releases generados aún.</span>'}
                     </td></tr>` : ''}`;
-                }).join('') : '<tr><td colspan="7" class="empty">Sin órdenes con los filtros seleccionados.</td></tr>'}
+                }).join('') : '<tr><td colspan="8" class="empty">Sin órdenes con los filtros seleccionados.</td></tr>'}
               </tbody>
             </table>
           </div>
+          ${renderPagination(filtered.length, safePage, st.ordPerPage, 'HubViewsInvV2.setOrdPage', 'HubViewsInvV2.setOrdPerPage', 'órdenes')}
         </section>
       </main>`;
   }
 
   // =========================================================================
-  // 4 & 5. RECEPCIÓN DE MATERIAL E INGRESOS
+  // 4. RECEPCIÓN DE MATERIAL (/inventario/recepcion-de-material)
   // =========================================================================
   function renderRecepcion(db) {
     const releases = (db.derived && db.derived.releases) || [];
+    const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((e) => e.relationship === 'own');
     const canRec = FinStore.can('receiveIngress');
+
+    const porRecibir = releases.filter((r) => r.stage === 'to_receive').length;
+    const porIngresar = releases.filter((r) => r.stage === 'to_ingress').length;
+    const pendientes = releases.reduce((s, r) => s + (r.lines || []).reduce((a, l) => a + Math.max(0, Number(l.ordered || 0) - Number(l.ingressed || 0)), 0), 0);
+    const ingresadas = releases.reduce((s, r) => s + (r.lines || []).reduce((a, l) => a + Number(l.ingressed || 0), 0), 0);
+
+    const filtered = releases.filter((r) => {
+      if (st.recStage !== 'all' && r.stage !== st.recStage) return false;
+      if (st.recOwner && r.owner !== st.recOwner) return false;
+      return true;
+    });
 
     return `
       <main class="inventory-page">
         <header class="catalog-header">
           <div>
-            <h1>Recepción de material <span class="v2-stage-pill" style="vertical-align:middle;margin-left:6px;">Etapa 2</span></h1>
-            <p>Sin recaptura para almacén: al confirmar fecha de llegada se actualiza automáticamente el vencimiento en Cuentas por pagar y se guarda la evidencia en el Expediente.</p>
+            <h1>Recepción de material</h1>
+            <p>Sin recaptura para almacén: al confirmar llegada se actualiza automáticamente la etapa del release, el vencimiento en CXP y la evidencia en el Expediente.</p>
           </div>
           <div class="header-actions">
             <button type="button" class="upload" ${canRec ? '' : 'disabled title="Solo el rol Almacén registra recepciones"'} onclick="HubViewsInvV2.openReceiveModal()">＋ Recibir material</button>
           </div>
         </header>
-        ${roleBannerHtml('Al confirmar llegada en Recepción, si la orden tiene Fecha base = Recepción, el HUB recalcula automáticamente su fecha límite en CXP.')}
+
+        ${roleBannerHtml('Confirmar fecha de llegada en Recepción actualiza el release real a "Por ingresar" y recalcula vencimientos en CXP si Fecha base = Recepción.')}
+
+        <section class="purchase-summary">
+          <article><span>POR RECIBIR</span><strong>${porRecibir}</strong></article>
+          <article><span>POR INGRESAR</span><strong>${porIngresar}</strong></article>
+          <article><span>PIEZAS PENDIENTES</span><strong>${pendientes.toLocaleString('es-MX')}</strong></article>
+          <article><span>PIEZAS INGRESADAS</span><strong>${ingresadas.toLocaleString('es-MX')}</strong></article>
+        </section>
+
         <section class="catalog-card">
+          <div class="catalog-controls" style="justify-content:space-between;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${[['to_receive', `Por recibir (${porRecibir})`], ['to_ingress', `Por ingresar (${porIngresar})`], ['all', `Todos (${releases.length})`]].map(([k, lbl]) =>
+                `<button type="button" class="fin-subtab ${st.recStage === k ? 'is-active' : ''}" onclick="HubViewsInvV2.setRecFilter('recStage','${k}')">${lbl}</button>`
+              ).join('')}
+            </div>
+            <select onchange="HubViewsInvV2.setRecFilter('recOwner', this.value)">
+              <option value="">Todos los propietarios</option>
+              ${owners.map((o) => `<option value="${esc(o.rfc)}" ${st.recOwner === o.rfc ? 'selected' : ''}>${esc(o.rfc)}</option>`).join('')}
+            </select>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -492,29 +638,35 @@
                   <th>RELEASE / OC</th>
                   <th>PROVEEDOR</th>
                   <th>PROPIETARIO</th>
-                  <th>IMPORTACIÓN / FOLIO</th>
-                  <th>FECHA LLEGADA</th>
+                  <th>IMPORTACIÓN / FACTURA</th>
+                  <th>ETAPA / LLEGADA</th>
                   <th>REGLA CXP DE LA OC</th>
-                  <th></th>
+                  <th>ACCIONES</th>
                 </tr>
               </thead>
               <tbody>
-                ${releases.map((r) => {
+                ${filtered.length ? filtered.map((r) => {
                   const ord = FinStore.findUnifiedByFolio(db, r.oc);
-                  const arrDate = (ord && ord.receivedDate) || r.arrivedAt || '';
+                  const arrDate = r.arrivedAt || (ord && ord.receivedDate) || '';
+                  const stageBadge = r.stage === 'to_receive'
+                    ? '<span class="fin-badge op-validacion">Por recibir</span>'
+                    : r.stage === 'to_ingress'
+                    ? '<span class="fin-badge op-solicitada">Por ingresar</span>'
+                    : '<span class="fin-badge op-recibida">Ingresado</span>';
                   return `<tr>
-                    <td><strong>${esc(r.number)}</strong><div style="font-size:11px;color:#64748b;">${esc(r.oc)}</div></td>
+                    <td><strong>${esc(r.number)}</strong><div style="font-size:11px;color:#64748b;">${esc(r.oc)} · ${(r.lines || []).length} partidas</div></td>
                     <td>${esc(r.supplier)}</td>
                     <td><strong>${esc(r.owner)}</strong></td>
-                    <td>${esc(r.importNumber || r.invoiceFolio || '—')}</td>
-                    <td>${arrDate ? `<span class="fin-badge op-recibida">${esc(arrDate)}</span>` : '<span class="fin-badge op-validacion">Por recibir</span>'}</td>
+                    <td>${esc(r.importNumber || r.invoiceFolio || '—')}${r.pedimento ? `<div style="font-size:11px;color:#64748b;">Ped: ${esc(r.pedimento)}</div>` : ''}</td>
+                    <td>${stageBadge}${arrDate ? `<div style="font-size:11px;color:#475569;margin-top:2px;">Llegó: ${esc(arrDate)}</div>` : ''}</td>
                     <td>${ord ? `<span class="fin-type-pill">${esc(ord.dueBase)} + ${ord.creditDays}d</span> <span class="fin-badge ${ord.fin.finClass}">${esc(ord.fin.finStatus)}</span>` : '—'}</td>
                     <td class="fin-actions">
                       <button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(r.oc)}')">Expediente OC</button>
-                      <button type="button" class="fin-btn primary" ${canRec ? '' : 'disabled'} onclick="HubViewsInvV2.openReceiveModal('${esc(r.oc)}','${esc(r.number)}')">Registrar llegada</button>
+                      ${r.stage === 'to_receive' ? `<button type="button" class="fin-btn primary" ${canRec ? '' : 'disabled'} onclick="HubViewsInvV2.openReceiveModal(${r.id})">Recibir</button>` : ''}
+                      ${r.stage === 'to_ingress' ? `<button type="button" class="fin-btn success" ${canRec ? '' : 'disabled'} onclick="HubAppV2.go('/inventario/ingresos')">Ir a Ingresos →</button>` : ''}
                     </td>
                   </tr>`;
-                }).join('')}
+                }).join('') : '<tr><td colspan="7" class="empty">Sin releases en esta etapa.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -522,59 +674,171 @@
       </main>`;
   }
 
+  // =========================================================================
+  // 5. INGRESOS (/inventario/ingresos) — lee db.derived.entries reales (PEPS)
+  // =========================================================================
   function renderIngresos(db) {
-    const entries = (db.derived && db.derived.ingresos) || [];
+    const entries = (db.derived && db.derived.entries) || [];
+    const toIngress = ((db.derived && db.derived.releases) || []).filter((r) => r.stage === 'to_ingress');
+    const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((e) => e.relationship === 'own');
+    const canIng = FinStore.can('receiveIngress');
+
+    const q = st.ingQuery.trim().toLowerCase();
+    const filtered = entries.filter((e) => {
+      if (st.ingOwner && e.owner !== st.ingOwner) return false;
+      if (q && !(String(e.entryNumber || '') + ' ' + String(e.oc || '') + ' ' + String(e.np || '') + ' ' + String(e.supplier || '') + ' ' + String(e.pedimento || '')).toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / st.ingPerPage));
+    const safePage = Math.min(st.ingPage, totalPages);
+    const start = (safePage - 1) * st.ingPerPage;
+    const pageRows = filtered.slice(start, start + st.ingPerPage);
+
+    const totalInit = entries.reduce((s, e) => s + Number(e.qtyInitial || 0), 0);
+    const totalStock = entries.reduce((s, e) => s + Number((e.stock && e.stock.AZ) || 0) + Number((e.stock && e.stock.FULL) || 0) + Number((e.stock && e.stock.DEV) || 0), 0);
+
     return `
       <main class="inventory-page">
         <header class="catalog-header">
           <div>
-            <h1>Ingresos (ENT-XXXXXX) <span class="v2-stage-pill" style="vertical-align:middle;margin-left:6px;">Etapa 2</span></h1>
-            <p>Conserva la herencia PEPS actual y muestra la moneda original y tipo de cambio aplicado cuando la orden fue en USD/EUR/CNY.</p>
+            <h1>Ingresos (ENT-XXXXXX · Stock PEPS)</h1>
+            <p>Entradas reales a inventario PEPS con visibilidad de moneda original, tipo de cambio aplicado y acceso al Expediente financiero.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="download" onclick="HubViewsInvV2.exportIngress()">${downloadSvg}Descargar XLSX</button>
+            <button type="button" class="upload" ${canIng && toIngress.length ? '' : 'disabled title="Requiere releases por ingresar y rol Almacén"'} onclick="HubViewsInvV2.openIngressModal()">＋ Ingresar a stock (${toIngress.length})</button>
           </div>
         </header>
+
         ${roleBannerHtml()}
+
+        <section class="purchase-summary">
+          <article><span>ENTRADAS PEPS</span><strong>${entries.length.toLocaleString('es-MX')}</strong></article>
+          <article><span>POR INGRESAR</span><strong>${toIngress.length}</strong></article>
+          <article><span>UNIDADES INGRESADAS</span><strong>${totalInit.toLocaleString('es-MX')}</strong></article>
+          <article><span>EXISTENCIA ACTUAL</span><strong>${totalStock.toLocaleString('es-MX')}</strong></article>
+        </section>
+
         <section class="catalog-card">
+          <div class="catalog-controls">
+            <input id="v2-ing-q" type="search" placeholder="Buscar entrada ENT, OC, parte, proveedor o pedimento…" value="${esc(st.ingQuery)}" oninput="HubViewsInvV2.setIngFilter('ingQuery', this.value)">
+            <select onchange="HubViewsInvV2.setIngFilter('ingOwner', this.value)">
+              <option value="">Todos los propietarios</option>
+              ${owners.map((o) => `<option value="${esc(o.rfc)}" ${st.ingOwner === o.rfc ? 'selected' : ''}>${esc(o.rfc)}</option>`).join('')}
+            </select>
+            <span>${filtered.length} entradas</span>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>ENTRADA</th>
                   <th>OC / RELEASE</th>
-                  <th>PROVEEDOR</th>
-                  <th>PROPIETARIO / ALMACÉN</th>
+                  <th>NÚMERO DE PARTE</th>
+                  <th>PROVEEDOR / PEDIMENTO</th>
                   <th>MONEDA / TC APLICADO</th>
-                  <th>FECHA</th>
+                  <th>INICIAL / STOCK (AZ·FULL·DEV)</th>
+                  <th>COSTO MXN</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                ${entries.length ? entries.slice(0, 30).map((e) => {
+                ${pageRows.length ? pageRows.map((e) => {
                   const ord = FinStore.findUnifiedByFolio(db, e.oc);
-                  const cur = ord ? ord.currency : 'MXN';
-                  const tc = ord ? ord.exchangeRateMxn : 1;
+                  const cur = ord ? ord.currency : (Number(e.costUsd || 0) > 0 ? 'USD' : 'MXN');
+                  const tc = ord ? ord.exchangeRateMxn : 19.85;
+                  const sAz = (e.stock && e.stock.AZ) || 0;
+                  const sFull = (e.stock && e.stock.FULL) || 0;
+                  const sDev = (e.stock && e.stock.DEV) || 0;
                   return `<tr>
-                    <td><strong>${esc(e.entryNumber || e.folio || ('ENT-' + String(e.id || 1).padStart(6, '0')))}</strong></td>
-                    <td><strong>${esc(e.oc || '—')}</strong><div style="font-size:11px;color:#64748b;">${esc(e.releaseNumber || 'Carga directa')}</div></td>
-                    <td>${esc(e.supplier || (ord && ord.supplier) || '—')}</td>
-                    <td>${esc(e.owner || '—')} · ${esc(e.warehouse || 'AZ')}</td>
+                    <td><strong>${esc(e.entryNumber)}</strong><div style="font-size:11px;color:#64748b;">${esc(e.date || '—')}</div></td>
+                    <td><strong>${esc(e.oc || 'Histórico')}</strong><div style="font-size:11px;color:#64748b;">${esc(e.releaseNumber || '—')}</div></td>
+                    <td><strong>${esc(e.np)}</strong><div style="font-size:11px;color:#64748b;">${esc(e.owner || '—')}</div></td>
+                    <td>${esc(e.supplier || '—')}${e.pedimento ? `<div style="font-size:11px;color:#64748b;">Ped: ${esc(e.pedimento)}</div>` : ''}</td>
                     <td>
                       <span class="fin-currency-chip">${esc(cur)}</span>
-                      ${cur !== 'MXN' ? `<span style="font-size:11.5px;color:#475569;margin-left:4px;">TC $${Number(tc).toFixed(2)} MXN</span>` : '<span style="font-size:11.5px;color:#64748b;margin-left:4px;">Nacional</span>'}
+                      ${cur !== 'MXN' ? `<div style="font-size:11px;color:#475569;margin-top:2px;">TC $${Number(tc).toFixed(2)} MXN</div>` : '<div style="font-size:11px;color:#64748b;margin-top:2px;">Nacional</div>'}
                     </td>
-                    <td>${esc(e.date || e.createdAt || '—')}</td>
-                    <td>${ord ? `<button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(ord.folio)}')">Ver expediente</button>` : ''}</td>
+                    <td><strong>${Number(e.qtyInitial || 0).toLocaleString('es-MX')}</strong><div style="font-size:11px;color:#475569;">AZ:${sAz} · FULL:${sFull} · DEV:${sDev}</div></td>
+                    <td><strong>${FinStore.moneyFmt(e.costMxn, 'MXN')}</strong></td>
+                    <td>${ord ? `<button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(ord.folio)}')">Expediente</button>` : ''}</td>
                   </tr>`;
-                }).join('') : '<tr><td colspan="7" class="empty">Sin ingresos registrados.</td></tr>'}
+                }).join('') : '<tr><td colspan="8" class="empty">Sin entradas PEPS con los filtros actuales.</td></tr>'}
               </tbody>
             </table>
           </div>
+          ${renderPagination(filtered.length, safePage, st.ingPerPage, 'HubViewsInvV2.setIngPage', 'HubViewsInvV2.setIngPerPage', 'entradas')}
         </section>
       </main>`;
   }
 
   // =========================================================================
-  // MODALES DE INVENTARIO ETAPA 2
+  // MODALES Y ACCIONES REALES
   // =========================================================================
+  function submitBaseListing(tabName, form) {
+    const fd = new FormData(form);
+    if (HubDB.actions && HubDB.actions.addListing) {
+      HubDB.actions.addListing(tabName, fd.get('col1'), fd.get('col2'), fd.get('col3'), fd.get('col4'));
+    }
+    form.reset();
+  }
+
+  function tryDelete(entityType, id, label) {
+    const res = HubDB.actions && HubDB.actions.removeRecord ? HubDB.actions.removeRecord(entityType, id) : { ok: false, error: 'Acción no disponible' };
+    if (res && !res.ok) {
+      HubViews.showModal(
+        `No se puede eliminar (${label})`,
+        `<p style="margin-top:0;color:#b91c1c;font-size:13px;"><strong>Integridad referencial:</strong> ${esc(res.error || 'Este registro tiene movimientos o documentos dependientes.')}</p>
+         <div style="display:flex;justify-content:flex-end;"><button type="button" class="fin-btn primary" onclick="document.getElementById('hub-modal-root').remove()">Entendido</button></div>`
+      );
+    }
+  }
+
+  function openNewPartModal() {
+    HubViews.showModal(
+      'Nuevo número de parte (con configuración de compra)',
+      `<form onsubmit="event.preventDefault(); HubViewsInvV2.submitNewPartForm(this);">
+        <div class="fin-form-grid">
+          <label>Número de parte *<input name="np" required placeholder="Ej. OMF-099"></label>
+          <label>OEM<input name="oem" placeholder="Ej. 31726-1XF99"></label>
+          <label class="full">Descripción *<input name="desc" required placeholder="Descripción completa"></label>
+          <label>Categoría inventario<input name="cat" placeholder="Ej. FILTRO CARTUCHO"></label>
+          <label>Unidad<input name="unit" value="PZA"></label>
+          <label>Categoría de compra<select name="purchaseCategory"><option value="Material directo">Material directo</option><option value="Material indirecto">Material indirecto</option><option value="Importación">Importación</option></select></label>
+          <label>IVA aplicable<select name="ivaRate"><option value="16">16%</option><option value="8">8%</option><option value="0">0%</option></select></label>
+          <label class="full" style="flex-direction:row;align-items:center;gap:8px;">
+            <input type="checkbox" name="hasBoxLiters" onchange="document.getElementById('v2-np-lpb').style.display=this.checked?'flex':'none'">
+            Presentación en caja y litros
+          </label>
+          <label id="v2-np-lpb" style="display:none;">Litros por caja<input name="litersPerBox" type="number" step="0.5" value="12"></label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove()">Cancelar</button>
+          <button type="submit" class="fin-btn primary">Crear número de parte</button>
+        </div>
+      </form>`
+    );
+  }
+
+  function submitNewPartForm(form) {
+    const fd = new FormData(form);
+    const np = String(fd.get('np') || '').trim().toUpperCase();
+    if (!np) return;
+    if (HubDB.actions && HubDB.actions.upsertPart) {
+      HubDB.actions.upsertPart({ np, oem: fd.get('oem'), desc: fd.get('desc'), cat: fd.get('cat'), unit: fd.get('unit') || 'PZA' });
+    }
+    const hasBoxLiters = !!fd.get('hasBoxLiters');
+    FinStore.actions.savePartMeta(np, {
+      purchaseCategory: fd.get('purchaseCategory'),
+      ivaRate: Number(fd.get('ivaRate') || 16),
+      hasBoxLiters,
+      litersPerBox: hasBoxLiters ? Number(fd.get('litersPerBox') || 12) : null
+    });
+    const m = document.getElementById('hub-modal-root');
+    if (m) m.remove();
+  }
+
   function openSupplierModal(supplierName) {
     const db = HubDB.state;
     const existing = supplierName ? FinStore.getAllSuppliers(db).find((s) => s.name === supplierName) : null;
@@ -599,7 +863,7 @@
             ${['Contado', 'Crédito', 'Anticipo + saldo', 'Tarjeta'].map((c) => `<option value="${c}" ${(f.paymentCondition || 'Crédito') === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select></label>
           <label>Días de crédito<input name="creditDays" type="number" min="0" value="${Number(f.creditDays || 0)}" ${readOnly ? 'disabled' : ''}></label>
-          <label>% Anticipo pactado (opcional)<input name="advancePct" type="number" min="0" max="100" value="${Number(f.advancePct || 0)}" ${readOnly ? 'disabled' : ''}></label>
+          <label>% Anticipo pactado<input name="advancePct" type="number" min="0" max="100" value="${Number(f.advancePct || 0)}" ${readOnly ? 'disabled' : ''}></label>
           <label>Fecha base de vencimiento<select name="dueBase" ${readOnly ? 'disabled' : ''}>
             ${['Emisión', 'Factura', 'Recepción', 'Otra'].map((b) => `<option value="${b}" ${(f.dueBase || 'Factura') === b ? 'selected' : ''}>${b}</option>`).join('')}
           </select></label>
@@ -608,7 +872,7 @@
           <label>Correo de pagos<input name="paymentEmail" type="email" value="${esc(f.paymentEmail || '')}" ${readOnly ? 'disabled' : ''}></label>
           <label class="full">Dirección<input name="address" value="${esc(f.address || '')}" ${readOnly ? 'disabled' : ''}></label>
           <label class="full">Datos bancarios / CLABE / SWIFT<input name="bankClabe" value="${esc(f.bankClabe || '')}" ${readOnly ? 'disabled' : ''}></label>
-          <label class="full">Notas de condiciones (migración)<textarea name="notes" ${readOnly ? 'disabled' : ''}>${esc(f.notes || '')}</textarea></label>
+          <label class="full">Notas de condiciones<textarea name="notes" ${readOnly ? 'disabled' : ''}>${esc(f.notes || '')}</textarea></label>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
           <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove()">Cerrar</button>
@@ -797,7 +1061,7 @@
     const db = HubDB.state;
     const suppliers = FinStore.getAllSuppliers(db);
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((e) => e.relationship === 'own');
-    const parts = ((db.derived && db.derived.numerosDeParte) || []).slice(0, 40);
+    const parts = ((db.derived && db.derived.numerosDeParte) || []).slice(0, 80);
     const imports = (db.derived && db.derived.importNumbers) || [];
 
     HubViews.showModal(
@@ -868,7 +1132,7 @@
           <div class="fin-form-grid">
             <label>Número de parte *
               <select name="np" id="v2-oc-np" onchange="HubViewsInvV2.suggestPartPrice()">
-                ${parts.map((p) => `<option value="${esc(p.np)}">${esc(p.np)} · ${esc(p.desc.slice(0, 42))}</option>`).join('')}
+                ${parts.map((p) => `<option value="${esc(p.np)}">${esc(p.np)} · ${esc((p.desc || '').slice(0, 42))}</option>`).join('')}
               </select>
             </label>
             <label>Cantidad *<input name="qty" type="number" min="1" value="50"></label>
@@ -962,25 +1226,76 @@
     if (m) m.remove();
   }
 
-  function openReceiveModal(defaultOc, defaultRel) {
-    const orders = FinStore.getAllInvOrders(HubDB.state).filter((o) => o.fin.isCommitted);
+  function openNewReleaseModal(oc) {
+    const ord = FinStore.findUnifiedByFolio(HubDB.state, oc);
+    if (!ord) return;
+    const imports = (HubDB.state.derived && HubDB.state.derived.importNumbers) || [];
     HubViews.showModal(
-      `Recibir material ${defaultRel ? '· ' + defaultRel : ''}`,
+      `Generar release · ${ord.folio}`,
+      `<form onsubmit="event.preventDefault(); HubViewsInvV2.submitNewReleaseForm(this, '${esc(ord.folio)}');">
+        <p style="margin-top:0;font-size:12.5px;color:#475569;">Orden <strong>${esc(ord.folio)}</strong> (${esc(ord.supplier)}) · Propietario <strong>${esc(ord.owner)}</strong>.</p>
+        <div class="fin-form-grid">
+          <label>Número de importación (opcional)
+            <select name="importNumber">
+              <option value="">Ninguno (compra nacional)</option>
+              ${imports.map((im) => `<option value="${esc(im.number)}" ${ord.importNumber === im.number ? 'selected' : ''}>${esc(im.number)} · ${esc(im.description)}</option>`).join('')}
+            </select>
+          </label>
+          <label>Fecha estimada de llegada<input name="eta" type="date" value="${FinStore.isoOffset(10)}"></label>
+        </div>
+        <div class="fin-section-box">
+          <h4>Cantidades a solicitar en este release</h4>
+          ${ord.lines.map((l, i) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;font-size:12.5px;">
+              <span><strong>${esc(l.np)}</strong> (pendiente: ${Math.max(0, Number(l.authorized) - Number(l.ordered || 0))})</span>
+              <input name="qty_${i}" type="number" min="0" max="${Math.max(1, Number(l.authorized) - Number(l.ordered || 0))}" value="${Math.max(1, Math.min(20, Number(l.authorized) - Number(l.ordered || 0)))}" style="width:90px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;">
+            </div>`).join('')}
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove()">Cancelar</button>
+          <button type="submit" class="fin-btn primary">Crear release</button>
+        </div>
+      </form>`
+    );
+  }
+
+  function submitNewReleaseForm(form, oc) {
+    const ord = FinStore.findUnifiedByFolio(HubDB.state, oc);
+    if (!ord) return;
+    const fd = new FormData(form);
+    const lines = ord.lines.map((l, i) => ({ np: l.np, qty: Number(fd.get('qty_' + i) || 0) })).filter((x) => x.qty > 0);
+    if (ord.rawOrder && HubDB.actions && HubDB.actions.createRelease && (HubDB.state.derived.ordenes || []).some((x) => x.id === ord.rawOrder.id)) {
+      HubDB.actions.createRelease(ord.rawOrder.id, { importNumber: fd.get('importNumber') || '', lines });
+    }
+    FinStore.actions.transitionOrderStatus(oc, 'Enviada', 'Release generado');
+    const m = document.getElementById('hub-modal-root');
+    if (m) m.remove();
+    HubAppV2.go('/inventario/recepcion-de-material');
+  }
+
+  function openReceiveModal(releaseId) {
+    const releases = (HubDB.state.derived && HubDB.state.derived.releases) || [];
+    const toReceive = releases.filter((r) => r.stage === 'to_receive');
+    const targetList = toReceive.length ? toReceive : releases;
+    const selected = releaseId ? releases.find((r) => r.id === Number(releaseId)) : targetList[0];
+
+    HubViews.showModal(
+      `Recibir material ${selected ? '· ' + selected.number : ''}`,
       `<form onsubmit="event.preventDefault(); HubViewsInvV2.submitReceiveForm(this);">
         <div class="fin-form-grid">
-          <label class="full">Orden de compra autorizada *
-            <select name="oc">
-              ${orders.map((o) => `<option value="${esc(o.folio)}" ${o.folio === defaultOc ? 'selected' : ''}>${esc(o.folio)} · ${esc(o.supplier)} (Fecha base: ${esc(o.dueBase)})</option>`).join('')}
+          <label class="full">Release por recibir *
+            <select name="releaseId">
+              ${targetList.map((r) => `<option value="${r.id}" ${selected && r.id === selected.id ? 'selected' : ''}>${esc(r.number)} · ${esc(r.oc)} · ${esc(r.supplier)}</option>`).join('')}
             </select>
           </label>
           <label>Fecha de llegada *<input name="arrivalDate" type="date" required value="${FinStore.isoOffset(0)}"></label>
-          <label>Folio de factura o remisión<input name="remision" placeholder="Ej. REM-8821 / FAC-4410"></label>
-          <label class="full">Evidencia / remisión (opcional, cae directo a Documentos de la orden)
-            <input name="evidenceName" placeholder="Ej. evidencia_recepcion_almacen.pdf" value="evidencia_recepcion_${FinStore.isoOffset(0)}.pdf">
+          <label>Folio de factura o remisión<input name="invoiceFolio" placeholder="Ej. REM-8821 / FAC-4410"></label>
+          <label class="full">Evidencia / remisión (opcional — cae directo a Documentos del Expediente)
+            <input name="evidenceName" value="evidencia_recepcion_${FinStore.isoOffset(0)}.pdf">
           </label>
         </div>
         <div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;color:#1e3a8a;">
-          <strong>Puente automático con Finanzas:</strong> al confirmar la recepción, el HUB actualiza la fecha de llegada de la orden y, si su regla de vencimiento es <em>Recepción</em>, recalcula al instante su Fecha límite en <strong>Cuentas por pagar</strong>.
+          <strong>Puente automático Almacén → Finanzas:</strong> al confirmar la recepción, el release pasa a <em>Por ingresar</em> y si la OC tiene <em>Fecha base = Recepción</em>, su fecha límite en <strong>Cuentas por pagar</strong> se recalcula al instante.
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
           <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove()">Cancelar</button>
@@ -992,20 +1307,80 @@
 
   function submitReceiveForm(form) {
     const fd = new FormData(form);
-    FinStore.actions.onMaterialReceived(fd.get('oc'), fd.get('arrivalDate'), fd.get('evidenceName'));
+    const relId = Number(fd.get('releaseId'));
+    const arrivalDate = fd.get('arrivalDate');
+    const invoiceFolio = fd.get('invoiceFolio') || '';
+    const evidenceName = fd.get('evidenceName') || '';
+    const rel = ((HubDB.state.derived && HubDB.state.derived.releases) || []).find((r) => r.id === relId);
+    if (rel && HubDB.actions && HubDB.actions.receiveRelease) {
+      HubDB.actions.receiveRelease(rel.id, { arrivedAt: arrivalDate, invoiceFolio });
+    }
+    if (rel && rel.oc) {
+      FinStore.actions.onMaterialReceived(rel.oc, arrivalDate, evidenceName);
+    }
     const m = document.getElementById('hub-modal-root');
     if (m) m.remove();
   }
 
-  function openQuickReleaseNotice(oc) {
+  function openIngressModal() {
+    const toIngress = ((HubDB.state.derived && HubDB.state.derived.releases) || []).filter((r) => r.stage === 'to_ingress');
+    const warehouses = ((HubDB.state.derived && HubDB.state.derived.warehouses) || []).filter((w) => w.active);
+    if (!toIngress.length) return;
     HubViews.showModal(
-      `Nuevo release · ${oc}`,
-      `<p style="margin-top:0;font-size:13px;color:#334155;">La orden <strong>${esc(oc)}</strong> está <strong>Autorizada</strong> y tu rol actual permite generar releases. En producción se abre el selector de cantidades por partida y el release viaja a <em>Recepción de material</em>.</p>
-       <div style="display:flex;justify-content:flex-end;gap:8px;">
-         <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove()">Cerrar</button>
-         <button type="button" class="fin-btn primary" onclick="document.getElementById('hub-modal-root').remove(); HubAppV2.go('/inventario/recepcion-de-material');">Ir a Recepción de material ↗</button>
-       </div>`
+      'Ingresar material a stock PEPS (ENT-XXXXXX)',
+      `<form onsubmit="event.preventDefault(); HubViewsInvV2.submitIngressForm(this);">
+        <div class="fin-form-grid">
+          <label class="full">Release recibido *
+            <select name="releaseId">
+              ${toIngress.map((r) => `<option value="${r.id}">${esc(r.number)} · ${esc(r.oc)} · ${esc(r.supplier)}</option>`).join('')}
+            </select>
+          </label>
+          <label>Almacén destino *
+            <select name="warehouse">${warehouses.map((w) => `<option value="${esc(w.code)}">${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select>
+          </label>
+          <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Revisión">Revisión</option></select></label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove()">Cancelar</button>
+          <button type="submit" class="fin-btn primary">Confirmar ingreso PEPS</button>
+        </div>
+      </form>`
     );
+  }
+
+  function submitIngressForm(form) {
+    const fd = new FormData(form);
+    const relId = Number(fd.get('releaseId'));
+    const rel = ((HubDB.state.derived && HubDB.state.derived.releases) || []).find((r) => r.id === relId);
+    if (rel && HubDB.actions && HubDB.actions.ingressRelease) {
+      const qtyMap = {};
+      (rel.lines || []).forEach((l) => { qtyMap[l.np] = Math.max(0, Number(l.ordered || 0) - Number(l.ingressed || 0)); });
+      HubDB.actions.ingressRelease(rel.id, { warehouse: fd.get('warehouse') || 'AZ', condition: fd.get('condition') || 'Nuevo', quantities: qtyMap });
+    }
+    const m = document.getElementById('hub-modal-root');
+    if (m) m.remove();
+  }
+
+  function exportParts() {
+    const parts = (HubDB.state.derived && HubDB.state.derived.numerosDeParte) || [];
+    exportXlsx('Numeros_de_parte_v2', ['NP', 'OEM', 'Descripción', 'Unidad', 'Categoría compra', 'IVA %', 'Litros/Caja'], parts.map((p) => {
+      const m = FinStore.getPartMeta(p.np);
+      return [p.np, p.oem || '', p.desc || '', p.unit || 'PZA', m.purchaseCategory, m.ivaRate, m.litersPerBox || ''];
+    }));
+  }
+
+  function exportOrders() {
+    const orders = FinStore.getAllInvOrders(HubDB.state);
+    exportXlsx('Ordenes_Etapa2', ['OC', 'OP', 'Tipo', 'Proveedor', 'Propietario', 'Moneda', 'Total', 'Pagado', 'Saldo', 'Operativo', 'Financiero'], orders.map((o) => [
+      o.folio, o.linkedOp, o.category, o.supplier, o.owner, o.currency, o.total, o.fin.paid, o.fin.balance, o.opStatus, o.fin.finStatus
+    ]));
+  }
+
+  function exportIngress() {
+    const entries = (HubDB.state.derived && HubDB.state.derived.entries) || [];
+    exportXlsx('Ingresos_PEPS_v2', ['Entrada', 'OC', 'Release', 'Parte', 'Proveedor', 'Pedimento', 'Inicial', 'Costo MXN', 'AZ', 'FULL', 'DEV'], entries.map((e) => [
+      e.entryNumber, e.oc, e.releaseNumber, e.np, e.supplier, e.pedimento, e.qtyInitial, e.costMxn, (e.stock && e.stock.AZ) || 0, (e.stock && e.stock.FULL) || 0, (e.stock && e.stock.DEV) || 0
+    ]));
   }
 
   global.HubViewsInvV2 = {
@@ -1015,9 +1390,21 @@
     renderRecepcion,
     renderIngresos,
     setListadosTab(t) { st.listadosTab = t; HubAppV2.render(); },
-    setPartsFilter(k, v) { st[k] = v; HubAppV2.render(); },
-    setOrdFilter(k, v) { st[k] = v; HubAppV2.render(); },
+    setPartsFilter(k, v) { st[k] = v; st.partsPage = 1; HubAppV2.render(); },
+    setPartsPage(p) { st.partsPage = Math.max(1, Number(p) || 1); HubAppV2.render(); },
+    setPartsPerPage(n) { st.partsPerPage = Math.max(10, Number(n) || 25); st.partsPage = 1; HubAppV2.render(); },
+    setOrdFilter(k, v) { st[k] = v; st.ordPage = 1; HubAppV2.render(); },
+    setOrdPage(p) { st.ordPage = Math.max(1, Number(p) || 1); HubAppV2.render(); },
+    setOrdPerPage(n) { st.ordPerPage = Math.max(10, Number(n) || 25); st.ordPage = 1; HubAppV2.render(); },
+    setRecFilter(k, v) { st[k] = v; HubAppV2.render(); },
+    setIngFilter(k, v) { st[k] = v; st.ingPage = 1; HubAppV2.render(); },
+    setIngPage(p) { st.ingPage = Math.max(1, Number(p) || 1); HubAppV2.render(); },
+    setIngPerPage(n) { st.ingPerPage = Math.max(10, Number(n) || 25); st.ingPage = 1; HubAppV2.render(); },
     toggleOrderExpand(oc) { st.expandedOrders[oc] = !st.expandedOrders[oc]; HubAppV2.render(); },
+    submitBaseListing,
+    tryDelete,
+    openNewPartModal,
+    submitNewPartForm,
     openSupplierModal,
     saveSupplierForm,
     openEditImportModal,
@@ -1030,8 +1417,14 @@
     onNewOrderSupplierChange,
     suggestPartPrice,
     submitNewOrderForm,
+    openNewReleaseModal,
+    submitNewReleaseForm,
     openReceiveModal,
     submitReceiveForm,
-    openQuickReleaseNotice
+    openIngressModal,
+    submitIngressForm,
+    exportParts,
+    exportOrders,
+    exportIngress
   };
 })(window);

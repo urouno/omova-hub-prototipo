@@ -100,19 +100,24 @@
   color: rgba(255, 255, 255, 0.85);
 }
 
-/* Barra superior v2: badge Etapa 2 + selector de rol */
+/* Barra superior v2: badge Etapa 2 + selector de rol en una sola fila */
+[dusk="global-search-component"] {
+  max-width: 210px !important;
+}
+
 .v2-topbar-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .v2-stage-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 5px;
+  padding: 3px 8px;
   border-radius: 999px;
   background: #fff7ed;
   border: 1px solid #fed7aa;
@@ -815,6 +820,11 @@
   padding: 9px 8px;
   font-size: 12px;
   vertical-align: middle;
+}
+
+.fin-panel table {
+  min-width: 0 !important;
+  width: 100%;
 }
 
 .fin-panel table th,

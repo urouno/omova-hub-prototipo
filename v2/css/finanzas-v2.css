@@ -1,0 +1,840 @@
+/* Estilos específicos del Prototipo v2 — Módulo de Finanzas (Etapa 2)
+   Mantiene 1:1 la estética de Omova HUB (Laravel Nova v3.32.0 + hub-real.css) */
+
+/* Navegación lateral: bloque Finanzas hermano de Inventario y Ventas */
+.finance-navigation {
+  margin-bottom: 1.5rem;
+}
+
+.finance-navigation > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 400;
+  padding: 0.25rem 0;
+  opacity: 0.92;
+  user-select: none;
+}
+
+.finance-navigation > summary::-webkit-details-marker {
+  display: none;
+}
+
+.finance-navigation > summary:hover {
+  opacity: 1;
+}
+
+.finance-navigation-chevron {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  transition: transform 0.16s ease;
+  opacity: 0.7;
+}
+
+.finance-navigation[open] .finance-navigation-chevron {
+  transform: rotate(180deg);
+}
+
+.finance-navigation-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 0.45rem;
+  padding-left: 0.25rem;
+}
+
+.finance-navigation-link {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 0.45rem;
+  color: rgba(255, 255, 255, 0.8);
+  text-decoration: none;
+  font-size: 0.86rem;
+  line-height: 1.25;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.finance-navigation-link:hover {
+  background: hsla(0, 0%, 100%, 0.1);
+  color: #ffffff;
+}
+
+.finance-navigation-link.is-active {
+  background: hsla(0, 0%, 100%, 0.18);
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.finance-navigation-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f97316;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.finance-navigation-link.is-active .finance-navigation-dot {
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.3);
+}
+
+.finance-navigation-tag {
+  margin-left: auto;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Barra superior v2: badge Etapa 2 + selector de rol */
+.v2-topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v2-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.v2-role-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  color: #334155;
+}
+
+.v2-role-bar label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.v2-role-select {
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+  cursor: pointer;
+  outline: none;
+  padding-right: 4px;
+}
+
+.v2-role-matrix-btn {
+  border: 1px solid #dbeafe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v2-role-matrix-btn:hover {
+  background: #dbeafe;
+}
+
+.v2-back-link {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  white-space: nowrap;
+}
+
+.v2-back-link:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Aviso de permisos / rol activo */
+.fin-role-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: #334155;
+}
+
+.fin-role-banner strong {
+  color: #0f172a;
+}
+
+/* Barra transversal de filtros Finanzas */
+.fin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.fin-filter-bar input[type="search"],
+.fin-filter-bar input[type="date"],
+.fin-filter-bar select {
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+}
+
+.fin-filter-bar input[type="search"] {
+  min-width: 210px;
+  flex: 1 1 210px;
+}
+
+.fin-filter-bar input:focus,
+.fin-filter-bar select:focus {
+  border-color: #f97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.14);
+}
+
+.fin-currency-pills {
+  display: inline-flex;
+  background: #f1f5f9;
+  border-radius: 8px;
+  padding: 2px;
+  border: 1px solid #e2e8f0;
+}
+
+.fin-currency-pill {
+  border: 0;
+  background: transparent;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.fin-currency-pill.is-active {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.fin-no-conversion-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.fin-extra-filters {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: 6px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+/* Tarjetas KPI y Previsión */
+.fin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 1100px) {
+  .fin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fin-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 15px 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.fin-kpi-card.is-clickable {
+  cursor: pointer;
+}
+
+.fin-kpi-card.is-clickable:hover {
+  border-color: #f97316;
+}
+
+.fin-kpi-card.is-selected {
+  border-color: #f97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.18);
+}
+
+.fin-kpi-card.is-danger {
+  border-color: #fecaca;
+  background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%);
+}
+
+.fin-kpi-card.is-amber {
+  border-color: #fde68a;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+}
+
+.fin-kpi-card.is-green {
+  border-color: #bbf7d0;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%);
+}
+
+.fin-kpi-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.fin-kpi-card.is-danger .fin-kpi-label {
+  color: #b91c1c;
+}
+
+.fin-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.fin-kpi-card.is-danger .fin-kpi-value {
+  color: #b91c1c;
+}
+
+.fin-kpi-sub {
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* Grid de 2 columnas para Resumen financiero */
+.fin-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 1024px) {
+  .fin-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fin-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.fin-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.fin-panel-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.fin-panel-header small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* Barras de categoría */
+.fin-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.fin-cat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fin-cat-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12.5px;
+  color: #1e293b;
+}
+
+.fin-cat-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.fin-cat-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #f97316;
+}
+
+/* Badges de Doble Estatus (Operativo + Financiero) */
+.fin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+/* Estatus Operativo */
+.fin-badge.op-borrador { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+.fin-badge.op-solicitada { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.fin-badge.op-validacion { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+.fin-badge.op-autorizada { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.fin-badge.op-enviada { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+.fin-badge.op-parcial { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+.fin-badge.op-recibida { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+.fin-badge.op-cancelada { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+/* Estatus Financiero (CXP) */
+.fin-badge.cxp-sin { background: #f8fafc; color: #64748b; border: 1px dashed #cbd5e1; }
+.fin-badge.cxp-pendiente { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.fin-badge.cxp-proximo { background: #fffbeb; color: #b45309; border: 1px solid #fcd34d; }
+.fin-badge.cxp-vencido { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+.fin-badge.cxp-sin-venc { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+.fin-badge.cxp-parcial { background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; }
+.fin-badge.cxp-liquidado { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+
+/* Badges de tipo y moneda */
+.fin-type-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #f1f5f9;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.fin-type-pill.directo { background: #eff6ff; color: #1e40af; }
+.fin-type-pill.importacion { background: #f5f3ff; color: #6d28d9; }
+.fin-type-pill.indirecto { background: #ecfeff; color: #0e7490; }
+.fin-type-pill.odp { background: #fff7ed; color: #c2410c; }
+.fin-type-pill.extraordinaria { background: #fdf2f8; color: #be185d; }
+
+.fin-currency-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: #0f172a;
+  color: #ffffff;
+  margin-left: 4px;
+}
+
+/* Sub-pestañas */
+.fin-subtabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.fin-subtab {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  padding: 7px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fin-subtab:hover {
+  background: #f8fafc;
+}
+
+.fin-subtab.is-active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.fin-subtab .count {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.fin-subtab.is-active .count {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Comparador de proveedores */
+.fin-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.fin-compare-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  background: #ffffff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fin-compare-card.is-best {
+  border-color: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.16);
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 42%);
+}
+
+.fin-best-tag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  background: #16a34a;
+  color: #ffffff;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* Expediente de la orden (modal ancho de 4 pestañas) */
+.hub-modal-card.fin-modal-wide {
+  max-width: 960px;
+  width: 95vw;
+}
+
+.fin-exp-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.fin-exp-tab {
+  border: 1px solid transparent;
+  background: #f8fafc;
+  color: #475569;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fin-exp-tab.is-active {
+  background: #f97316;
+  color: #ffffff;
+}
+
+.fin-exp-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 768px) {
+  .fin-exp-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fin-exp-kv {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.fin-exp-kv span {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.fin-exp-kv strong {
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+/* Bitácora de movimientos */
+.fin-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fin-timeline-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 12.5px;
+}
+
+.fin-timeline-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #f97316;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+/* Formularios en modales de Finanzas */
+.fin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.fin-form-grid .full {
+  grid-column: 1 / -1;
+}
+
+.fin-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.fin-form-grid input,
+.fin-form-grid select,
+.fin-form-grid textarea {
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.fin-form-grid textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.fin-section-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 10px;
+}
+
+.fin-section-box h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* Botones pequeños en tablas */
+.fin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.fin-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fin-btn:hover {
+  background: #f1f5f9;
+}
+
+.fin-btn.primary {
+  background: #f97316;
+  border-color: #ea580c;
+  color: #ffffff;
+}
+
+.fin-btn.primary:hover {
+  background: #ea580c;
+}
+
+.fin-btn.success {
+  background: #16a34a;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.fin-btn.success:hover {
+  background: #15803d;
+}
+
+.fin-btn.danger {
+  border-color: #fca5a5;
+  color: #b91c1c;
+  background: #fff5f5;
+}
+
+.fin-btn.danger:hover {
+  background: #fee2e2;
+}
+
+.fin-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Ajustes responsivos y densidad de tablas para 1280px sin recortes */
+.inventory-page .header-actions button {
+  white-space: nowrap;
+}
+
+.inventory-page .catalog-controls {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inventory-page .catalog-card .table-wrap,
+.fin-panel .table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.inventory-page .catalog-card table th,
+.inventory-page .catalog-card table td {
+  padding: 9px 8px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.fin-panel table th,
+.fin-panel table td {
+  padding: 7px 6px;
+  font-size: 12px;
+}
+
+#fin-price-search {
+  min-width: 310px;
+  flex: 1 1 310px;
+}
+
+/* Modo impresión para Resumen financiero */
+@media print {
+  .w-sidebar,
+  .h-header,
+  .fin-filter-bar,
+  .header-actions,
+  .fin-role-banner {
+    display: none !important;
+  }
+}

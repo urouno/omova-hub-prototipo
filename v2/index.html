@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="es" dir="ltr" class="h-full font-sans antialiased">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OMOVA HUB v2 — Etapa 2 Finanzas</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23f97316'/><text x='16' y='22' text-anchor='middle' font-size='18' font-weight='bold' fill='white'>O</text></svg>">
+
+  <!-- Tipografía y hojas de estilo reales de Laravel Nova + Omova HUB -->
+  <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
+  <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/84d36df2-e079-42ef-9794-e0ae9e4ba4c1/vendor/nova/app.css?id=64677f827b92240de3a7">
+  <link rel="stylesheet" href="../css/hub-real.css?v=20261204-5">
+  <link rel="stylesheet" href="../css/prototype-tweaks.css?v=20261216-3">
+  <link rel="stylesheet" href="css/finanzas-v2.css?v=20261222-1">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body class="min-w-site bg-40 text-black min-h-full">
+  <div id="nova">
+    <div class="flex min-h-screen">
+      <!-- SIDEBAR IZQUIERDO 1:1 CON PRODUCCIÓN + BLOQUE FINANZAS (ETAPA 2) -->
+      <div class="flex-none pt-header min-h-screen w-sidebar bg-grad-sidebar px-6 relative">
+        <a href="#/finanzas/resumen" class="no-underline" onclick="HubAppV2.go('/finanzas/resumen'); return false;">
+          <div class="absolute pin-t pin-l pin-r flex items-center w-sidebar px-6 text-white bg-logo" style="height: 7rem;">
+            <img
+              src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/Logo%20Omova%2FLOGO%20OCF%20ENCABEZADO.png?alt=media&amp;token=1dd0241a-fda9-4311-a5c3-be9d5b99c986"
+              alt="OMOVA"
+              style="height: 100%; width: auto; object-fit: contain; display: block; margin: 0px auto;"
+            >
+          </div>
+        </a>
+
+        <div style="margin-top: 4rem;">
+          <!-- Panel de Control -->
+          <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-6 text-base no-underline" data-route="/dashboards/main" onclick="HubAppV2.go('/dashboards/main')">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="sidebar-icon">
+              <defs>
+                <path id="sidebar-home-b" d="M11 18v-5H9v5c0 1.1045695-.8954305 2-2 2H4c-1.1045695 0-2-.8954305-2-2v-7.5857864l-.29289322.2928932c-.39052429.3905243-1.02368927.3905243-1.41421356 0-.39052429-.3905243-.39052429-1.0236893 0-1.4142136l9-8.99999998c.39052429-.39052429 1.02368928-.39052429 1.41421358 0l9 8.99999998c.3905243.3905243.3905243 1.0236893 0 1.4142136-.3905243.3905243-1.0236893.3905243-1.4142136 0L18 10.4142136V18c0 1.1045695-.8954305 2-2 2h-3c-1.1045695 0-2-.8954305-2-2z"></path>
+              </defs>
+              <use fill="var(--sidebar-icon)" xlink:href="#sidebar-home-b"></use>
+            </svg>
+            <span class="text-white sidebar-label">Panel de Control</span>
+          </h3>
+
+          <!-- Inventario (con mejoras Etapa 2 en 5 pantallas) -->
+          <details open="open" class="inventory-navigation">
+            <summary>
+              <span>Inventario</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="inventory-navigation-chevron"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>
+            </summary>
+            <nav aria-label="Inventario" class="inventory-navigation-links">
+              <a href="#/inventario/entidades-fiscales" data-route="/inventario/entidades-fiscales" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Listados base</a>
+              <a href="#/inventario/numeros-de-parte" data-route="/inventario/numeros-de-parte" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Números de parte</a>
+              <a href="#/inventario/movimientos" data-route="/inventario/movimientos" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Movimientos</a>
+              <a href="#/inventario/carga-inicial" data-route="/inventario/carga-inicial" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Carga inicial</a>
+              <a href="#/inventario/ordenes-de-compra" data-route="/inventario/ordenes-de-compra" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Órdenes y releases</a>
+              <a href="#/inventario/recepcion-de-material" data-route="/inventario/recepcion-de-material" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Recepción de material</a>
+              <a href="#/inventario/ingresos" data-route="/inventario/ingresos" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Ingresos</a>
+              <a href="#/inventario/existencias" data-route="/inventario/existencias" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Existencias</a>
+              <a href="#/inventario/traslados" data-route="/inventario/traslados" class="inventory-navigation-link"><span class="inventory-navigation-dot"></span>Traslados</a>
+            </nav>
+          </details>
+
+          <!-- Omova Hub -->
+          <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-4 text-base no-underline" data-route="/omova-hub" onclick="HubAppV2.go('/omova-hub')">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" class="sidebar-icon">
+              <path fill="var(--sidebar-icon)" d="M10 2l7 4v8l-7 4-7-4V6l7-4zm0 2.3L5 7v6l5 2.7 5-2.7V7l-5-2.7zm-1 3.7h2v3h2.5L10 14.5 6.5 11H9V8z"></path>
+            </svg>
+            <span class="sidebar-label">Omova Hub</span>
+          </h3>
+
+          <!-- NUEVO BLOQUE HERMANO: Finanzas (Etapa 2) -->
+          <details open="open" class="finance-navigation">
+            <summary>
+              <span>Finanzas</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="finance-navigation-chevron"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>
+            </summary>
+            <nav aria-label="Finanzas" class="finance-navigation-links">
+              <a href="#/finanzas/resumen" data-route="/finanzas/resumen" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Resumen financiero</a>
+              <a href="#/finanzas/ordenes-de-pago" data-route="/finanzas/ordenes-de-pago" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Órdenes de pago y gastos</a>
+              <a href="#/finanzas/cuentas-por-pagar" data-route="/finanzas/cuentas-por-pagar" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Cuentas por pagar</a>
+              <a href="#/finanzas/precios" data-route="/finanzas/precios" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Precios y comparador</a>
+              <a href="#/finanzas/facturacion" data-route="/finanzas/facturacion" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Facturación y concil.<span class="finance-navigation-tag">2C</span></a>
+            </nav>
+          </details>
+
+          <!-- Ventas -->
+          <details class="sales-navigation">
+            <summary>
+              <span>Ventas</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="sales-navigation-chevron"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>
+            </summary>
+            <nav aria-label="Ventas" class="sales-navigation-links">
+              <a href="#/ventas/cargar" data-route="/ventas/cargar" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Cargar ventas</a>
+              <a href="#/ventas/surtido" data-route="/ventas/surtido" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Panel de surtido</a>
+              <a href="#/ventas" data-route="/ventas" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Ver ventas</a>
+              <a href="#/ventas/excepciones" data-route="/ventas/excepciones" class="sales-navigation-link"><span class="sales-navigation-dot"></span>Excepciones</a>
+            </nav>
+          </details>
+
+          <!-- Roles & Permisos (acceso rápido) -->
+          <div class="nova-resource-groups" style="margin-top: 1rem;">
+            <details class="nova-resource-group">
+              <summary><span>Roles &amp; Permisos</span><i aria-hidden="true" class="nova-resource-group-chevron"></i></summary>
+              <ul>
+                <li><a href="#/resources/roles" data-route="/resources/roles" class="no-underline text-white dim">Roles</a></li>
+                <li><a href="#/resources/permissions" data-route="/resources/permissions" class="no-underline text-white dim">Permisos</a></li>
+              </ul>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNA DERECHA (Topbar + Contenido + Footer) -->
+      <div class="content flex-1 flex flex-col min-w-0">
+        <!-- TOPBAR -->
+        <div class="flex items-center relative shadow h-header bg-white z-20 px-view" style="gap: 12px;">
+          <a href="#/finanzas/resumen" class="no-underline dim font-bold text-90 mr-2" onclick="HubAppV2.go('/finanzas/resumen'); return false;">OMOVA</a>
+          <span class="v2-stage-pill">Prototipo v2 · Etapa 2 Finanzas</span>
+
+          <div class="ml-auto v2-topbar-controls">
+            <!-- Selector interactivo de Rol (Matriz Sección 5) -->
+            <div class="v2-role-bar" title="Simula los permisos de cada rol de la matriz (Sección 5)">
+              <label for="v2-role-select">Rol:</label>
+              <select id="v2-role-select" class="v2-role-select" onchange="HubAppV2.switchRole(this.value)">
+                <option value="finanzas">Finanzas / CXP (Perla)</option>
+                <option value="direccion">Dirección (Omar)</option>
+                <option value="autorizador">Validador / Autorizador</option>
+                <option value="solicitante">Solicitante (Armando / Chaires)</option>
+                <option value="almacen">Almacén (Operador)</option>
+              </select>
+              <button type="button" class="v2-role-matrix-btn" onclick="HubAppV2.openRoleMatrix()">Matriz</button>
+            </div>
+
+            <a href="../index.html" class="v2-back-link" title="Volver al prototipo Etapa 1 sin cambios">← Prototipo Etapa 1</a>
+
+            <div class="v-popover h-9 flex items-center dropdown-right relative">
+              <button type="button" class="rounded" onclick="HubAppV2.toggleUserMenu(event)">
+                <div class="dropdown-trigger h-dropdown-trigger flex items-center cursor-pointer select-none h-9">
+                  <img src="https://secure.gravatar.com/avatar/3628b323eabcbf76e66baf61712fda51?size=512" class="rounded-full w-8 h-8 mr-2">
+                  <span id="v2-user-label" class="text-90" style="font-size:13px;font-weight:700;">Perla</span>
+                </div>
+              </button>
+              <div id="v2-user-menu" class="hub-user-popover-menu" style="display: none;">
+                <button type="button" onclick="HubAppV2.closeUserMenu(); HubAppV2.openRoleMatrix();">Ver matriz de roles y permisos</button>
+                <button type="button" onclick="HubAppV2.closeUserMenu(); FinStore.resetAll(); HubAppV2.render();">Restablecer datos v2</button>
+                <div class="hub-user-popover-divider"></div>
+                <a href="../index.html">Abrir Prototipo Etapa 1 (v1)</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONTENIDO PRINCIPAL -->
+        <div data-testid="content" class="px-view py-view mx-auto w-full flex-1">
+          <div id="hub-view-container"></div>
+
+          <p class="mt-8 text-center text-xs text-80">
+            © 2026 OMOVA · Prototipo Visual v2 (Etapa 2 Finanzas)
+            <span class="px-1">·</span>
+            Aislado de Etapa 1
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts base reutilizados (solo lectura / sin modificar la raíz) -->
+  <script src="../js/sheets-db.js?v=20261218-1"></script>
+  <script src="../js/part-picker.js?v=20261204-5"></script>
+  <script src="../js/views-hub.js?v=20261218-1"></script>
+  <script src="../js/views-inventario.js?v=20261216-3"></script>
+  <script src="../js/views-ventas.js?v=20261216-3"></script>
+
+  <!-- Scripts propios de v2 (Etapa 2 Finanzas) -->
+  <script src="js/finanzas-store.js?v=20261222-1"></script>
+  <script src="js/views-inventario-v2.js?v=20261222-1"></script>
+  <script src="js/views-finanzas.js?v=20261222-1"></script>
+  <script src="js/views-v2.js?v=20261222-1"></script>
+
+  <script>
+    (function () {
+      function currentRoute() {
+        const hash = window.location.hash.replace(/^#/, '');
+        return hash && hash.startsWith('/') ? hash : '/finanzas/resumen';
+      }
+
+      function updateNavHighlight(route) {
+        const baseRoute = route.split('?')[0];
+        document.querySelectorAll('[data-route]').forEach((el) => {
+          const target = el.getAttribute('data-route');
+          const isMatch = baseRoute === target || (target !== '/ventas' && target !== '/dashboards/main' && baseRoute.startsWith(target + '/'));
+          el.classList.toggle(
+            'is-active',
+            isMatch && (el.classList.contains('inventory-navigation-link') || el.classList.contains('sales-navigation-link') || el.classList.contains('finance-navigation-link'))
+          );
+          if (isMatch) {
+            const parentDetails = el.closest('details');
+            if (parentDetails) parentDetails.open = true;
+          }
+        });
+      }
+
+      function syncRoleUi() {
+        const role = FinStore.getRole();
+        const sel = document.getElementById('v2-role-select');
+        if (sel) sel.value = role.id;
+        const lbl = document.getElementById('v2-user-label');
+        if (lbl) lbl.textContent = role.person.split(' ')[0];
+      }
+
+      const HubAppV2 = {
+        go(route) {
+          if (window.location.hash === '#' + route) {
+            HubAppV2.render();
+          } else {
+            window.location.hash = '#' + route;
+          }
+        },
+        render() {
+          const active = document.activeElement;
+          const activeId = active && active.id ? active.id : null;
+          const selStart = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+          const selEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
+
+          syncRoleUi();
+          const route = currentRoute();
+          updateNavHighlight(route);
+          const container = document.getElementById('hub-view-container');
+          HubViews.render(route, HubDB.state, container);
+
+          if (activeId) {
+            const restored = document.getElementById(activeId);
+            if (restored && typeof restored.focus === 'function') {
+              restored.focus();
+              if (selStart !== null && typeof restored.setSelectionRange === 'function') {
+                try { restored.setSelectionRange(selStart, selEnd); } catch (e) {}
+              }
+            }
+          }
+        },
+        switchRole(roleId) {
+          FinStore.setRole(roleId);
+          HubAppV2.render();
+        },
+        toggleUserMenu(e) {
+          if (e) e.stopPropagation();
+          const menu = document.getElementById('v2-user-menu');
+          if (menu) menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+        },
+        closeUserMenu() {
+          const menu = document.getElementById('v2-user-menu');
+          if (menu) menu.style.display = 'none';
+        },
+        openRoleMatrix() {
+          const current = FinStore.getRole().id;
+          const rows = [
+            ['Crear Borrador y pasar a Solicitada', 'Sí', 'Sí', 'No', 'Sí', 'Lectura'],
+            ['Pasar a En validación y Autorizada', 'No', 'Sí', 'No', 'Sí (según tope)', 'Sí'],
+            ['Crear Release (órdenes autorizadas)', 'Sí (Armando)', 'Lectura', 'No', 'Lectura', 'Lectura'],
+            ['Recepción de material e Ingresos', 'Lectura', 'Lectura', 'Sí', 'Lectura', 'Lectura'],
+            ['Subir facturas, anticipos y pagos en CXP', 'No', 'No', 'No', 'Sí', 'Lectura'],
+            ['Gestionar Proveedores (finanzas) y Precios', 'Catálogos', 'Sí', 'No', 'Sí', 'Lectura'],
+            ['Ver Resumen financiero y exportar reportes', 'No', 'Sí', 'No', 'Sí', 'Sí']
+          ];
+          HubViews.showModal(
+            'Matriz de roles y permisos (Etapa 2 — Sección 5)',
+            `<p style="margin-top:0;font-size:12.5px;color:#475569;">Cumple la regla de separación de 3 roles en el ciclo de compra. Haz clic en cualquier rol para activarlo y probar la interfaz:</p>
+             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+               ${Object.values(FinStore.ROLES).map((r) => `<button type="button" class="fin-btn ${r.id === current ? 'primary' : ''}" onclick="HubAppV2.switchRole('${r.id}'); document.getElementById('hub-modal-root').remove();">${r.label} (${r.person})</button>`).join('')}
+             </div>
+             <div class="table-wrap">
+               <table style="width:100%;font-size:12px;">
+                 <thead>
+                   <tr>
+                     <th>ACCIÓN / PANTALLA</th>
+                     <th>Solicitante</th>
+                     <th>Validador / Autoriz.</th>
+                     <th>Almacén</th>
+                     <th>Finanzas / CXP</th>
+                     <th>Dirección</th>
+                   </tr>
+                 </thead>
+                 <tbody>
+                   ${rows.map((r) => `<tr>${r.map((c, i) => i === 0 ? `<td><strong>${c}</strong></td>` : `<td style="text-align:center;">${c}</td>`).join('')}</tr>`).join('')}
+                 </tbody>
+               </table>
+             </div>`,
+            'fin-modal-wide'
+          );
+        }
+      };
+
+      // Alias para compatibilidad con vistas delegadas de v1 (HubApp.go / HubApp.render)
+      window.HubAppV2 = HubAppV2;
+      window.HubApp = {
+        go: HubAppV2.go,
+        render: HubAppV2.render
+      };
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.v-popover')) HubAppV2.closeUserMenu();
+      });
+
+      FinStore.subscribe(() => HubAppV2.render());
+      HubDB.subscribe(() => HubAppV2.render());
+      window.addEventListener('hashchange', () => HubAppV2.render());
+
+      HubAppV2.render();
+    })();
+  </script>
+</body>
+</html>

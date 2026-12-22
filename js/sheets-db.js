@@ -1428,6 +1428,91 @@
             ]
           }
         ]
+      },
+      // Ver ventas: Receta actualizada después del surtido (Cambio 33 · ejemplo real 2000016657990461)
+      {
+        number: '2000016657990461',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 07:40`,
+        deliveryAt: `${tToday.slice(5)} · 15:00`,
+        deliveryRaw: `${tToday} 15:00`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'authorized',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        recipeFrozenAt: `${tToday.slice(5)} · 07:55`,
+        recipeChangedAfterFulfillment: true,
+        recipeChangedNote: 'El recetario agregó OMOR-009 × 1 después del surtido; se conserva la receta congelada al surtir.',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            liveRecipeAddedParts: [{ np: 'OMOR-009', qty: 1 }],
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-011', pickedQty: 1 },
+              { np: 'OMC-004', qty: 1, scanned: 1, pickedNp: 'OMC-004', pickedQty: 1 },
+              { np: 'OMA-001', qty: 5, scanned: 5, pickedNp: 'OMA-001', pickedQty: 5 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
+      },
+      // Ver ventas: Discrepancia real sin excepción (Cambios 32 y 33 · bloquea salida)
+      {
+        number: '2000016657990888',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 07:30`,
+        deliveryAt: `${tToday.slice(5)} · 15:30`,
+        deliveryRaw: `${tToday} 15:30`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'authorized',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        recipeFrozenAt: `${tToday.slice(5)} · 07:45`,
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión Cvt Nissan Sentra X-trail Jf011e + 5l Aceite',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-011', pickedQty: 1 },
+              { np: 'OMC-004', qty: 1, scanned: 1, pickedNp: 'OMC-004', pickedQty: 1 },
+              { np: 'OMA-001', qty: 5, scanned: 4, pickedNp: 'OMA-001', pickedQty: 4 },
+              { np: 'OMOR-002', qty: 1, scanned: 1, pickedNp: 'OMOR-002', pickedQty: 1 }
+            ]
+          }
+        ]
       }
     ];
 
@@ -4673,7 +4758,9 @@
     confirmFulfillment(saleId, itemsWithScans) {
       const s = state.ops.sales.find((x) => x.id === saleId);
       if (!s) return;
-      s.items = itemsWithScans;
+      // Cambio #33: congelar snapshot de la receta al confirmar surtido
+      s.items = JSON.parse(JSON.stringify(itemsWithScans || []));
+      s.recipeFrozenAt = nowIsoFull().slice(0, 16);
       s.status = 'fulfilled';
       s.pendingStock = false;
       s.reviewStatus = 'pending';
@@ -4722,14 +4809,34 @@
       notify();
     },
     exitSalesFromWarehouse(ids) {
+      const reqEnabled = !!state.requestedChangesEnabled;
+      const deducted = [];
+      const notDeducted = [];
       const errors = [];
-      ids.forEach((id) => {
-        const s = state.ops.sales.find((x) => x.id === id);
-        if (!s || s.exited || s.reviewStatus !== 'authorized') return;
-        const wh = s.full ? 'FULL' : 'AZ';
-        const allocs = [];
-        for (const it of s.items) {
-          for (const c of it.components) {
+
+      const getRealDiscrepancies = (sale) => {
+        const list = [];
+        (sale.items || []).forEach((it) => {
+          (it.components || []).forEach((c) => {
+            const expectedQty = num(c.qty);
+            const pickedQty = c.pickedQty != null ? num(c.pickedQty) : expectedQty;
+            const pickedNp = c.pickedNp || c.np;
+            const npDiff = String(pickedNp).toUpperCase() !== String(c.np || '').toUpperCase();
+            if (pickedQty !== expectedQty) {
+              list.push(`${c.np} (esperado × ${expectedQty}, surtido × ${pickedQty})`);
+            } else if (npDiff && !c.usedException) {
+              list.push(`${c.np} → ${pickedNp} (sin excepción autorizada)`);
+            }
+          });
+        });
+        return list;
+      };
+
+      const buildSaleDemands = (sale) => {
+        const demands = [];
+        const byKey = {};
+        (sale.items || []).forEach((it) => {
+          (it.components || []).forEach((c) => {
             const byActualNp = {};
             if (Array.isArray(c.pickedDetails) && c.pickedDetails.length > 0) {
               c.pickedDetails.forEach((det) => {
@@ -4738,42 +4845,175 @@
               });
             } else {
               const eff = c.pickedNp && !String(c.pickedNp).includes(',') ? c.pickedNp : c.np;
-              byActualNp[eff] = c.qty;
+              byActualNp[eff] = c.pickedQty != null ? num(c.pickedQty) : num(c.qty);
             }
             Object.keys(byActualNp).forEach((actualNp) => {
               const qNeed = byActualNp[actualNp];
-              const res = consumeFifo(actualNp, s.owner, wh, qNeed);
-              allocs.push(...res.allocations);
               const isEquiv = actualNp.toUpperCase() !== String(c.np || '').toUpperCase();
-              res.allocations.forEach((a) => {
-                addMovement({
-                  type: 'VENTA',
-                  np: actualNp,
-                  entryNumber: a.entryNumber,
-                  owner: s.owner,
-                  wh,
-                  qty: -a.qty,
-                  balanceBefore: a.balanceAfter + a.qty,
-                  balanceAfter: a.balanceAfter,
-                  origin: s.number,
-                  supplier: a.supplier,
-                  reason: isEquiv
-                    ? `Salida de almacén por venta ${s.number} (equivalencia de ${c.np})`
-                    : `Salida de almacén por venta ${s.number}`
-                });
-              });
-              if (!res.ok) errors.push(`${s.number}: falta stock de ${actualNp} en ${wh}`);
+              const k = `${actualNp}::${c.np}`;
+              if (!byKey[k]) {
+                byKey[k] = { actualNp, originalNp: c.np, qty: 0, isEquiv };
+                demands.push(byKey[k]);
+              }
+              byKey[k].qty += qNeed;
             });
+          });
+        });
+        return demands;
+      };
+
+      const getAvailableStock = (np, owner, wh) =>
+        state.ops.entries
+          .filter((e) => e.np === np && (!owner || e.owner === owner))
+          .reduce((acc, e) => acc + num(e.stock[wh]), 0);
+
+      if (reqEnabled) {
+        // Cambio #32 y #33: transacción independiente por venta + bloqueo por discrepancia real
+        ids.forEach((id) => {
+          const s = state.ops.sales.find((x) => x.id === id);
+          if (!s || s.exited) return;
+          const wh = s.full ? 'FULL' : 'AZ';
+
+          if (s.reviewStatus !== 'authorized') {
+            const msg = 'Venta no autorizada para salida de almacén.';
+            notDeducted.push({ id: s.id, number: s.number, warehouse: wh, reason: msg, parts: [] });
+            errors.push(`${s.number}: ${msg}`);
+            return;
+          }
+
+          const realDisc = getRealDiscrepancies(s);
+          if (realDisc.length > 0) {
+            const msg = 'Discrepancia real entre receta y surtido (sin excepción autorizada).';
+            notDeducted.push({ id: s.id, number: s.number, warehouse: wh, reason: msg, parts: realDisc });
+            errors.push(`${s.number}: ${msg}`);
+            return;
+          }
+
+          const demands = buildSaleDemands(s);
+          const totalsByNp = {};
+          demands.forEach((d) => { totalsByNp[d.actualNp] = (totalsByNp[d.actualNp] || 0) + d.qty; });
+
+          const missingParts = [];
+          Object.keys(totalsByNp).forEach((np) => {
+            const need = totalsByNp[np];
+            const avail = getAvailableStock(np, s.owner, wh);
+            if (avail < need) {
+              missingParts.push(`${np} (requiere ${need}, disponible ${avail} en ${wh})`);
+            }
+          });
+
+          if (missingParts.length > 0) {
+            const msg = `Falta de existencias en almacén ${wh}.`;
+            notDeducted.push({ id: s.id, number: s.number, warehouse: wh, reason: msg, parts: missingParts });
+            errors.push(`${s.number}: ${msg} ${missingParts.join(', ')}`);
+            return;
+          }
+
+          const allocs = [];
+          demands.forEach((d) => {
+            const res = consumeFifo(d.actualNp, s.owner, wh, d.qty);
+            allocs.push(...res.allocations);
+            res.allocations.forEach((a) => {
+              addMovement({
+                type: 'VENTA',
+                np: d.actualNp,
+                entryNumber: a.entryNumber,
+                owner: s.owner,
+                wh,
+                qty: -a.qty,
+                balanceBefore: a.balanceAfter + a.qty,
+                balanceAfter: a.balanceAfter,
+                origin: s.number,
+                supplier: a.supplier,
+                reason: d.isEquiv
+                  ? `Salida de almacén por venta ${s.number} (equivalencia de ${d.originalNp})`
+                  : `Salida de almacén por venta ${s.number}`
+              });
+            });
+          });
+
+          s.exited = true;
+          s.exitedAt = nowIsoFull().slice(0, 16);
+          s.exitedWarehouse = wh;
+          s.allocations = allocs;
+          deducted.push({
+            id: s.id,
+            number: s.number,
+            warehouse: wh,
+            parts: demands.map((d) => ({
+              np: d.actualNp,
+              qty: d.qty,
+              isEquiv: d.isEquiv,
+              originalNp: d.originalNp
+            }))
+          });
+        });
+
+        if (deducted.length > 0) {
+          saveOps();
+          notify();
+        }
+        return { deducted, notDeducted, errors };
+      }
+
+      // Modo actual en línea (apagado): transacción todo-o-nada
+      const candidates = ids
+        .map((id) => state.ops.sales.find((x) => x.id === id))
+        .filter((s) => s && !s.exited && s.reviewStatus === 'authorized');
+
+      for (const s of candidates) {
+        const wh = s.full ? 'FULL' : 'AZ';
+        const demands = buildSaleDemands(s);
+        const totalsByNp = {};
+        demands.forEach((d) => { totalsByNp[d.actualNp] = (totalsByNp[d.actualNp] || 0) + d.qty; });
+        for (const np of Object.keys(totalsByNp)) {
+          const avail = getAvailableStock(np, s.owner, wh);
+          if (avail < totalsByNp[np]) {
+            errors.push(`Error en el lote: ${s.number} no tiene stock suficiente de ${np} en ${wh}. Se canceló la salida completa.`);
+            return { deducted, notDeducted, errors };
           }
         }
+      }
+
+      candidates.forEach((s) => {
+        const wh = s.full ? 'FULL' : 'AZ';
+        const demands = buildSaleDemands(s);
+        const allocs = [];
+        demands.forEach((d) => {
+          const res = consumeFifo(d.actualNp, s.owner, wh, d.qty);
+          allocs.push(...res.allocations);
+          res.allocations.forEach((a) => {
+            addMovement({
+              type: 'VENTA',
+              np: d.actualNp,
+              entryNumber: a.entryNumber,
+              owner: s.owner,
+              wh,
+              qty: -a.qty,
+              balanceBefore: a.balanceAfter + a.qty,
+              balanceAfter: a.balanceAfter,
+              origin: s.number,
+              supplier: a.supplier,
+              reason: d.isEquiv
+                ? `Salida de almacén por venta ${s.number} (equivalencia de ${d.originalNp})`
+                : `Salida de almacén por venta ${s.number}`
+            });
+          });
+        });
         s.exited = true;
         s.exitedAt = nowIsoFull().slice(0, 16);
         s.exitedWarehouse = wh;
         s.allocations = allocs;
+        deducted.push({
+          id: s.id,
+          number: s.number,
+          warehouse: wh,
+          parts: demands.map((d) => ({ np: d.actualNp, qty: d.qty, isEquiv: d.isEquiv, originalNp: d.originalNp }))
+        });
       });
       saveOps();
       notify();
-      return errors;
+      return { deducted, notDeducted, errors };
     },
     returnSale(saleId, reason) {
       const s = state.ops.sales.find((x) => x.id === saleId);

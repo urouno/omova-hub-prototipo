@@ -232,11 +232,15 @@ h3.router-link-exact-active {
   width: 100%;
 }
 
-/* Evitar que ID VENTA (16+ dígitos) se solape o corte con CANAL en Ver ventas */
+/* Cambio #31: Evitar que ID VENTA (16+ dígitos) se solape o corte con CANAL en Ver ventas */
 .sales-page .review-table th:nth-child(2) {
   width: 180px !important;
 }
 .sales-page .review-sale-id {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
 }
@@ -1055,11 +1059,11 @@ body.min-w-site {
 
 .sales-page .review-table {
   width: 100%;
-  min-width: 1020px;
+  min-width: 1260px;
 }
 
 .sales-page .review-table th:nth-child(2) {
-  width: 155px !important;
+  width: 180px !important;
 }
 
 .sales-page .review-table th:nth-child(3) {
@@ -1067,20 +1071,20 @@ body.min-w-site {
 }
 
 .sales-page .review-table th:nth-child(4) {
-  width: 215px !important;
+  width: 225px !important;
 }
 
 .sales-page .review-table th:nth-child(5),
 .sales-page .review-table th:nth-child(6) {
-  width: 150px !important;
+  width: 170px !important;
 }
 
 .sales-page .review-table th:nth-child(7) {
-  width: 118px !important;
+  width: 125px !important;
 }
 
 .sales-page .review-table th:nth-child(8) {
-  width: 175px !important;
+  width: 195px !important;
 }
 
 .inventory-page .row-actions {
@@ -1495,3 +1499,149 @@ details[open] > summary .hub-change-chevron {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* Cambio #32: Pop-up de resumen de salida de almacén */
+.warehouse-exit-summary-modal {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);
+  width: 100%;
+  max-width: 640px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+}
+
+.warehouse-exit-summary-modal h2 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+
+.warehouse-exit-summary-sub {
+  margin: 0 0 14px;
+  font-size: 0.88rem;
+  color: #475569;
+}
+
+.warehouse-exit-section {
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.warehouse-exit-section.is-ok {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.warehouse-exit-section.is-fail {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.warehouse-exit-section h3 {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.warehouse-exit-section.is-ok h3 {
+  color: #166534;
+}
+
+.warehouse-exit-section.is-fail h3 {
+  color: #991b1b;
+}
+
+.warehouse-exit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.warehouse-exit-item {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.warehouse-exit-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.warehouse-exit-item-parts {
+  margin-top: 4px;
+  color: #334155;
+  font-size: 0.82rem;
+}
+
+.warehouse-exit-item-reason {
+  margin-top: 3px;
+  color: #b91c1c;
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+/* Cambio #33: Mismatch rojo en tabla y Ver detalle + aviso receta congelada */
+.sales-page .review-component-group span.mismatch,
+.sales-page .review-detail-columns article span.mismatch {
+  color: #b91c1c !important;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-weight: 700;
+  display: inline-block;
+  margin: 1px 0;
+}
+
+.sales-page .review-match.is-mismatch {
+  background: #fef2f2 !important;
+  border: 1px solid #fca5a5 !important;
+  color: #991b1b !important;
+}
+
+.sales-page .review-match.is-mismatch strong {
+  color: #991b1b !important;
+}
+
+.sales-page .recipe-changed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.sales-page .discrepancy-block-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+

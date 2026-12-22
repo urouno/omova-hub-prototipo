@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (30)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (33)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -472,7 +472,10 @@
           { id: 'D9', change: 29, q: '¿Las resinas y catalizadores necesitan gramos con decimales (ej. 28.125 g)?', ctx: 'Hoy Omova HUB guarda existencias, entradas, órdenes y traslados en números enteros. Aceptar decimales implica cambiar todo el inventario a decimales (más trabajo y más regresión). Con gramos enteros, 28.125 g se capturaría como 28 g.', options: ['Sí, hasta 3 decimales', 'No, gramos enteros alcanzan'] },
           { id: 'D10', change: 29, q: 'El Largo y el Alto de la fibra (columnas Año_Inicio y Año_Final), ¿pueden llevar decimales (ej. 25.5 cm)?', ctx: 'Hoy esas columnas guardan años (números enteros). Si siempre son centímetros enteros, no hay que cambiar la base de datos.', options: ['Siempre centímetros enteros', 'Pueden llevar decimales'] },
           { id: 'D11', change: 29, q: 'Las órdenes, releases y entradas de fibra y resina, ¿se capturan directamente en cm³ y gramos?', ctx: 'Ej. un rollo de 100 × 150 cm se recibiría como 15,000 cm³ de OCF-001, y su costo sería por cm³. Si se compran por rollo o por kilo, habría que convertir al recibir.', options: ['Sí, en cm³ y gramos', 'Se compran por rollo / kilo y hay que convertir'] },
-          { id: 'D12', change: 29, q: '¿Quién da de alta los 21 números de parte OCF?', ctx: 'Se pueden cargar con el XLSX de Números de parte que ya existe (columna UNIDAD = CM3, GR o PZA), o los dejo cargados al publicar el cambio.', options: ['Dejarlos cargados al publicar', 'Los cargamos nosotros con el XLSX'] }
+          { id: 'D12', change: 29, q: '¿Quién da de alta los 21 números de parte OCF?', ctx: 'Se pueden cargar con el XLSX de Números de parte que ya existe (columna UNIDAD = CM3, GR o PZA), o los dejo cargados al publicar el cambio.', options: ['Dejarlos cargados al publicar', 'Los cargamos nosotros con el XLSX'] },
+          { id: 'D13.1', change: 29, q: '¿En qué unidad capturan las órdenes de compra, releases y entradas de fibra y resina?', ctx: 'Fibra en rollo se compra por m², chopped y resinas por kg, y el inventario vive en cm² y g enteros (1 m² = 10,000 cm², 1 kg = 1,000 g).', options: ['a) En m² y kg, como compran; el sistema convierte al registrar la entrada', 'b) Directo en cm² y g; la equivalencia solo como ayuda'] },
+          { id: 'D13.2', change: 29, q: '¿Las cantidades de compra pueden llevar decimales (ej. 2.5 m² o 1.25 kg)?', ctx: 'Hoy órdenes, releases y entradas solo aceptan enteros. Al convertir a cm² y g el inventario sigue en enteros.', options: ['Sí, permitir decimales (hasta 2 o 3)', 'No, solo enteros'] },
+          { id: 'D13.3', change: 29, q: '¿El costo unitario neto (MXN) se captura por m² o kg, o por cm² o g?', ctx: 'Hoy el costo se guarda con 2 decimales y un cm² (~$0.0009) quedaría en $0.00. Por m² o kg, el sistema calcula el costo por cm² o g con más decimales.', options: ['Por m² o kg (y el sistema calcula por cm² o g con 6 decimales)', 'Por cm² o g directamente'] }
         ],
         defaultClientAnswers: {
           D1: { option: 'Dejarlo así: incluye las ya impresas y uso el filtro Sin imprimir' },
@@ -501,6 +504,18 @@
           D12: {
             option: 'Los cargamos nosotros con el XLSX',
             note: 'Ya se cargaron 31 números de parte OCF en Omova HUB (CFF-001 a CFF-020 en PZA; OCF-001 a OCF-005 y OCF-008 a OCF-011; OCF-006 CHOPPED y OCF-007 CHOPPED DIAMOND). Se actualizarán las unidades de M LINEAL → CM3/CM2 y KILOS → GR para alinearlas con las recetas.'
+          },
+          'D13.1': {
+            option: 'a) En m² y kg, como compran; el sistema convierte al registrar la entrada',
+            note: 'Convertir automáticamente a cm²/cm³ (× 10,000) y g (× 1,000) enteros al registrar la entrada, mostrando la equivalencia como vista previa antes de guardar.'
+          },
+          'D13.2': {
+            option: 'Sí, permitir decimales (hasta 2 o 3)',
+            note: 'En órdenes de compra, releases y entradas de estas partes (ej. 2.5 m² o 1.25 kg); el inventario final sigue en enteros.'
+          },
+          'D13.3': {
+            option: 'Por m² o kg (y el sistema calcula por cm² o g con 6 decimales)',
+            note: 'Capturar y editar costos en OC por m² o kg igual que en factura; el sistema calcula y guarda el costo unitario interno por cm²/g con 6 decimales para evitar redondeo a $0.00.'
           }
         },
         getClientAnswers() {
@@ -556,7 +571,7 @@
                 <button type="button" class="hub-btn-sm primary" onclick="event.preventDefault(); event.stopPropagation(); HubApp.copyClientAnswers(this)">Copiar respuestas</button>
               </summary>
               <div class="hub-questions-body">
-                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026) y D8–D12 (17 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
+                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026) y D13 (22 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
                 <div style="display:grid;gap:8px;">${items}</div>
               </div>
             </details>`;
@@ -629,7 +644,7 @@
             return tmp.innerHTML;
           };
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (30)',
+            'Cambios solicitados al desarrollador (33)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -899,7 +914,7 @@
                    <li><strong>Números de parte:</strong> 21 claves OCF por dar de alta y nuevas unidades <code>CM3</code> y <code>GR</code> (junto a <code>PZA</code>).</li>
                  </ul>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(partes A y B publicadas en línea el 22 de diciembre de 2026 · la parte C espera la duda D13)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(partes A y B publicadas en línea el 22 de diciembre de 2026 · D13 confirmada el 22 de diciembre de 2026 para la parte C)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Hoy la carga de Omova Hub solo reconoce <em>Fibra de carbono</em>: las 7 categorías OCF marcarían error (piden transmisión, marca, modelo y años), y <code>RESINA</code> no se reconoce. Se agregan con sus reglas: O = Tejido / Tipo de resina, P = Color, Q × R = Largo × Alto en cm.</li>
                      <li>Los años se validan entre 1950 y 2100 y Año_Inicio ≤ Año_Final; en OCF se cambia por Largo y Alto &gt; 0 y el aviso <em>Largo × Alto ≠ cm³</em>.</li>
@@ -921,14 +936,13 @@
                      <li><strong>Antes de vender OCF:</strong> actualicen la unidad de las 31 claves OCF a <code>CM3</code>/<code>CM2</code> y <code>GR</code>; con esa unidad el sistema sabe que se surten con un solo escaneo.</li>
                    </ul>
                  </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Duda pendiente D13 · parte C (compras y recepción)</strong> <span style="color:#92400e;">(por confirmar)</span>
-                   <p style="margin:4px 0 0;">Fibra en rollo se compra por <code>m²</code>, chopped y resinas por <code>kg</code>, e inventario vive en <code>cm²</code> y <code>g</code> enteros (<code>1 m² = 10,000 cm²</code>, <code>1 kg = 1,000 g</code>). Para programar la conversión:</p>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D13 confirmada (22 de diciembre de 2026) · parte C (compras y recepción)</strong>
+                   <p style="margin:4px 0 0;">Confirmada la <strong>opción a), con decimales y costo unitario neto por <code>m²</code> o <code>kg</code></strong>:</p>
                    <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>D13.1:</strong> ¿En qué unidad capturan órdenes de compra, releases y entradas de estas partes? <strong>a)</strong> en <code>m²</code> y <code>kg</code>, como compran, y el sistema convierte al registrar la entrada (2.5 m² → 25,000 cm²); <strong>b)</strong> directo en <code>cm²</code> y <code>g</code>, con la equivalencia solo como ayuda.</li>
-                     <li><strong>D13.2:</strong> ¿Las cantidades de compra pueden llevar decimales (2.5 m², 1.25 kg)? Hoy solo se aceptan enteros.</li>
-                     <li><strong>D13.3:</strong> ¿El costo unitario neto (MXN) se captura por <code>m²</code> o <code>kg</code>, o por <code>cm²</code> o <code>g</code>? Hoy se guarda con 2 decimales y un cm² (~$0.0009) quedaría en $0.00. Por m² o kg, el sistema calcula el costo por cm² o g con más decimales.</li>
-                     <li><strong>Recomendación:</strong> opción a), con decimales y costo por m² o kg. Mientras tanto, las entradas se pueden capturar directo en <code>cm²</code> y <code>g</code> enteros.</li>
+                     <li><strong>D13.1 confirmada:</strong> opción <strong>a)</strong> — capturar órdenes de compra, releases y entradas en <code>m²</code> (fibra en rollo) y <code>kg</code> (chopped y resinas); el sistema convierte automáticamente a <code>cm²</code>/<code>cm³</code> (<code>× 10,000</code>) y <code>g</code> (<code>× 1,000</code>) enteros al registrar la entrada, mostrando la equivalencia como vista previa antes de guardar.</li>
+                     <li><strong>D13.2 confirmada:</strong> <strong>sí, permitir decimales</strong> (hasta 2 o 3, ej. <code>2.5 m²</code> o <code>1.25 kg</code>) en compras, releases y entradas de estas partes; el inventario final sigue en enteros.</li>
+                     <li><strong>D13.3 confirmada:</strong> capturar el <strong>costo unitario neto (MXN) por <code>m²</code> o <code>kg</code></strong> (igual que en factura y al editar costos en la OC), y calcular/guardar el costo interno por <code>cm²</code>/<code>g</code> con 6 decimales para evitar redondeo a <code>$0.00</code>.</li>
                    </ul>
                  </div>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
@@ -940,7 +954,7 @@
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">30. Cantidades separadas por coma emparejadas con los códigos en el importador de Omova Hub</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Permitir que en un mismo slot del recetario (columna de código + columna de cantidad), cuando hay varios códigos separados por coma y varias cantidades separadas por coma, el importador de <em>Omova Hub</em> las <strong>empareje 1 a 1 por posición</strong>.</p>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Permitir que en un mismo slot del recetario (columna de código + columna de cantidad), cuando hay varios códigos separados por coma y varias cantidades separados por coma, el importador de <em>Omova Hub</em> las <strong>empareje 1 a 1 por posición</strong>.</p>
                  <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
                    <li><strong>Ejemplo:</strong> código <code>OMAC-MTL-DCT,OMAC-MTL-MHF</code> + cantidad <code>3, 1</code> debe guardar <strong><code>3</code></strong> para <code>OMAC-MTL-DCT</code> y <strong><code>1</code></strong> para <code>OMAC-MTL-MHF</code> (ignorando espacios alrededor de las comas).</li>
                    <li><strong>Compatibilidad:</strong> si hay varios códigos separados por coma y una sola cantidad (ej. <code>2</code>), esa única cantidad sigue aplicando a todos los códigos del slot como hasta hoy.</li>
@@ -949,6 +963,43 @@
                  <p style="margin:6px 0 0;font-size:0.86rem;color:#15803d;"><strong>Publicado en línea el 22 de diciembre de 2026.</strong> También se lee igual la columna RECETA (<code>OMAC-MTL-DCT,OMAC-MTL-MHF, 3, 1</code>).</p>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/omova-hub'); HubViewsHub.selectRowByIdOmova('KFT-0030');">Ver ejemplo en Omova Hub (KFT-0030)</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">31. Ampliar la columna <code>ID VENTA</code> en Ver Ventas para que no se tape con <code>CANAL</code></strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la columna <code>ID VENTA</code> tiene un ancho fijo demasiado angosto (<code>105px</code>), por lo que los IDs de 16 dígitos (~<code>134px</code>) se desbordan hacia la derecha y quedan tapados debajo de la etiqueta de <code>CANAL</code>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>En el CSS de <em>Ver Ventas</em> (<code>.sales-page .review-table</code>): aumentar el ancho de <code>ID VENTA</code> (<code>th:nth-child(2)</code>) de <code>105px</code> a <code>180px</code> y ajustar el <code>min-width</code> total de la tabla (de <code>1180px</code> a <code>1260px</code>).</li>
+                   <li>Agregar protección en <code>.review-sale-id</code> (<code>max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;</code>) para que ningún ID largo vuelva a invadir la columna vecina.</li>
+                   <li>Confirmar que la columna fija <code>REVISIÓN</code> a la derecha no se encime sobre <code>LO QUE SE SURTIÓ</code> / <code>FECHA Y HORA</code> en pantallas medianas.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar en Ver ventas</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">32. Procesar descuentos de ventas de forma independiente y mostrar pop-up de resumen</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> al marcar salida de varias ventas juntas, si una sola falla (por falta de existencias u otro error), el servidor cancela todo el lote y no descuenta las que sí se podían. Además, solo sale un aviso temporal de 5 segundos sin detallar qué salió y qué no.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Servidor (<code>POST /nova-vendor/sales/reviews/warehouse-exit</code>):</strong> procesar cada venta en su propia transacción independiente (una por una) en lugar de todo-o-nada, devolviendo dos listas separadas: <strong>Descontadas</strong> (ID + números de parte y cantidades) y <strong>No descontadas</strong> (ID + motivo exacto + números de parte que impidieron la salida).</li>
+                   <li><strong>Pantalla (<code>markWarehouseExit</code>):</strong> reemplazar la notificación temporal de 5 segundos (<code>showToast</code>) por un <strong>pop-up (modal) de resumen</strong> que permanezca abierto hasta que el usuario lo cierre (aplica tanto para 1 venta como para 10+).</li>
+                   <li>Mostrar dos secciones claras dentro del pop-up (<strong>Ventas descontadas</strong> y <strong>Ventas no descontadas</strong>) y refrescar la tabla automáticamente siempre que al menos una venta se haya descontado.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar pop-up en Ver ventas</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">33. Congelar la receta al surtir y bloquear salidas con discrepancia real</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> las ventas ya surtidas se comparan contra la receta "en vivo". Si se actualiza el recetario días después (como ocurrió con la venta <code>2000016657990461</code> el 18 dic tras surtirse el 15 dic), aparecen piezas nuevas en <code>0x</code> y en rojo como error de escaneo. Además, el sistema permite autorizar y descontar ventas con discrepancia real (<code>has_discrepancy: true</code>).</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Congelar la receta (snapshot):</strong> al cargar o confirmar el surtido de una venta, guardar copia fija de los componentes y cantidades vigentes. Futuras actualizaciones del recetario solo aplican a ventas nuevas, nunca alteran retrospectivamente ventas ya surtidas.</li>
+                   <li><strong>Aviso claro si la receta cambió antes de salir:</strong> mostrar etiqueta explícita (ej. <code>Receta modificada después del surtido</code>) en lugar de mostrar <code>0x</code> en rojo como error de escaneo.</li>
+                   <li><strong>Bloquear salida con discrepancia real:</strong> impedir descontar (tanto en pantalla <code>canMarkWarehouseExit</code> como en el servidor <code>POST /nova-vendor/sales/reviews/warehouse-exit</code>) cualquier venta con <code>has_discrepancy: true</code> o <code>matches: false</code>, salvo que tenga una excepción explícita autorizada.</li>
+                   <li><strong>Consistencia visual en Ver detalle:</strong> marcar también en rojo (<code>class="mismatch"</code>) los componentes con diferencia en el modal <em>Ver detalle</em>, igual que en la tabla principal.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar ejemplos en Ver ventas</button>
                  </div>
                </div>
              </div>

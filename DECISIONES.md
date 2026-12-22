@@ -109,7 +109,7 @@ Las dudas también están en el prototipo (**ⓘ Ver → Dudas para confirmar an
 
 # Cambio 29 · Fibra y Resina (OCF) — revisión contra Omova HUB
 
-Revisado el 17 de diciembre de 2026. **Partes A y B publicadas en línea el 22 de diciembre de 2026**; la parte C (compras y recepción en m² y kg) espera la duda D13.
+Revisado el 17 de diciembre de 2026. **Partes A y B publicadas en línea el 22 de diciembre de 2026**; la parte C (compras y recepción en m² y kg) tiene **D13 confirmada el 22 de diciembre de 2026** (lista para implementar).
 
 ## Qué hay hoy en Omova HUB
 
@@ -153,17 +153,17 @@ Revisado el 17 de diciembre de 2026. **Partes A y B publicadas en línea el 22 d
 
 **Importante antes de vender OCF:** el sistema decide si una parte se surte con un solo escaneo por la **unidad del número de parte**. Actualicen las unidades de las 31 claves OCF a `CM3`/`CM2` y `GR` (D12). Las partes `OCF-###` y los 6 códigos cortos sin unidad también se tratan así.
 
-## Duda pendiente D13 · captura de fibra y resina al comprar y recibir
+## Duda confirmada D13 (22 de diciembre de 2026) · captura de fibra y resina al comprar y recibir
 
-Ya confirmaron que la fibra en rollo se compra por **m²**, que la fibra chopped y las resinas se compran por **kg**, y que en inventario se manejan en **cm² y gramos enteros** (`1 m² = 10,000 cm²` y `1 kg = 1,000 g`). Para programar la conversión necesitamos saber:
+Confirmada la **opción a), con decimales y costo unitario neto por `m²` o `kg`**. La fibra en rollo se compra por **`m²`**, la fibra chopped y las resinas por **`kg`**, y el inventario vive en **`cm²` y `g` enteros** (`1 m² = 10,000 cm²` y `1 kg = 1,000 g`):
 
-| # | Duda | Opciones / por qué importa |
-|---|---|---|
-| D13.1 | ¿En qué unidad capturan las órdenes de compra, los releases y las entradas de estas partes? | **a)** En m² y kg, como compran; el sistema convierte a cm² y g al registrar la entrada (ej. 2.5 m² → 25,000 cm²). **b)** Directo en cm² y g; el sistema solo muestra la equivalencia como ayuda (ej. "25,000 cm² = 2.5 m²"). |
-| D13.2 | ¿Las cantidades de compra pueden llevar decimales (ej. 2.5 m² o 1.25 kg)? | Hoy órdenes, releases y entradas solo aceptan enteros. |
-| D13.3 | ¿El costo unitario neto (MXN) lo capturan por m² o kg, o por cm² o g? | Hoy el costo se guarda con 2 decimales. Un cm² cuesta alrededor de $0.0009, así que se guardaría como $0.00. Si lo capturan por m² o kg, el sistema calcula el costo por cm² o g y lo guarda con más decimales. |
+| # | Duda | Respuesta confirmada | Notas / detalle operativo |
+|---|---|---|---|
+| D13.1 | ¿En qué unidad capturan las órdenes de compra, los releases y las entradas de estas partes? | **a) En `m²` y `kg`, como compran** | El sistema convierte automáticamente a `cm²`/`cm³` (`× 10,000`) y `g` (`× 1,000`) enteros al registrar la entrada (ej. `2.5 m² → 25,000 cm²`, `1.25 kg → 1,250 g`), mostrando la equivalencia como vista previa antes de guardar. |
+| D13.2 | ¿Las cantidades de compra pueden llevar decimales (ej. `2.5 m²` o `1.25 kg`)? | **Sí, permitir decimales (hasta 2 o 3)** | En órdenes de compra, releases y entradas de estas partes se admiten decimales; al convertir al inventario, el resultado final se guarda en enteros (`cm²`/`cm³` y `g`). |
+| D13.3 | ¿El costo unitario neto (MXN) lo capturan por `m²` o `kg`, o por `cm²` o `g`? | **Por `m²` o `kg` (igual que en factura)** | También al editar costos en la OC se edita por `m²` o `kg`. El sistema calcula y guarda el costo unitario interno por `cm²`/`g` con 6 decimales para evitar que se redondee a `$0.00`. |
 
-Nuestra recomendación es **a)**, con decimales y el costo por m² o kg, pero confírmenlo ustedes. Mientras tanto, las entradas de estas partes se pueden capturar directo en cm² y g enteros.
+Mientras se publica la parte C, las entradas de estas partes se pueden capturar directo en `cm²` y `g` enteros.
 
 # Cambio 30 · Cantidades separadas por coma emparejadas con los códigos
 

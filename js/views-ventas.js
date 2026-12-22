@@ -708,31 +708,46 @@
             const first = s.items[0] || {};
             const isCancelled = s.status === 'cancelled';
 
+            const compMismatch = (c) => {
+              const expQ = Number(c.qty || 0);
+              const pickQ = c.pickedQty != null ? Number(c.pickedQty) : expQ;
+              const pickNp = c.pickedNp || c.np;
+              const npDiff = String(pickNp).toUpperCase() !== String(c.np || '').toUpperCase();
+              return pickQ !== expQ || (npDiff && !c.usedException);
+            };
+            const hasRealDiscrepancy = !isCancelled && (s.items || []).some((it) => (it.components || []).some(compMismatch));
+
             const expectedHtml = s.items
-              .map(
-                (it) => `<div class="review-component-group">
+              .map((it) => {
+                const extraLive = !reqEnabled && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
+                return `<div class="review-component-group">
                   <small>${esc(it.idOmova)}${it.recipeModified ? ' (ajustada)' : ''}</small>
                   ${it.components.map((c) => `<span>${esc(c.np)} <i>× ${c.qty}</i></span>`).join('')}
-                </div>`
-              )
+                  ${extraLive.map((p) => `<span>${esc(p.np)} <i>× ${p.qty}</i></span>`).join('')}
+                </div>`;
+              })
               .join('');
 
             const pickedHtml = isCancelled
               ? '<span class="cancelled-fulfillment">Sin surtir</span>'
               : s.items
-                  .map(
-                    (it) => `<div class="review-component-group">
+                  .map((it) => {
+                    const extraLive = !reqEnabled && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
+                    return `<div class="review-component-group">
                       <small>${esc(it.idOmova)}</small>
                       ${it.components
-                        .map(
-                          (c) => `<span>
-                            ${esc(c.pickedNp || c.np)} <i>× ${c.pickedQty || c.qty}</i>
+                        .map((c) => {
+                          const isMis = compMismatch(c);
+                          const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
+                          return `<span${isMis ? ' class="mismatch"' : ''}>
+                            ${esc(c.pickedNp || c.np)} <i>× ${pickQ}</i>
                             ${c.usedException ? ` <b class="exc-badge-inline" title="${esc(c.exceptionNote || 'Regla de excepción aplicada')}">⇄ Excepción</b>` : ''}
-                          </span>`
-                        )
+                          </span>`;
+                        })
                         .join('')}
-                    </div>`
-                  )
+                      ${extraLive.map((p) => `<span class="mismatch">${esc(p.np)} <i>× 0</i></span>`).join('')}
+                    </div>`;
+                  })
                   .join('');
 
             let decisionHtml = '';
@@ -766,6 +781,7 @@
                   <button type="button" class="${s.reviewStatus === 'authorized' ? 'active' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized')">⊙ Sí</button>
                   <button type="button" class="rejected ${s.reviewStatus === 'rejected' ? 'active' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected')">× No</button>
                 </div>
+                ${reqEnabled && hasRealDiscrepancy ? '<span class="discrepancy-block-badge">⚠ Discrepancia · salida bloqueada</span>' : ''}
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                   <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
                   ${deleteBtnHtml}
@@ -777,16 +793,19 @@
             }
 
             const fullBadge = reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : '';
+            const recipeChangedBadge = reqEnabled && s.recipeChangedAfterFulfillment && !s.exited
+              ? `<span class="recipe-changed-badge" title="${esc(s.recipeChangedNote || 'Se conserva la receta congelada al surtir.')}">↺ Receta modificada después del surtido</span>`
+              : '';
 
             return `<tr class="${isSel ? 'is-selected' : ''} ${isCancelled ? 'reported-cancelled' : ''}">
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || s.exited ? 'disabled' : ''} onchange="HubViewsVentas.toggleReview(${s.id}, this.checked)"></td>
-              <td><button type="button" class="review-sale-id" onclick="HubViewsVentas.openDrawer(${s.id})"><strong>${esc(s.number)}</strong></button></td>
+              <td><button type="button" class="review-sale-id" title="${esc(s.number)}" onclick="HubViewsVentas.openDrawer(${s.id})"><strong>${esc(s.number)}</strong></button></td>
               <td>
                 <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
                   <span class="review-channel ${channelBadgeClass(s.channel)}">${esc(channelDisplayName(s.channel))}</span>${fullBadge}
                 </div>
               </td>
-              <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}</td>
+              <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}${recipeChangedBadge}</td>
               <td>${expectedHtml}</td>
               <td>${pickedHtml}</td>
               <td>${esc(s.loadedAt)}</td>
@@ -1076,6 +1095,15 @@
     if (!salesState.drawerSaleId) return '';
     const s = (db.derived.sales || []).find((x) => x.id === salesState.drawerSaleId);
     if (!s) return '';
+    const reqEnabled = !!db.requestedChangesEnabled;
+
+    const compMismatch = (c) => {
+      const expQ = Number(c.qty || 0);
+      const pickQ = c.pickedQty != null ? Number(c.pickedQty) : expQ;
+      const pickNp = c.pickedNp || c.np;
+      const npDiff = String(pickNp).toUpperCase() !== String(c.np || '').toUpperCase();
+      return pickQ !== expQ || (npDiff && !c.usedException);
+    };
 
     return `
       <div class="review-drawer-backdrop" onclick="if(event.target===this) HubViewsVentas.closeDrawer()">
@@ -1087,29 +1115,44 @@
           <div class="review-drawer-content">
             ${s.items
               .map((it) => {
-                const excComps = (it.components || []).filter((c) => c.usedException || (c.pickedNp && c.pickedNp !== c.np));
-                const showExcBanner = !!db.requestedChangesEnabled && excComps.length > 0;
+                const extraLive = !reqEnabled && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
+                const excComps = (it.components || []).filter((c) => c.usedException);
+                const misComps = (it.components || []).filter(compMismatch);
+                const hasMismatch = misComps.length > 0 || extraLive.length > 0;
+                const showExcBanner = reqEnabled && !hasMismatch && excComps.length > 0;
                 const excSummary = excComps
                   .map((c) => `${c.np} → ${c.pickedNp || c.np}${c.exceptionNote ? ` (${c.exceptionNote})` : ''}`)
                   .join('; ');
                 return `<div class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
-                  <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span>${db.requestedChangesEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : ''} · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
+                  <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : ''} · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
+                  ${reqEnabled && s.recipeChangedAfterFulfillment
+                    ? `<div style="margin:6px 0 10px;"><span class="recipe-changed-badge">↺ Receta modificada después del surtido</span><div style="font-size:0.8rem;color:#92400e;margin-top:4px;">${esc(s.recipeChangedNote || 'Se conserva la copia congelada de la receta al momento del surtido.')}</div></div>`
+                    : ''}
                   <div class="review-detail-columns">
                     <article>
                       <h4>RECETA (ESPERADO)</h4>
                       ${it.components.map((c) => `<span>${esc(c.np)} <i>× ${c.qty}</i></span>`).join('')}
+                      ${extraLive.map((p) => `<span>${esc(p.np)} <i>× ${p.qty}</i></span>`).join('')}
                     </article>
                     <article>
                       <h4>LO QUE SE SURTIÓ</h4>
                       ${it.components
-                        .map(
-                          (c) => `<span>${esc(c.pickedNp || c.np)} <i>× ${c.pickedQty || c.qty}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`
-                        )
+                        .map((c) => {
+                          const isMis = compMismatch(c);
+                          const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
+                          return `<span${reqEnabled && isMis ? ' class="mismatch"' : ''}>${esc(c.pickedNp || c.np)} <i>× ${pickQ}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`;
+                        })
                         .join('')}
+                      ${extraLive.map((p) => `<span class="mismatch">${esc(p.np)} <i>× 0</i></span>`).join('')}
                     </article>
                   </div>
-                  ${showExcBanner
+                  ${hasMismatch
+                    ? `<div class="review-match is-mismatch" style="min-height:auto;margin-top:14px;">
+                        <strong>⚠ Discrepancia entre receta y surtido</strong>
+                        <span>${reqEnabled ? 'Salida de almacén bloqueada mientras exista una diferencia real sin excepción autorizada.' : 'Se detectó diferencia entre lo esperado y lo surtido.'}</span>
+                      </div>`
+                    : showExcBanner
                     ? `<div class="review-match is-exception" style="min-height:auto;margin-top:14px;">
                         <strong>⇄ Surtido con pieza equivalente (excepción)</strong>
                         <span>Se surtió mediante regla activa de <em>Excepciones</em>: ${esc(excSummary)}.</span>
@@ -1135,6 +1178,66 @@
   function renderSalesModal(db) {
     if (!salesState.modal) return '';
     const { type, payload } = salesState.modal;
+
+    if (type === 'warehouse_exit_summary') {
+      const deducted = payload.deducted || [];
+      const notDeducted = payload.notDeducted || [];
+      return `
+        <div class="modal-backdrop">
+          <div class="warehouse-exit-summary-modal" role="dialog" aria-modal="true">
+            <h2>Resumen de salida de almacén</h2>
+            <p class="warehouse-exit-summary-sub">
+              Se procesó cada venta de forma independiente: <strong>${deducted.length}</strong> descontada(s) y <strong>${notDeducted.length}</strong> no descontada(s).
+            </p>
+            <div class="warehouse-exit-section is-ok">
+              <h3><span>✓ Ventas descontadas</span><span>${deducted.length}</span></h3>
+              ${deducted.length
+                ? `<ul class="warehouse-exit-list">
+                    ${deducted
+                      .map(
+                        (s) => `<li class="warehouse-exit-item">
+                          <div class="warehouse-exit-item-head">
+                            <strong>#${esc(s.number)}</strong>
+                            <span class="nova-resource-badge green">Almacén ${esc(s.warehouse)}</span>
+                          </div>
+                          <div class="warehouse-exit-item-parts">
+                            ${(s.parts || [])
+                              .map((p) => `<span><code>${esc(p.np)}</code> × <strong>${esc(p.qty)}</strong>${p.isEquiv ? ` <em>(equiv. de ${esc(p.originalNp)})</em>` : ''}</span>`)
+                              .join(' · ')}
+                          </div>
+                        </li>`
+                      )
+                      .join('')}
+                  </ul>`
+                : '<p style="margin:0;font-size:0.84rem;color:#475569;">Ninguna venta fue descontada en este intento.</p>'}
+            </div>
+            <div class="warehouse-exit-section is-fail">
+              <h3><span>✕ Ventas no descontadas</span><span>${notDeducted.length}</span></h3>
+              ${notDeducted.length
+                ? `<ul class="warehouse-exit-list">
+                    ${notDeducted
+                      .map(
+                        (s) => `<li class="warehouse-exit-item">
+                          <div class="warehouse-exit-item-head">
+                            <strong>#${esc(s.number)}</strong>
+                            <span class="nova-resource-badge red">Almacén ${esc(s.warehouse)}</span>
+                          </div>
+                          <div class="warehouse-exit-item-reason">${esc(s.reason)}</div>
+                          ${(s.parts || []).length
+                            ? `<div class="warehouse-exit-item-parts">Partes afectadas: ${(s.parts || []).map((p) => `<code>${esc(p)}</code>`).join(' · ')}</div>`
+                            : ''}
+                        </li>`
+                      )
+                      .join('')}
+                  </ul>`
+                : '<p style="margin:0;font-size:0.84rem;color:#475569;">Todas las ventas seleccionadas salieron sin incidentes.</p>'}
+            </div>
+            <div class="modal-actions" style="margin-top:14px;">
+              <button type="button" class="hub-btn-sm primary" onclick="HubViewsVentas.closeModal()">Entendido · Cerrar</button>
+            </div>
+          </div>
+        </div>`;
+    }
 
     if (type === 'delete_sale') {
       const title = payload.status === 'cancelled'
@@ -2212,15 +2315,22 @@
       showToast('Ventas autorizadas', `${ids.length} venta(s) listas para salida de almacén.`);
     },
     markWarehouseExit() {
+      const reqEnabled = !!HubDB.state.requestedChangesEnabled;
       let ids = Object.keys(salesState.selectedReviews).filter((k) => salesState.selectedReviews[k]).map(Number);
       if (!ids.length) {
         ids = (HubDB.state.derived.sales || []).filter((s) => s.status === 'fulfilled' && !s.exited && s.reviewStatus === 'authorized').map((s) => s.id);
       }
       if (!ids.length) { showToast('Sin ventas autorizadas', 'Autoriza al menos una venta primero.', true); return; }
-      const errs = HubDB.actions.exitSalesFromWarehouse(ids);
+      const result = HubDB.actions.exitSalesFromWarehouse(ids);
       salesState.selectedReviews = {};
-      if (errs.length) showToast('Salida parcial con advertencia', errs[0], true);
-      else showToast('Salida de almacén registrada', 'Inventario descontado por PEPS/FIFO.');
+      if (reqEnabled) {
+        salesState.modal = { type: 'warehouse_exit_summary', payload: result };
+        HubApp.render();
+      } else {
+        const errs = (result && result.errors) || [];
+        if (errs.length) showToast('Salida cancelada', errs[0], true);
+        else showToast('Salida de almacén registrada', 'Inventario descontado por PEPS/FIFO.');
+      }
     },
     openDrawer(id) { salesState.drawerSaleId = id; HubApp.render(); },
     closeDrawer() { salesState.drawerSaleId = null; HubApp.render(); },

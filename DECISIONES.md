@@ -203,5 +203,5 @@ Solicitud del cliente · 22 de diciembre de 2026 (ajuste sobre Cambio 29 / D8).
 
 **Publicado en línea el 22 de diciembre de 2026.** 1 escaneo confirma toda la cantidad de la receta para `OCF-###`, `OM1`, `CF1`, `RN1`, `CN1`, `CRN1`, `OMUV2`, `CFUV2`, `OMP1` y cualquier parte en `CM2`, `CM3`, `GR`, `M2`, `M LINEAL`, `KG` o `KILOS`. Los flakes y la línea Automotriz siguen pieza por pieza. La instrucción de corte siempre habla en `cm²`.
 
-**Para revisar:** las existencias de fibra cargadas el 18 de diciembre están en metros (ej. `OCF-001`: 1,000 con costo $160.61), pero las recetas descuentan `cm²` (ej. 2,500). Al cambiar la unidad a `CM2` conviene recargar esas existencias en `cm²` (1 m² = 10,000 cm²); si no, una venta de 2,500 cm² dejaría el stock de 1,000 en negativo.
+**Para revisar:** las existencias de fibra cargadas el 18 de diciembre están en metros (ej. `OCF-001`: 1,000 con costo $160.61), pero las recetas descuentan `cm²` (ej. 2,500). Al cambiar la unidad a `CM2` conviene recargar esas existencias en `cm²` (1 m² = 10,000 cm²); si no, la salida de almacén de una venta de 2,500 cm² se bloquea por existencia insuficiente (hay 1,000).
 

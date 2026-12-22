@@ -747,7 +747,14 @@
           <div class="fin-exp-kv"><span>PROVEEDOR</span><strong>${esc(o.supplier)}</strong></div>
           <div class="fin-exp-kv"><span>PROPIETARIO (RFC)</span><strong>${esc(o.owner)}</strong></div>
           <div class="fin-exp-kv"><span>CONDICIÓN / BASE</span><strong>${esc(o.paymentCondition)} · ${o.creditDays}d (${esc(o.dueBase)})</strong></div>
-          <div class="fin-exp-kv"><span>FECHA LÍMITE CXP</span><strong>${esc(o.fin.dueDate || 'Pendiente de fecha base')}</strong></div>
+          <div class="fin-exp-kv">
+            <span>FECHA LÍMITE CXP</span>
+            <strong>${esc(o.fin.dueDate || 'Sin vencimiento')}</strong>
+            ${canPay ? `<div style="margin-top:5px;display:flex;gap:4px;align-items:center;">
+              <input type="date" id="v2-exp-base-date" value="${esc(o.fin.baseDate || '')}" title="Ajustar fecha base (${esc(o.dueBase)}) para recalcular vencimiento" style="padding:3px 5px;border:1px solid #cbd5e1;border-radius:5px;font-size:11px;width:120px;">
+              <button type="button" class="fin-btn" style="padding:3px 6px;font-size:10.5px;" onclick="const d=document.getElementById('v2-exp-base-date').value; if(d){ FinStore.actions.setBaseDate('${esc(o.folio)}', d, 'Ajuste manual en Expediente'); HubViewsFin.openExpediente('${esc(o.folio)}','resumen'); }">Fijar</button>
+            </div>` : ''}
+          </div>
         </div>
         <div class="table-wrap">
           <table style="width:100%;font-size:12.5px;">
@@ -883,11 +890,21 @@
   }
 
   function submitPaymentForm(form, folio) {
+    const o = FinStore.findUnifiedByFolio(HubDB.state, folio);
     const fd = new FormData(form);
+    const amount = Number(fd.get('amount') || 0);
+    if (amount <= 0) {
+      alert('El monto del pago debe ser mayor a 0.');
+      return;
+    }
+    if (o && amount > o.fin.balance + 0.01) {
+      alert(`No se permite sobrepago: el saldo pendiente es ${FinStore.moneyFmt(o.fin.balance, o.currency)} ${o.currency}.`);
+      return;
+    }
     FinStore.actions.registerPayment(folio, {
       date: fd.get('date'),
       type: fd.get('type'),
-      amount: Number(fd.get('amount') || 0),
+      amount,
       method: fd.get('method'),
       reference: fd.get('reference'),
       proof: fd.get('proof')

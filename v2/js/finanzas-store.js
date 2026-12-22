@@ -875,6 +875,7 @@
 
   // Normalizar una orden de inventario (de HubDB o extraInvOrders) al formato unificado
   function normalizeInvOrder(o) {
+    const hasOrdered = (o.lines || []).some((l) => Number(l.ordered || 0) > 0);
     const meta = o.meta || state.orderMeta[o.oc] || {
       orderType: o.supplierOrigin === 'Internacional' ? 'Importación' : 'Material directo',
       area: 'Compras / Inventario',
@@ -895,22 +896,24 @@
       otherCosts: 0,
       importNumber: '',
       incoterm: '',
-      opStatus: o.status === 'CONSUMIDA' ? 'Recibida' : o.status === 'CERRADA' ? 'Cancelada' : 'Autorizada',
+      opStatus: o.status === 'CONSUMIDA' ? 'Recibida' : o.status === 'CERRADA' ? (hasOrdered ? 'Recibida' : 'Cancelada') : 'Autorizada',
       linkedOp: o.op || '',
       payments: [],
       documents: [],
       logs: []
     };
 
-    // Calcular importes (si OC-000001 viene en MXN desde sheets-db pero en Etapa 2 es USD, convertimos referencia de costo para vista consistente)
+    // Calcular importes (descontando faltante cerrado closedShort para no cobrar piezas canceladas en CXP)
     const isSeedUsdConversion = o.oc === 'OC-000001' && meta.currency === 'USD';
     const tc = Number(meta.exchangeRateMxn || 19.85);
     const lines = (o.lines || []).map((l) => {
       const unitCost = isSeedUsdConversion ? +(Number(l.costMxn || 0) / tc).toFixed(2) : Number(l.costMxn || 0);
+      const effectiveQty = Math.max(0, Number(l.authorized || 0) - Number(l.closedShort || 0));
       return {
         ...l,
+        effectiveQty,
         unitCost,
-        lineSubtotal: +(Number(l.authorized || 0) * unitCost).toFixed(2)
+        lineSubtotal: +(effectiveQty * unitCost).toFixed(2)
       };
     });
     const subtotalRaw = lines.reduce((s, l) => s + l.lineSubtotal, 0);
@@ -1089,13 +1092,33 @@
     },
     transitionOrderStatus(folio, nextStatus, note) {
       const t = getMutableTarget(folio);
+      const role = getRole();
+      if (nextStatus === 'Autorizada' && role.id !== 'direccion' && t.meta.requester === role.person) {
+        alert('Regla de separación de funciones: quien creó esta solicitud no puede autorizarla. Cambia al rol Validador / Autorizador o Dirección para autorizar.');
+        return false;
+      }
       const prev = t.meta.opStatus;
       t.meta.opStatus = nextStatus;
       t.meta.logs = t.meta.logs || [];
       t.meta.logs.unshift({
         date: nowStamp(),
-        user: getRole().person,
+        user: role.person,
         action: `Cambió estatus operativo de ${prev} → ${nextStatus}${note ? ` (${note})` : ''}.`
+      });
+      saveState();
+      return true;
+    },
+    setBaseDate(folio, dateStr, reason) {
+      const t = getMutableTarget(folio);
+      if (!dateStr) return;
+      if (t.meta.dueBase === 'Factura') t.meta.invoiceDate = dateStr;
+      else if (t.meta.dueBase === 'Recepción') t.meta.receivedDate = dateStr;
+      else t.meta.otherBaseDate = dateStr;
+      t.meta.logs = t.meta.logs || [];
+      t.meta.logs.unshift({
+        date: nowStamp(),
+        user: getRole().person,
+        action: `Actualizó fecha base (${t.meta.dueBase}) a ${dateStr}${reason ? ` · ${reason}` : ''}. Vencimiento CXP recalculado.`
       });
       saveState();
     },
@@ -1278,13 +1301,17 @@
       return true;
     },
     deleteExtraOrder(folio) {
+      const ext = (state.extraInvOrders || []).find((o) => o.oc === folio);
+      if (ext && ext.meta && (ext.meta.payments || []).length > 0) {
+        return { ok: false, error: 'No se puede eliminar una orden que ya tiene pagos registrados en CXP.' };
+      }
       const prevLen = (state.extraInvOrders || []).length;
       state.extraInvOrders = (state.extraInvOrders || []).filter((o) => o.oc !== folio);
       if (state.extraInvOrders.length !== prevLen) {
         saveState();
-        return true;
+        return { ok: true };
       }
-      return false;
+      return { ok: false, error: 'Orden no encontrada.' };
     },
     createExpenseOrder(payload) {
       const prefix =

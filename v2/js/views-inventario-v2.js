@@ -1634,10 +1634,19 @@
     const db = HubDB.state;
     const ord = FinStore.findUnifiedByFolio(db, folio);
     if (!ord) return;
+    if ((ord.payments || []).length > 0) {
+      HubViews.showModal(
+        'No se puede eliminar la orden',
+        `<p style="margin-top:0;color:#b93636;font-size:13px;"><strong>Integridad financiera:</strong> la orden <strong>${esc(ord.folio)}</strong> ya tiene ${ord.payments.length} pago(s) registrado(s) en Cuentas por pagar y no puede eliminarse.</p>
+         <div style="display:flex;justify-content:flex-end;"><button type="button" class="fin-btn primary" onclick="document.getElementById('hub-modal-root').remove()">Entendido</button></div>`
+      );
+      return;
+    }
     if (isBaseOrder(db, ord)) {
       tryDelete('orders', ord.rawOrder.id, 'Órdenes y releases');
     } else {
-      FinStore.actions.deleteExtraOrder(folio);
+      const res = FinStore.actions.deleteExtraOrder(folio);
+      if (res && !res.ok) alert(res.error);
     }
   }
 

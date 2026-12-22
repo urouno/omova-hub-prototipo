@@ -109,7 +109,7 @@ Las dudas también están en el prototipo (**ⓘ Ver → Dudas para confirmar an
 
 # Cambio 29 · Fibra y Resina (OCF) — revisión contra Omova HUB
 
-Revisado el 17 de diciembre de 2026; aún no programado.
+Revisado el 17 de diciembre de 2026. **Partes A y B publicadas en línea el 22 de diciembre de 2026**; la parte C (compras y recepción en m² y kg) espera la duda D13.
 
 ## Qué hay hoy en Omova HUB
 
@@ -135,3 +135,36 @@ Revisado el 17 de diciembre de 2026; aún no programado.
 | D10 | ¿Largo y Alto pueden llevar decimales? | **Siempre centímetros enteros** | Largo y Alto siempre son centímetros enteros (`Largo × Alto` = superficie en `cm²`, llamada `cm³` en el recetario). |
 | D11 | ¿Órdenes, releases y entradas de fibra y resina se capturan en cm³ y gramos? | **Se compran por rollo / kilo y hay que convertir** | Inventario tiene el dato de fibra en rollo en **metros cuadrados (`m²`)** y la fibra chopped (`OCF-006`, `OCF-007`) + resinas en **kilos**. El inventario y recetas viven en enteros (`cm²`/`cm³` y `g`), convirtiendo al recibir: **`1 m² = 10,000 cm²`** (sin depender del ancho del rollo) y **`1 kg = 1,000 g`**. Confirmar que el costo unitario neto MXN acepte decimales pequeños o se calcule desde el costo total. |
 | D12 | ¿Los 21 números de parte se dejan cargados al publicar o los cargan ustedes con el XLSX? | **Los cargamos nosotros con el XLSX** | Ya se cargaron **31 números de parte OCF** en Omova HUB (`CFF-001` a `CFF-020` en `PZA`; `OCF-001` a `OCF-005` y `OCF-008` a `OCF-011`; `OCF-006 CHOPPED` y `OCF-007 CHOPPED DIAMOND`). Se actualizarán las unidades de `M LINEAL` → `CM3`/`CM2` y `KILOS` → `GR` para alinearlas con las recetas. |
+
+## Qué quedó publicado (22 de diciembre de 2026)
+
+**Parte A · Carga de Omova Hub y Recetas**
+
+- Las 7 categorías OCF ya no piden transmisión, marca, modelo ni años. En todas, Marca_Auto (tejido o tipo de resina) es obligatoria. Salvo en `RESINA`, también lo son Modelo_Auto (color) y Año_Inicio × Año_Final (largo × alto en centímetros enteros mayores a 0).
+- Aviso si la fibra de la receta no coincide con Largo × Alto (ej. 1,000 contra 60 × 20 = 1,200). La fibra chopped (`OCF-006`, `OCF-007`, en gramos) no entra en esa cuenta.
+- Se aceptan los 6 códigos cortos y `CN1` en el slot `CRN1`. `CCF-###` marca aviso para corregir a `CFF-###`. Las cantidades OCF con decimales se redondean a entero (D9).
+- Filtro *Todas · Automotriz (AFZ) · Fibra y Resina (OCF)* en Omova Hub, filtro *Línea* en Recetas Omova Hub, y el detalle muestra tejido, color y medida.
+
+**Parte B · Ventas, Panel de surtido y Existencias**
+
+- Un escaneo confirma toda la cantidad de una parte en `CM2`, `CM3` o `GR` (D8): 1 escaneo de `OCF-001` = 2,500 cm³. Las piezas (`PZA`, flakes `CFF-###`) se siguen escaneando una por una. La salida de almacén descuenta la cantidad confirmada.
+- El progreso del Panel cuenta escaneos. Las unidades (`cm³`, `g`, `pza`) se ven junto a cantidades y existencias, y la instrucción de corte aparece en el Panel y en la comanda (`Cortar 100 × 25 cm → descuenta 2,500 cm³ de OCF-001`).
+- Las 7 categorías están en el filtro *Tipo de producto* del Panel, y la receta de una venta acepta cantidades de hasta 999,999.
+
+**Importante antes de vender OCF:** el sistema decide si una parte se surte con un solo escaneo por la **unidad del número de parte**. Actualicen las unidades de las 31 claves OCF a `CM3`/`CM2` y `GR` (D12). Las partes `OCF-###` y los 6 códigos cortos sin unidad también se tratan así.
+
+## Duda pendiente D13 · captura de fibra y resina al comprar y recibir
+
+Ya confirmaron que la fibra en rollo se compra por **m²**, que la fibra chopped y las resinas se compran por **kg**, y que en inventario se manejan en **cm² y gramos enteros** (`1 m² = 10,000 cm²` y `1 kg = 1,000 g`). Para programar la conversión necesitamos saber:
+
+| # | Duda | Opciones / por qué importa |
+|---|---|---|
+| D13.1 | ¿En qué unidad capturan las órdenes de compra, los releases y las entradas de estas partes? | **a)** En m² y kg, como compran; el sistema convierte a cm² y g al registrar la entrada (ej. 2.5 m² → 25,000 cm²). **b)** Directo en cm² y g; el sistema solo muestra la equivalencia como ayuda (ej. "25,000 cm² = 2.5 m²"). |
+| D13.2 | ¿Las cantidades de compra pueden llevar decimales (ej. 2.5 m² o 1.25 kg)? | Hoy órdenes, releases y entradas solo aceptan enteros. |
+| D13.3 | ¿El costo unitario neto (MXN) lo capturan por m² o kg, o por cm² o g? | Hoy el costo se guarda con 2 decimales. Un cm² cuesta alrededor de $0.0009, así que se guardaría como $0.00. Si lo capturan por m² o kg, el sistema calcula el costo por cm² o g y lo guarda con más decimales. |
+
+Nuestra recomendación es **a)**, con decimales y el costo por m² o kg, pero confírmenlo ustedes. Mientras tanto, las entradas de estas partes se pueden capturar directo en cm² y g enteros.
+
+# Cambio 30 · Cantidades separadas por coma emparejadas con los códigos
+
+**Publicado en línea el 22 de diciembre de 2026.** En un slot con varios códigos y varias cantidades separados por coma (ej. `OMAC-MTL-DCT,OMAC-MTL-MHF` con `3, 1`), cada cantidad se guarda con el código de su posición. Una sola cantidad sigue aplicando a todos los códigos del slot. Si el número de cantidades no coincide con el de códigos, o alguna cantidad no es un número mayor a 0, la fila marca un error claro en ese slot. La columna RECETA se lee igual (`OMAC-MTL-DCT,OMAC-MTL-MHF, 3, 1`).

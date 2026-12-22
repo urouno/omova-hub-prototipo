@@ -427,6 +427,7 @@
         getChangesDone() {
           const base = {};
           for (let i = 1; i <= 28; i += 1) base[String(i)] = true;
+          base['30'] = true; // 29 queda parcial: A y B en línea, C espera D13
           try {
             const saved = JSON.parse(localStorage.getItem('omova-hub-changes-done') || 'null');
             if (saved && typeof saved === 'object') {
@@ -837,7 +838,7 @@
                    <li><strong>Números de parte:</strong> 21 claves OCF por dar de alta y nuevas unidades <code>CM3</code> y <code>GR</code> (junto a <code>PZA</code>).</li>
                  </ul>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#92400e;">(revisado, aún no programado)</span>
+                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(partes A y B publicadas en línea el 22 de diciembre de 2026 · la parte C espera la duda D13)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
                      <li>Hoy la carga de Omova Hub solo reconoce <em>Fibra de carbono</em>: las 7 categorías OCF marcarían error (piden transmisión, marca, modelo y años), y <code>RESINA</code> no se reconoce. Se agregan con sus reglas: O = Tejido / Tipo de resina, P = Color, Q × R = Largo × Alto en cm.</li>
                      <li>Los años se validan entre 1950 y 2100 y Año_Inicio ≤ Año_Final; en OCF se cambia por Largo y Alto &gt; 0 y el aviso <em>Largo × Alto ≠ cm³</em>.</li>
@@ -849,6 +850,24 @@
                      <li><strong>D10 confirmada:</strong> Largo y Alto siempre en centímetros enteros.</li>
                      <li><strong>D11 confirmada:</strong> se compran por <code>m²</code> (fibra en rollo) y <code>kg</code> (chopped y resinas), convirtiendo al recibir a enteros (<code>1 m² = 10,000 cm²</code> y <code>1 kg = 1,000 g</code>).</li>
                      <li><strong>D12 confirmada:</strong> los carga el cliente con XLSX (ya se cargaron 31 claves OCF; se alinearán unidades a <code>CM3</code>/<code>CM2</code> y <code>GR</code>).</li>
+                   </ul>
+                 </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Publicado en línea el 22 de diciembre de 2026 · partes A y B</strong>
+                   <ul style="margin:4px 0 0;padding-left:20px;">
+                     <li><strong>A · Carga y Recetas:</strong> las 7 categorías OCF con sus reglas (O = Tejido / Tipo de resina, P = Color, Q × R = Largo × Alto en cm enteros; <code>RESINA</code> solo pide O), aviso <em>Largo × Alto ≠ cm³</em>, códigos cortos, <code>CN1</code> en <code>CRN1</code>, aviso <code>CCF-</code> → <code>CFF-</code>, redondeo a entero y filtro Automotriz / Fibra y Resina.</li>
+                     <li><strong>B · Ventas y Panel:</strong> 1 escaneo confirma toda la cantidad de las partes en <code>CM2</code>/<code>CM3</code>/<code>GR</code> (los flakes, por pieza), unidades junto a cantidades y existencias, instrucción de corte en el Panel y la comanda, y las 7 categorías en <em>Tipo de producto</em>.</li>
+                     <li><strong>Antes de vender OCF:</strong> actualicen la unidad de las 31 claves OCF a <code>CM3</code>/<code>CM2</code> y <code>GR</code>; con esa unidad el sistema sabe que se surten con un solo escaneo.</li>
+                   </ul>
+                 </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
+                   <strong>Duda pendiente D13 · parte C (compras y recepción)</strong> <span style="color:#92400e;">(por confirmar)</span>
+                   <p style="margin:4px 0 0;">Fibra en rollo se compra por <code>m²</code>, chopped y resinas por <code>kg</code>, e inventario vive en <code>cm²</code> y <code>g</code> enteros (<code>1 m² = 10,000 cm²</code>, <code>1 kg = 1,000 g</code>). Para programar la conversión:</p>
+                   <ul style="margin:4px 0 0;padding-left:20px;">
+                     <li><strong>D13.1:</strong> ¿En qué unidad capturan órdenes de compra, releases y entradas de estas partes? <strong>a)</strong> en <code>m²</code> y <code>kg</code>, como compran, y el sistema convierte al registrar la entrada (2.5 m² → 25,000 cm²); <strong>b)</strong> directo en <code>cm²</code> y <code>g</code>, con la equivalencia solo como ayuda.</li>
+                     <li><strong>D13.2:</strong> ¿Las cantidades de compra pueden llevar decimales (2.5 m², 1.25 kg)? Hoy solo se aceptan enteros.</li>
+                     <li><strong>D13.3:</strong> ¿El costo unitario neto (MXN) se captura por <code>m²</code> o <code>kg</code>, o por <code>cm²</code> o <code>g</code>? Hoy se guarda con 2 decimales y un cm² (~$0.0009) quedaría en $0.00. Por m² o kg, el sistema calcula el costo por cm² o g con más decimales.</li>
+                     <li><strong>Recomendación:</strong> opción a), con decimales y costo por m² o kg. Mientras tanto, las entradas se pueden capturar directo en <code>cm²</code> y <code>g</code> enteros.</li>
                    </ul>
                  </div>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
@@ -866,6 +885,7 @@
                    <li><strong>Compatibilidad:</strong> si hay varios códigos separados por coma y una sola cantidad (ej. <code>2</code>), esa única cantidad sigue aplicando a todos los códigos del slot como hasta hoy.</li>
                    <li><strong>Validación:</strong> si hay más de una cantidad separada por coma y el número de cantidades no coincide con el número de códigos (ej. 2 códigos y 3 cantidades), o alguna cantidad no es un número positivo válido, marcar error de validación claro en esa fila/slot.</li>
                  </ul>
+                 <p style="margin:6px 0 0;font-size:0.86rem;color:#15803d;"><strong>Publicado en línea el 22 de diciembre de 2026.</strong> También se lee igual la columna RECETA (<code>OMAC-MTL-DCT,OMAC-MTL-MHF, 3, 1</code>).</p>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/omova-hub'); HubViewsHub.selectRowByIdOmova('KFT-0030');">Ver ejemplo en Omova Hub (KFT-0030)</button>
                  </div>

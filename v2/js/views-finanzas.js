@@ -32,8 +32,9 @@
     expenseTab: 'Todas',
     cxpBucket: '', // '', 'este_mes', 'proximo_mes', 'proximos_7', 'vencido'
     compPart: 'OMA-001',
+    compSearch: '',
     compQty: 20,
-    compCurrency: 'MXN',
+    compCurrency: '',
     compShipping: 450,
     compOther: 0,
     priceSearch: ''
@@ -516,15 +517,42 @@
   // =========================================================================
   // 4. PRECIOS Y COMPARADOR (/finanzas/precios)
   // =========================================================================
+  function getComparatorPartsCatalog(db) {
+    const rawParts = (db.derived && db.derived.numerosDeParte) || [];
+    const byNp = {};
+    rawParts.forEach((p) => { byNp[p.np] = p; });
+    const pricedNps = Array.from(new Set((FinStore.state.priceHistory || []).map((h) => h.np)));
+    const pricedParts = pricedNps.map((np) => ({
+      ...(byNp[np] || { np, desc: 'Parte registrada en historial de precios', unit: 'PZA' }),
+      hasPrices: true,
+      priceCount: FinStore.getLatestPricesByPart(np).length
+    }));
+    const otherParts = rawParts
+      .filter((p) => !pricedNps.includes(p.np))
+      .map((p) => ({ ...p, hasPrices: false, priceCount: 0 }));
+    return { pricedParts, otherParts, all: [...pricedParts, ...otherParts] };
+  }
+
   function renderPrecios(db) {
-    const parts = ((db.derived && db.derived.numerosDeParte) || []).slice(0, 40);
-    const selectedPart = parts.find((p) => p.np === fState.compPart) || parts[0] || { np: 'OMA-001', desc: '' };
+    const catalog = getComparatorPartsCatalog(db);
+    const compQ = (fState.compSearch || '').trim().toLowerCase();
+    const matchPart = (p) => !compQ || `${p.np} ${p.oem || ''} ${p.desc || ''}`.toLowerCase().includes(compQ);
+    const filteredPriced = catalog.pricedParts.filter(matchPart);
+    const filteredOther = catalog.otherParts.filter(matchPart).slice(0, 150);
+
+    const selectedPart =
+      catalog.all.find((p) => p.np === fState.compPart) ||
+      catalog.pricedParts[0] ||
+      catalog.all[0] ||
+      { np: 'OMA-001', desc: '' };
+    if (fState.compPart !== selectedPart.np) fState.compPart = selectedPart.np;
+
     const pMeta = FinStore.getPartMeta(selectedPart.np);
     const latestPrices = FinStore.getLatestPricesByPart(selectedPart.np);
 
-    const qty = Number(fState.compQty || 1);
-    const ship = Number(fState.compShipping || 0);
-    const other = Number(fState.compOther || 0);
+    const qty = Math.max(1, Number(fState.compQty || 1));
+    const ship = Math.max(0, Number(fState.compShipping || 0));
+    const other = Math.max(0, Number(fState.compOther || 0));
     const ivaPct = Number(pMeta.ivaRate || 0);
 
     const cards = latestPrices
@@ -533,10 +561,19 @@
         const sub = pr.priceExVat * qty;
         const iva = sub * (ivaPct / 100);
         const total = sub + iva + ship + other;
-        const perLiter = pr.litersPerBox ? pr.priceExVat / pr.litersPerBox : (pMeta.hasBoxLiters && pMeta.litersPerBox ? pr.priceExVat / pMeta.litersPerBox : null);
-        return { ...pr, sub, iva, total, perLiter };
-      })
-      .sort((a, b) => a.total - b.total);
+        const lpb = pr.litersPerBox || (pMeta.hasBoxLiters ? pMeta.litersPerBox : null);
+        const perLiter = lpb ? pr.priceExVat / lpb : null;
+        return { ...pr, sub, iva, total, perLiter, lpb };
+      });
+
+    // Mejor precio por moneda (sin mezclar monedas distintas)
+    const bestByCurrency = {};
+    const maxByCurrency = {};
+    cards.forEach((c) => {
+      if (!bestByCurrency[c.currency] || c.total < bestByCurrency[c.currency].total) bestByCurrency[c.currency] = c;
+      if (!maxByCurrency[c.currency] || c.total > maxByCurrency[c.currency].total) maxByCurrency[c.currency] = c;
+    });
+    cards.sort((a, b) => (a.currency === b.currency ? a.total - b.total : a.currency.localeCompare(b.currency)));
 
     const histQuery = fState.priceSearch.trim().toLowerCase();
     const history = (FinStore.state.priceHistory || []).filter((h) => {
@@ -545,6 +582,7 @@
     });
 
     const canEdit = FinStore.can('editPrices');
+    const canDraft = FinStore.can('createDraft');
 
     return `
       <main class="inventory-page">
@@ -554,7 +592,7 @@
             <p>Comparador lado a lado por proveedor con equivalencia Caja/Litros e historial inmutable de vigencias.</p>
           </div>
           <div class="header-actions">
-            <button type="button" class="download" onclick="HubViewsFin.openImportPriceListModal()">Importar lista (XLSX/PDF)</button>
+            <button type="button" class="download" ${canEdit ? '' : 'disabled'} onclick="HubViewsFin.openImportPriceListModal()">Importar lista (XLSX/CSV)</button>
             <button type="button" class="upload" ${canEdit ? '' : 'disabled title="Tu rol actual no registra vigencias"'} onclick="HubViewsFin.openNewPriceModal()">＋ Registrar vigencia</button>
           </div>
         </header>
@@ -565,61 +603,81 @@
           <div class="fin-panel-header">
             <div>
               <h2>Comparador de proveedores</h2>
-              <small>Selecciona parte, cantidad y moneda para comparar el precio vigente de cada proveedor sin conversión automática.</small>
+              <small>Partes con vigencias destacadas primero. El mejor precio se marca <strong>por moneda</strong> sin conversión automática.</small>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${catalog.pricedParts.map((p) => `<button type="button" class="fin-btn ${selectedPart.np === p.np ? 'primary' : ''}" onclick="HubViewsFin.openComparatorForPart('${esc(p.np)}')">${esc(p.np)} (${p.priceCount})</button>`).join('')}
             </div>
           </div>
           <div class="fin-filter-bar" style="margin-bottom:0;box-shadow:none;background:#f8fafc;">
-            <select style="min-width:260px;flex:1;" onchange="HubViewsFin.setCompField('compPart', this.value)">
-              ${parts.map((p) => `<option value="${esc(p.np)}" ${selectedPart.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc.slice(0, 48))}</option>`).join('')}
+            <input id="fin-comp-part-search" type="search" placeholder="Filtrar parte (ej. OMA, OMF, filtro…)" value="${esc(fState.compSearch || '')}" style="min-width:170px;max-width:210px;" oninput="HubViewsFin.setCompField('compSearch', this.value)">
+            <select style="min-width:250px;flex:1;" onchange="HubViewsFin.setCompField('compPart', this.value)">
+              ${filteredPriced.length ? `<optgroup label="★ Con precios vigentes (${filteredPriced.length})">
+                ${filteredPriced.map((p) => `<option value="${esc(p.np)}" ${selectedPart.np === p.np ? 'selected' : ''}>★ ${esc(p.np)} · ${esc((p.desc || '').slice(0, 42))} (${p.priceCount} prov.)</option>`).join('')}
+              </optgroup>` : ''}
+              ${filteredOther.length ? `<optgroup label="Catálogo completo (sin vigencia aún)">
+                ${filteredOther.map((p) => `<option value="${esc(p.np)}" ${selectedPart.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc((p.desc || '').slice(0, 44))}</option>`).join('')}
+              </optgroup>` : ''}
             </select>
             <label style="font-size:12px;font-weight:700;color:#475569;">Cant:
-              <input type="number" min="1" value="${qty}" style="width:76px;margin-left:4px;" onchange="HubViewsFin.setCompField('compQty', this.value)">
+              <input type="number" min="1" value="${qty}" style="width:72px;margin-left:4px;" onchange="HubViewsFin.setCompField('compQty', this.value)">
             </label>
             <select onchange="HubViewsFin.setCompField('compCurrency', this.value)">
               <option value="" ${fState.compCurrency === '' ? 'selected' : ''}>Todas las monedas</option>
               ${['MXN', 'USD', 'EUR', 'CNY'].map((c) => `<option value="${c}" ${fState.compCurrency === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
             <label style="font-size:12px;font-weight:700;color:#475569;">Envío:
-              <input type="number" step="0.01" value="${ship}" style="width:90px;margin-left:4px;" onchange="HubViewsFin.setCompField('compShipping', this.value)">
+              <input type="number" step="0.01" min="0" value="${ship}" style="width:84px;margin-left:4px;" onchange="HubViewsFin.setCompField('compShipping', this.value)">
             </label>
             <label style="font-size:12px;font-weight:700;color:#475569;">Otros:
-              <input type="number" step="0.01" value="${other}" style="width:90px;margin-left:4px;" onchange="HubViewsFin.setCompField('compOther', this.value)">
+              <input type="number" step="0.01" min="0" value="${other}" style="width:84px;margin-left:4px;" onchange="HubViewsFin.setCompField('compOther', this.value)">
             </label>
           </div>
 
           <div class="fin-compare-grid">
-            ${cards.length ? cards.map((c, idx) => `
-              <div class="fin-compare-card ${idx === 0 && cards.length > 1 ? 'is-best' : ''}">
-                ${idx === 0 && cards.length > 1 ? '<span class="fin-best-tag">Mejor precio</span>' : ''}
+            ${cards.length ? cards.map((c) => {
+              const sameCurCount = cards.filter((x) => x.currency === c.currency).length;
+              const isBest = sameCurCount > 1 && bestByCurrency[c.currency] === c;
+              const savings = isBest && maxByCurrency[c.currency] ? maxByCurrency[c.currency].total - c.total : 0;
+              return `
+              <div class="fin-compare-card ${isBest ? 'is-best' : ''}">
+                ${isBest ? `<span class="fin-best-tag">Mejor precio ${esc(c.currency)}</span>` : ''}
                 <div>
-                  <strong style="font-size:14px;color:#0f172a;">${esc(c.supplier)}</strong>
+                  <strong style="font-size:14px;color:#172b4d;">${esc(c.supplier)}</strong>
                   <div style="font-size:11.5px;color:#64748b;">Parte prov: ${esc(c.supplierPart || '—')} · Vigente desde ${esc(c.validFrom)}</div>
                 </div>
-                <div style="font-size:20px;font-weight:800;color:#0f172a;">
+                <div style="font-size:20px;font-weight:800;color:#172b4d;">
                   ${FinStore.moneyFmt(c.priceExVat, c.currency)} <span class="fin-currency-chip">${esc(c.currency)}</span>
                   <span style="font-size:11.5px;font-weight:600;color:#64748b;">/ ${esc(c.presentation)}</span>
                 </div>
-                ${c.perLiter ? `<div style="font-size:12px;color:#047857;font-weight:700;">≈ ${FinStore.moneyFmt(c.perLiter, c.currency)} ${c.currency} por litro (${c.litersPerBox || pMeta.litersPerBox} L/caja)</div>` : ''}
+                ${c.perLiter ? `<div style="font-size:12px;color:#13954d;font-weight:700;">≈ ${FinStore.moneyFmt(c.perLiter, c.currency)} ${c.currency} por litro (${c.lpb} L/caja)</div>` : ''}
+                ${savings > 0 ? `<div style="font-size:11.5px;color:#13954d;font-weight:700;">Ahorro estimado: ${FinStore.moneyFmt(savings, c.currency)} ${esc(c.currency)} vs. opción más cara</div>` : ''}
                 <div style="border-top:1px dashed #e2e8f0;padding-top:8px;font-size:12px;color:#475569;display:flex;flex-direction:column;gap:3px;">
                   <div style="display:flex;justify-content:space-between;"><span>Subtotal (${qty}):</span><strong>${FinStore.moneyFmt(c.sub, c.currency)}</strong></div>
                   <div style="display:flex;justify-content:space-between;"><span>IVA (${ivaPct}%):</span><strong>${FinStore.moneyFmt(c.iva, c.currency)}</strong></div>
                   <div style="display:flex;justify-content:space-between;"><span>Envío + otros:</span><strong>${FinStore.moneyFmt(ship + other, c.currency)}</strong></div>
-                  <div style="display:flex;justify-content:space-between;font-size:13.5px;color:#0f172a;margin-top:4px;padding-top:4px;border-top:1px solid #e2e8f0;"><span>Total estimado:</span><strong>${FinStore.moneyFmt(c.total, c.currency)} ${c.currency}</strong></div>
+                  <div style="display:flex;justify-content:space-between;font-size:13.5px;color:#172b4d;margin-top:4px;padding-top:4px;border-top:1px solid #e2e8f0;"><span>Total estimado:</span><strong>${FinStore.moneyFmt(c.total, c.currency)} ${c.currency}</strong></div>
                 </div>
-              </div>
-            `).join('') : '<p style="font-size:13px;color:#64748b;margin:10px 0 0;">Sin vigencias registradas para esta parte en la moneda seleccionada. Prueba seleccionando "Todas las monedas" o registra una nueva vigencia.</p>'}
+                <div style="display:flex;gap:6px;margin-top:6px;">
+                  <button type="button" class="fin-btn ${isBest ? 'primary' : ''}" style="flex:1;" ${canDraft ? '' : 'disabled title="Tu rol no crea órdenes"'} onclick="HubViewsFin.createOrderFromComparator('${esc(selectedPart.np)}','${esc(c.supplier)}','${esc(c.currency)}',${qty},${c.priceExVat})">＋ Crear OC con este proveedor</button>
+                </div>
+              </div>`;
+            }).join('') : `<div style="grid-column:1/-1;padding:14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <span style="font-size:13px;color:#475569;">Sin vigencias registradas para <strong>${esc(selectedPart.np)}</strong>${fState.compCurrency ? ` en ${esc(fState.compCurrency)}` : ''}.</span>
+              <button type="button" class="fin-btn primary" ${canEdit ? '' : 'disabled'} onclick="HubViewsFin.openNewPriceModal('${esc(selectedPart.np)}')">＋ Registrar primera vigencia para ${esc(selectedPart.np)}</button>
+            </div>`}
           </div>
         </section>
 
         <section class="catalog-card">
           <div class="catalog-controls">
-            <input id="fin-price-search" type="search" placeholder="Buscar por número de parte, parte proveedor o proveedor…" value="${esc(fState.priceSearch)}" oninput="HubViewsFin.setCompField('priceSearch', this.value)">
+            <input id="fin-price-search" type="search" placeholder="Buscar por parte, parte proveedor o proveedor…" value="${esc(fState.priceSearch)}" oninput="HubViewsFin.setCompField('priceSearch', this.value)">
             <span>${history.length} vigencias históricas (nunca se sobreescriben)</span>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>NÚMERO DE PARTE / PARTE PROV.</th><th>PROVEEDOR</th><th>PRECIO SIN IVA</th><th>MONEDA</th><th>PRESENTACIÓN</th><th>VIGENTE DESDE</th><th>REGISTRADO POR</th></tr>
+                <tr><th>NÚMERO DE PARTE / PARTE PROV.</th><th>PROVEEDOR</th><th>PRECIO SIN IVA</th><th>MONEDA</th><th>PRESENTACIÓN</th><th>VIGENTE DESDE</th><th>REGISTRADO POR</th><th></th></tr>
               </thead>
               <tbody>
                 ${history.map((h) => `<tr>
@@ -630,6 +688,7 @@
                   <td>${esc(h.presentation)}</td>
                   <td>${esc(h.validFrom)}</td>
                   <td>${esc(h.registeredBy)}</td>
+                  <td><button type="button" class="fin-btn" onclick="HubViewsFin.openComparatorForPart('${esc(h.np)}')">Comparar</button></td>
                 </tr>`).join('')}
               </tbody>
             </table>
@@ -979,16 +1038,24 @@
     if (m) m.remove();
   }
 
-  function openNewPriceModal() {
+  function openNewPriceModal(presetNp) {
     const db = HubDB.state;
-    const parts = ((db.derived && db.derived.numerosDeParte) || []).slice(0, 40);
+    const catalog = getComparatorPartsCatalog(db);
+    const targetNp = presetNp || fState.compPart || (catalog.pricedParts[0] && catalog.pricedParts[0].np) || '';
     const suppliers = FinStore.getAllSuppliers(db);
     HubViews.showModal(
       'Registrar nueva vigencia de precio (no sobreescribe históricos)',
       `<form onsubmit="event.preventDefault(); HubViewsFin.submitPriceForm(this);">
         <div class="fin-form-grid">
           <label>Número de parte *
-            <select name="np">${parts.map((p) => `<option value="${esc(p.np)}" ${p.np === fState.compPart ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc.slice(0, 36))}</option>`).join('')}</select>
+            <select name="np">
+              <optgroup label="★ Con vigencias previas">
+                ${catalog.pricedParts.map((p) => `<option value="${esc(p.np)}" ${p.np === targetNp ? 'selected' : ''}>${esc(p.np)} · ${esc((p.desc || '').slice(0, 36))}</option>`).join('')}
+              </optgroup>
+              <optgroup label="Catálogo completo">
+                ${catalog.otherParts.slice(0, 200).map((p) => `<option value="${esc(p.np)}" ${p.np === targetNp ? 'selected' : ''}>${esc(p.np)} · ${esc((p.desc || '').slice(0, 36))}</option>`).join('')}
+              </optgroup>
+            </select>
           </label>
           <label>Proveedor *
             <select name="supplier">${suppliers.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}</select>
@@ -996,7 +1063,7 @@
           <label>Parte proveedor<input name="supplierPart" placeholder="Ej. ST-CVT-946"></label>
           <label>Precio sin IVA *<input name="priceExVat" type="number" step="0.01" required value="130.00"></label>
           <label>Moneda<select name="currency"><option value="MXN">MXN</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="CNY">CNY</option></select></label>
-          <label>Presentación<input name="presentation" value="Caja (12 L)"></label>
+          <label>Presentación<input name="presentation" value="Pieza"></label>
           <label>Litros por caja (opcional)<input name="litersPerBox" type="number" step="0.5" placeholder="Ej. 12"></label>
           <label>Vigente desde *<input name="validFrom" type="date" required value="${FinStore.isoOffset(0)}"></label>
         </div>
@@ -1010,8 +1077,9 @@
 
   function submitPriceForm(form) {
     const fd = new FormData(form);
+    const np = fd.get('np');
     FinStore.actions.addPriceValidity({
-      np: fd.get('np'),
+      np,
       supplier: fd.get('supplier'),
       supplierPart: fd.get('supplierPart'),
       priceExVat: Number(fd.get('priceExVat') || 0),
@@ -1020,15 +1088,120 @@
       litersPerBox: fd.get('litersPerBox') ? Number(fd.get('litersPerBox')) : null,
       validFrom: fd.get('validFrom')
     });
+    fState.compPart = np;
+    fState.compCurrency = '';
     const m = document.getElementById('hub-modal-root');
     if (m) m.remove();
   }
 
+  function createOrderFromComparator(np, supplier, currency, qty, unitCost) {
+    HubAppV2.go('/inventario/ordenes-de-compra');
+    setTimeout(() => {
+      if (global.HubViewsInvV2 && HubViewsInvV2.openNewOrderModal) {
+        HubViewsInvV2.openNewOrderModal({ np, supplier, currency, qty, unitCost });
+      }
+    }, 40);
+  }
+
+  function downloadPriceTemplate() {
+    exportXlsx(
+      'plantilla_lista_precios_omova',
+      ['NP', 'Parte_Proveedor', 'Proveedor', 'Precio_Sin_IVA', 'Moneda', 'Presentacion', 'Litros_Por_Caja', 'Vigente_Desde'],
+      [
+        ['OMA-001', 'SL-CVT-12L', 'SUPER LUBE MÉXICO', 129.5, 'MXN', 'Caja (12 L)', 12, FinStore.isoOffset(0)],
+        ['OMF-006', 'PS-JF011-NEW', 'POWERSTAR AUTO', 3.25, 'USD', 'Pieza', '', FinStore.isoOffset(0)]
+      ]
+    );
+  }
+
+  function importSamplePriceList() {
+    const today = FinStore.isoOffset(0);
+    const existingSup = FinStore.getAllSuppliers(HubDB.state).some((s) => s.name === 'SUPER LUBE MÉXICO');
+    if (!existingSup) {
+      FinStore.actions.addExtraSupplier(
+        { taxId: 'SLM190412AB3', name: 'SUPER LUBE MÉXICO', origin: 'Nacional', terms: 'Crédito 30d' },
+        {
+          commercialName: 'SUPER LUBE MÉXICO',
+          legalName: 'Super Lube Lubricantes Industriales S.A. de C.V.',
+          defaultCurrency: 'MXN',
+          paymentCondition: 'Crédito',
+          creditDays: 30,
+          advancePct: 0,
+          dueBase: 'Factura',
+          contact: 'Ventas Mayoreo',
+          paymentEmail: 'cobranza@superlube.mx'
+        }
+      );
+    }
+    [
+      { np: 'OMA-001', supplierPart: 'SL-CVT-12L', supplier: 'SUPER LUBE MÉXICO', priceExVat: 129.5, currency: 'MXN', presentation: 'Caja (12 L)', litersPerBox: 12, validFrom: today },
+      { np: 'OMF-006', supplierPart: 'PS-JF011-26', supplier: 'POWERSTAR AUTO', priceExVat: 3.22, currency: 'USD', presentation: 'Pieza', litersPerBox: null, validFrom: today },
+      { np: 'OMJ-011', supplierPart: 'LY-31397-26', supplier: 'LIYUN TRANSMISSION PARTS', priceExVat: 2.39, currency: 'USD', presentation: 'Pieza', litersPerBox: null, validFrom: today }
+    ].forEach((row) => FinStore.actions.addPriceValidity(row));
+    fState.compPart = 'OMA-001';
+    fState.compCurrency = '';
+    const m = document.getElementById('hub-modal-root');
+    if (m) m.remove();
+  }
+
+  function handleImportPriceFile(input) {
+    const file = input && input.files && input.files[0];
+    if (!file || typeof XLSX === 'undefined') return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const wb = XLSX.read(ev.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        let count = 0;
+        rows.forEach((r) => {
+          const np = String(r.NP || r.np || r['Número de parte'] || '').trim().toUpperCase();
+          const supplier = String(r.Proveedor || r.supplier || '').trim();
+          const price = Number(r.Precio_Sin_IVA || r.priceExVat || r.Precio || 0);
+          if (np && supplier && price > 0) {
+            FinStore.actions.addPriceValidity({
+              np,
+              supplierPart: String(r.Parte_Proveedor || r.supplierPart || '').trim(),
+              supplier,
+              priceExVat: price,
+              currency: String(r.Moneda || r.currency || 'MXN').trim().toUpperCase(),
+              presentation: String(r.Presentacion || r.presentation || 'Pieza').trim(),
+              litersPerBox: r.Litros_Por_Caja ? Number(r.Litros_Por_Caja) : null,
+              validFrom: String(r.Vigente_Desde || r.validFrom || FinStore.isoOffset(0)).trim()
+            });
+            count++;
+          }
+        });
+        const statusEl = document.getElementById('v2-price-import-status');
+        if (statusEl) {
+          statusEl.textContent = count > 0
+            ? `✓ Se importaron ${count} vigencias nuevas al historial sin alterar órdenes pasadas.`
+            : 'No se detectaron filas válidas. Usa la plantilla XLSX de ejemplo.';
+          statusEl.style.color = count > 0 ? '#13954d' : '#b93636';
+        }
+      } catch (e) {
+        alert('No se pudo leer el archivo: ' + e.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
   function openImportPriceListModal() {
     HubViews.showModal(
-      'Importar lista de precios (Fase 2B)',
-      `<p style="margin-top:0;font-size:13px;color:#334155;">Esta función permite cargar listas de precios masivas desde XLSX o PDF (definido como opcional en Fase 2B). Cada carga crea nuevas vigencias por fecha sin alterar órdenes pasadas ni precios históricos.</p>
-       <div style="display:flex;justify-content:flex-end;"><button type="button" class="fin-btn primary" onclick="document.getElementById('hub-modal-root').remove()">Entendido</button></div>`
+      'Importar lista de precios (XLSX / CSV)',
+      `<p style="margin-top:0;font-size:13px;color:#334155;">Carga una lista de precios por fecha de vigencia. Cada fila crea un nuevo registro histórico sin sobreescribir precios anteriores ni modificar órdenes pasadas.</p>
+       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+         <button type="button" class="fin-btn" onclick="HubViewsFin.downloadPriceTemplate()">⬇ Descargar plantilla XLSX</button>
+         <button type="button" class="fin-btn primary" onclick="HubViewsFin.importSamplePriceList()">⚡ Cargar cotización de prueba (3 vigencias)</button>
+       </div>
+       <div class="fin-section-box">
+         <h4>Subir archivo XLSX o CSV</h4>
+         <input type="file" accept=".xlsx,.xls,.csv" onchange="HubViewsFin.handleImportPriceFile(this)" style="width:100%;font-size:12.5px;">
+         <div id="v2-price-import-status" style="font-size:12px;margin-top:8px;color:#64748b;">Columnas esperadas: NP, Parte_Proveedor, Proveedor, Precio_Sin_IVA, Moneda, Presentacion, Litros_Por_Caja, Vigente_Desde.</div>
+       </div>
+       <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+         <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove()">Cerrar</button>
+       </div>`
     );
   }
 
@@ -1066,6 +1239,10 @@
     submitExpenseForm,
     openNewPriceModal,
     submitPriceForm,
+    createOrderFromComparator,
+    downloadPriceTemplate,
+    importSamplePriceList,
+    handleImportPriceFile,
     openImportPriceListModal,
     exportResumenXlsx,
     exportCxpXlsx,

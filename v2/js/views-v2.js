@@ -43,11 +43,53 @@
 
     render(route, db, container) {
       if (global.HubPartPicker) HubPartPicker.close();
-      const cleanRoute = (route || '/finanzas/resumen').split('?')[0];
+      const etapa2On = !global.HubGuideV2 || HubGuideV2.isEnabled();
+      const cleanRoute = (route || (etapa2On ? '/finanzas/resumen' : '/inventario/ordenes-de-compra')).split('?')[0];
       let out = null;
 
-      // Bloque Finanzas (Etapa 2)
-      if (cleanRoute === '/finanzas/resumen') {
+      // Si el switch Etapa 2 está APAGADO: mostrar HUB actual 1:1 con producción
+      if (!etapa2On) {
+        if (cleanRoute.startsWith('/finanzas/')) {
+          out = HubViewsInv.renderOrdenes(db);
+        } else if (cleanRoute === '/inventario/entidades-fiscales') {
+          out = HubViewsInv.renderListadosBase(db);
+        } else if (cleanRoute === '/inventario/numeros-de-parte') {
+          out = HubViewsInv.renderNumerosDeParte(db);
+        } else if (cleanRoute === '/inventario/ordenes-de-compra') {
+          out = HubViewsInv.renderOrdenes(db);
+        } else if (cleanRoute === '/inventario/recepcion-de-material') {
+          out = HubViewsInv.renderRecepcion(db);
+        } else if (cleanRoute === '/inventario/ingresos') {
+          out = HubViewsInv.renderIngresos(db);
+        } else if (cleanRoute === '/inventario/movimientos') {
+          out = HubViewsInv.renderMovimientos(db);
+        } else if (cleanRoute === '/inventario/carga-inicial') {
+          out = HubViewsInv.renderCargaInicial(db);
+        } else if (cleanRoute === '/inventario/existencias') {
+          out = HubViewsInv.renderExistencias(db);
+        } else if (cleanRoute === '/inventario/traslados') {
+          out = HubViewsInv.renderTraslados(db);
+        } else if (cleanRoute === '/dashboards/main') {
+          out = HubViewsHub.renderDashboard(db);
+        } else if (cleanRoute === '/omova-hub') {
+          out = HubViewsHub.renderOmovaHubTool(db);
+        } else if (cleanRoute.startsWith('/ref/')) {
+          out = HubViewsHub.renderReferenceView(cleanRoute);
+        } else if (cleanRoute.startsWith('/resources/')) {
+          out = HubViewsHub.renderNovaResourceRoute(cleanRoute, db);
+        } else if (cleanRoute === '/ventas/cargar') {
+          out = HubViewsVentas.renderCargarVentas(db);
+        } else if (cleanRoute === '/ventas/surtido') {
+          out = HubViewsVentas.renderPanelSurtido(db);
+        } else if (cleanRoute === '/ventas/excepciones') {
+          out = HubViewsVentas.renderExcepciones(db);
+        } else if (cleanRoute === '/ventas') {
+          out = HubViewsVentas.renderVerVentas(db);
+        } else {
+          out = HubViewsInv.renderOrdenes(db);
+        }
+      // Bloque Finanzas (Etapa 2 ENCENDIDO)
+      } else if (cleanRoute === '/finanzas/resumen') {
         out = HubViewsFin.renderResumen(db);
       } else if (cleanRoute === '/finanzas/ordenes-de-pago') {
         out = HubViewsFin.renderOrdenesDePago(db);

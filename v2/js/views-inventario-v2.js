@@ -1237,11 +1237,18 @@
       </tr>`;
   }
 
-  function openNewOrderModal() {
+  function openNewOrderModal(preset) {
     const db = HubDB.state;
     const suppliers = FinStore.getAllSuppliers(db);
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((e) => e.relationship === 'own');
-    const parts = ((db.derived && db.derived.numerosDeParte) || []).slice(0, 120);
+    const rawParts = (db.derived && db.derived.numerosDeParte) || [];
+    const pricedNps = Array.from(new Set((FinStore.state.priceHistory || []).map((h) => h.np)));
+    const byNp = {};
+    rawParts.forEach((p) => { byNp[p.np] = p; });
+    const parts = [
+      ...pricedNps.map((np) => byNp[np] || { np, desc: 'Parte con precio vigente' }),
+      ...rawParts.filter((p) => !pricedNps.includes(p.np)).slice(0, 180)
+    ];
     const imports = (db.derived && db.derived.importNumbers) || [];
     window.__v2OrderLineSeq = 1;
 
@@ -1269,6 +1276,7 @@
           <label>Proveedor previsto (opcional — precarga condiciones)
             <select name="supplier" onchange="HubViewsInvV2.onNewOrderSupplierChange(this.value)">
               <option value="">Sin definir</option>
+              ${preset && preset.supplier && !suppliers.some((s) => s.name === preset.supplier) ? `<option value="${esc(preset.supplier)}">${esc(preset.supplier)}</option>` : ''}
               ${suppliers.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}
             </select>
           </label>
@@ -1352,7 +1360,36 @@
       </form>`,
       'fin-modal-wide'
     );
-    setTimeout(() => suggestLinePrice(0), 30);
+    setTimeout(() => {
+      if (preset) {
+        const form = document.getElementById('v2-new-oc-form');
+        if (form) {
+          if (preset.supplier) {
+            const supSel = form.querySelector('select[name="supplier"]');
+            if (supSel) { supSel.value = preset.supplier; onNewOrderSupplierChange(preset.supplier); }
+          }
+          if (preset.currency) {
+            const curSel = document.getElementById('v2-oc-cur');
+            if (curSel) curSel.value = preset.currency;
+          }
+          if (preset.np) {
+            const npSel = form.querySelector('select[name="line_np_0"]');
+            if (npSel) npSel.value = preset.np;
+          }
+          if (preset.qty) {
+            const qtyIn = form.querySelector('input[name="line_qty_0"]');
+            if (qtyIn) qtyIn.value = preset.qty;
+          }
+          if (preset.unitCost != null) {
+            const costIn = form.querySelector('input[name="line_cost_0"]');
+            if (costIn) costIn.value = preset.unitCost;
+          }
+          recalcOrderModalTotal();
+          return;
+        }
+      }
+      suggestLinePrice(0);
+    }, 30);
   }
 
   function addOrderModalLine() {

@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/84d36df2-e079-42ef-9794-e0ae9e4ba4c1/vendor/nova/app.css?id=64677f827b92240de3a7">
   <link rel="stylesheet" href="../css/hub-real.css?v=20261204-5">
   <link rel="stylesheet" href="../css/prototype-tweaks.css?v=20261216-3">
-  <link rel="stylesheet" href="css/finanzas-v2.css?v=20261222-3">
+  <link rel="stylesheet" href="css/finanzas-v2.css?v=20261222-4">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -204,7 +204,7 @@
           </details>
 
           <!-- 7. Finanzas (Etapa 2 — bloque hermano bajo Omova Hub) -->
-          <details open="open" class="finance-navigation">
+          <details id="v2-finance-nav" open="open" class="finance-navigation">
             <summary>
               <span>Finanzas</span>
               <svg viewBox="0 0 20 20" aria-hidden="true" class="finance-navigation-chevron"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>
@@ -259,10 +259,18 @@
           </div>
 
           <div class="ml-auto v2-topbar-controls">
-            <span class="v2-stage-pill">v2 · Etapa 2 Finanzas</span>
+            <!-- Switch HUB actual (hoy) vs. Cambios Etapa 2 + Guía visual para Luis Eric -->
+            <div class="hub-req-bar" title="Apaga el switch para ver el HUB exactamente igual a hoy; préndelo para ver todos los cambios de Etapa 2 Finanzas">
+              <label class="hub-req-switch">
+                <input type="checkbox" id="v2-etapa2-toggle" checked onchange="HubGuideV2.setEnabled(this.checked)">
+                <span class="hub-req-slider"></span>
+                <span class="hub-req-label">Cambios Etapa 2</span>
+              </label>
+              <button type="button" class="hub-req-info-btn" onclick="HubGuideV2.openGuideModal()">ⓘ Guía Luis (14)</button>
+            </div>
 
             <!-- Selector interactivo de Rol (Matriz Sección 5) -->
-            <div class="v2-role-bar" title="Simula los permisos de cada rol de la matriz (Sección 5)">
+            <div id="v2-role-bar" class="v2-role-bar" title="Simula los permisos de cada rol de la matriz (Sección 5)">
               <label for="v2-role-select">Rol:</label>
               <select id="v2-role-select" class="v2-role-select" onchange="HubAppV2.switchRole(this.value)">
                 <option value="finanzas">Finanzas / CXP (Perla)</option>
@@ -273,6 +281,8 @@
               </select>
               <button type="button" class="v2-role-matrix-btn" onclick="HubAppV2.openRoleMatrix()">Matriz</button>
             </div>
+
+            <span id="v2-prod-level" class="text-gray-500" style="display:none;font-size:13px;">Sin nivel</span>
 
             <a href="../index.html" class="v2-back-link" title="Abrir prototipo Etapa 1 sin cambios">← Etapa 1</a>
 
@@ -327,10 +337,11 @@
   <script src="../js/views-ventas.js?v=20261216-3"></script>
 
   <!-- Scripts propios de v2 (Etapa 2 Finanzas) -->
-  <script src="js/finanzas-store.js?v=20261222-3"></script>
-  <script src="js/views-inventario-v2.js?v=20261222-3"></script>
-  <script src="js/views-finanzas.js?v=20261222-3"></script>
-  <script src="js/views-v2.js?v=20261222-3"></script>
+  <script src="js/finanzas-store.js?v=20261222-4"></script>
+  <script src="js/guia-cambios-v2.js?v=20261222-4"></script>
+  <script src="js/views-inventario-v2.js?v=20261222-4"></script>
+  <script src="js/views-finanzas.js?v=20261222-4"></script>
+  <script src="js/views-v2.js?v=20261222-4"></script>
 
   <script>
     (function () {
@@ -373,11 +384,21 @@
       }
 
       function syncRoleUi() {
+        const etapa2On = !window.HubGuideV2 || HubGuideV2.isEnabled();
+        const tgl = document.getElementById('v2-etapa2-toggle');
+        if (tgl) tgl.checked = etapa2On;
+        const finNav = document.getElementById('v2-finance-nav');
+        if (finNav) finNav.style.display = etapa2On ? '' : 'none';
+        const roleBar = document.getElementById('v2-role-bar');
+        if (roleBar) roleBar.style.display = etapa2On ? '' : 'none';
+        const prodLvl = document.getElementById('v2-prod-level');
+        if (prodLvl) prodLvl.style.display = etapa2On ? 'none' : '';
+
         const role = FinStore.getRole();
         const sel = document.getElementById('v2-role-select');
         if (sel) sel.value = role.id;
         const lbl = document.getElementById('v2-user-label');
-        if (lbl) lbl.textContent = role.person.split(' ')[0];
+        if (lbl) lbl.textContent = etapa2On ? role.person.split(' ')[0] : 'GOD';
       }
 
       function renderGlobalSearch(query) {

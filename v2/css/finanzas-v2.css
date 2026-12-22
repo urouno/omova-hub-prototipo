@@ -972,6 +972,152 @@
   flex: 1 1 260px;
 }
 
+/* Guía visual de cambios Etapa 2 para Luis Eric */
+.v2-guide-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e5eaf0;
+}
+
+.v2-guide-cats {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v2-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.v2-guide-card {
+  border: 1px solid #dfe5ec;
+  border-radius: 10px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.v2-guide-card[open] {
+  border-color: #bfd6ff;
+  box-shadow: 0 2px 6px rgba(23, 43, 77, 0.06);
+}
+
+.v2-guide-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: #f8fafc;
+  list-style: none;
+  user-select: none;
+}
+
+.v2-guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+.v2-guide-id {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #27384e;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.v2-guide-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #13954d;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.v2-guide-body {
+  padding: 12px;
+  border-top: 1px solid #e5eaf0;
+}
+
+.v2-guide-diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 760px) {
+  .v2-guide-diff {
+    grid-template-columns: 1fr;
+  }
+}
+
+.v2-diff-box {
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.v2-diff-box p {
+  margin: 4px 0 0;
+  color: #334155;
+}
+
+.v2-diff-box.is-before {
+  background: #f8fafc;
+  border: 1px solid #dbe3ec;
+}
+
+.v2-diff-box.is-after {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+}
+
+.v2-diff-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.v2-diff-box.is-before .v2-diff-label {
+  color: #64748b;
+}
+
+.v2-diff-box.is-after .v2-diff-label {
+  color: #c2410c;
+}
+
+.v2-guide-specs {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.v2-guide-specs li + li {
+  margin-top: 3px;
+}
+
 /* Modo impresión para Resumen financiero */
 @media print {
   .w-sidebar,

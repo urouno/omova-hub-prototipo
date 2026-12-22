@@ -147,11 +147,27 @@
 
   function unitShort(unit) {
     const u = String(unit || 'PZA').trim().toUpperCase();
+    if (u === 'CM2' || u === 'CM²') return 'cm²';
     if (u === 'CM3' || u === 'CM³') return 'cm³';
+    if (u === 'M2' || u === 'M²') return 'm²';
+    if (u === 'M LINEAL' || u === 'MLINEAL') return 'm lineal';
+    if (u === 'KG' || u === 'KILOS' || u === 'KILO') return 'kg';
     if (u === 'GR' || u === 'G' || u === 'GRAMOS') return 'g';
     if (u === 'LTS' || u === 'LT' || u === 'LITRO' || u === 'LITROS') return 'lts';
     if (u === 'GARRAFA') return 'garrafa';
     return 'pza';
+  }
+
+  function isOcfSingleScanPart(np, partsList) {
+    const code = String(np || '').trim().toUpperCase();
+    if (!code) return false;
+    // Flakes (CFF-### / CCF-###) se surten pieza por pieza (PZA)
+    if (/^(CFF|CCF)-\d+$/i.test(code)) return false;
+    // Todas las fibras (OCF-###) y códigos cortos de resinas/catalizadores se validan con 1 solo escaneo
+    if (/^OCF-\d+$/i.test(code)) return true;
+    if (OCF_SHORT_CODES.includes(code) || code === 'CRN1' || code === 'OMP1') return true;
+    const u = getPartUnit(code, partsList);
+    return ['CM2', 'CM²', 'CM3', 'CM³', 'GR', 'G', 'GRAMOS', 'M2', 'M²', 'M LINEAL', 'MLINEAL', 'KG', 'KILOS', 'KILO'].includes(u);
   }
 
   function getPartUnit(np, partsList) {
@@ -173,7 +189,7 @@
   }
 
   function formatQtyWithUnit(qty, unitOrNp, partsList) {
-    const u = ['CM3', 'CM³', 'GR', 'G', 'PZA', 'PZ', 'LTS', 'LITRO', 'GARRAFA'].includes(String(unitOrNp || '').trim().toUpperCase())
+    const u = ['CM2', 'CM²', 'CM3', 'CM³', 'M2', 'M²', 'M LINEAL', 'KG', 'KILOS', 'GR', 'G', 'PZA', 'PZ', 'LTS', 'LITRO', 'GARRAFA'].includes(String(unitOrNp || '').trim().toUpperCase())
       ? String(unitOrNp).trim().toUpperCase()
       : getPartUnit(unitOrNp, partsList);
     return `${formatNumberSmart(qty)} ${unitShort(u)}`;
@@ -194,9 +210,10 @@
     SLOTS: OCF_SLOTS,
     PARTS_CATALOG: OCF_PARTS_CATALOG,
     PARTS_MAP: OCF_PARTS_MAP,
-    UNITS: ['PZA', 'LTS', 'CM3', 'GR', 'GARRAFA'],
+    UNITS: ['PZA', 'LTS', 'CM2', 'CM3', 'GR', 'GARRAFA'],
     isOcfCategory,
     isOcfRecipe,
+    isOcfSingleScanPart,
     unitShort,
     getPartUnit,
     formatNumberSmart,

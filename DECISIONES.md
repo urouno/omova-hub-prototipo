@@ -183,3 +183,17 @@ Confirmadas las respuestas de **D14.1 a D14.4** para ajustar el importador de *O
 # Cambio 30 · Cantidades separadas por coma emparejadas con los códigos
 
 **Publicado en línea el 22 de diciembre de 2026.** En un slot con varios códigos y varias cantidades separados por coma (ej. `OMAC-MTL-DCT,OMAC-MTL-MHF` con `3, 1`), cada cantidad se guarda con el código de su posición. Una sola cantidad sigue aplicando a todos los códigos del slot. Si el número de cantidades no coincide con el de códigos, o alguna cantidad no es un número mayor a 0, la fila marca un error claro en ese slot. La columna RECETA se lee igual (`OMAC-MTL-DCT,OMAC-MTL-MHF, 3, 1`).
+
+# Cambio 34 · Fibra y Resina (OCF): 1 solo escaneo por código en almacén (la cantidad de la receta solo descuenta stock)
+
+Solicitud del cliente · 22 de diciembre de 2026 (ajuste sobre Cambio 29 / D8).
+
+**Problema detectado en línea:** al subir recetas de fibra y resina, el HUB está tomando la columna **Cantidad** de la receta (ej. `2,500` cm² de fibra o `300` g de resina) como el número de escaneos que debe hacer almacén en el *Panel de surtido*.
+
+**Regla esperada (solo para Fibra y Resina OCF):**
+
+- **Cantidad de la receta = solo descuento de inventario.** La fibra se almacena en `m²` y se descuenta en `cm²`/`cm³`; la resina/catalizador (y fibra chopped) se almacena en `kg` y se descuenta en `g`. Ese número **no** representa escaneos.
+- **Escaneo en almacén = 1 solo escaneo por código de fibra o resina.** En el *Panel de surtido*, para fibra y resina/catalizador únicamente es necesario escanear **1 vez** el código de la fibra y **1 vez** el código de la resina/catalizador para validar que se está surtiendo el material correcto, porque no hay manera de validar con un escáner la cantidad física cortada o pesada. Al confirmar ese único escaneo, el componente queda al 100% y al dar salida se descuenta del stock la cantidad completa de la receta.
+- **No depender únicamente de la unidad `CM2`/`CM3`/`GR`:** aplicar esta regla de 1 escaneo a **todas las claves de fibra y resina/catalizador** (`OCF-###`, `OM1`, `CF1`, `RN1`, `CN1`, `CRN1`, `OMUV2`, `CFUV2`, `OMP1`) y también a unidades `M2`, `M LINEAL`, `KG`, `KILOS`, además de `CM2`, `CM3`, `GR` — de modo que nunca pida escanear cientos o miles de veces aunque la unidad en Números de parte diga `M LINEAL`, `M2`, `KG` o `KILOS`.
+- **Sin cambios para piezas:** los **flakes (`CFF-###`, `PZA`)** y toda la línea **Automotriz (`AFZ`)** se siguen escaneando pieza por pieza como siempre.
+

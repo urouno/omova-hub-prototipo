@@ -972,11 +972,18 @@
     if (!sale) return '';
     const items = salesState.scanWorkItems || sale.items;
     const item = items[salesState.scanActiveItemIdx] || items[0];
-    const totalReq = item.components.reduce((a, c) => a + c.qty, 0);
-    const totalDone = item.components.reduce((a, c) => a + Math.min(c.qty, c.scanned || 0), 0);
+    const reqEnabled = !!db.requestedChangesEnabled;
+    const ocf = HubDB.ocf;
+    const partsRef = (db.ops && db.ops.parts) || [];
+    const isSingleScan = (c) => !!(reqEnabled && ocf && ocf.isOcfSingleScanPart && ocf.isOcfSingleScanPart(c.np, partsRef));
+    const reqScansOf = (c) => (isSingleScan(c) ? 1 : c.qty);
+    const doneScansOf = (c) => (isSingleScan(c) ? ((c.scanned || 0) >= c.qty ? 1 : 0) : Math.min(c.qty, c.scanned || 0));
+    const totalReq = item.components.reduce((a, c) => a + reqScansOf(c), 0);
+    const totalDone = item.components.reduce((a, c) => a + doneScansOf(c), 0);
     const pct = totalReq ? Math.round((totalDone / totalReq) * 100) : 100;
     const allComplete = items.every((it) => it.components.every((c) => (c.scanned || 0) >= c.qty));
-    const urgency = getSaleUrgency(sale, !!db.requestedChangesEnabled);
+    const hasOcfSingleScan = item.components.some((c) => isSingleScan(c));
+    const urgency = getSaleUrgency(sale, reqEnabled);
 
     return `
       <div class="scan-backdrop" onclick="if(event.target===this) HubViewsVentas.requestCloseScanModal()">
@@ -1005,15 +1012,24 @@
                 <svg viewBox="0 0 24 24"><path d="M4 7V5h3M17 5h3v2M4 17v2h3M17 19h3v-2M7 12h10"></path></svg>
                 <input id="scan-barcode-input" placeholder="${totalDone === totalReq ? 'Producto completo' : 'Escanea clave Omova, equivalente o código UPC…'}" value="${esc(salesState.scanInput)}" oninput="HubViewsVentas.setField('scanInput', this.value, true)">
               </form>
-              ${db.requestedChangesEnabled
+              ${reqEnabled
                 ? `<p class="scan-help scan-strict-warning">⚠ Mesa completa obligatoria: <strong>no se guardan escaneos incompletos</strong>. Si cierras antes de llegar al 100%, el escaneo regresa a 0. También admite reglas activas de <em>Excepciones</em> (equivalencias y UPC).</p>`
                 : '<p class="scan-help">Modo actual en línea: si cierras sin terminar, conserva el escaneo parcial y solo valida clave exacta de la receta.</p>'}
+              ${hasOcfSingleScan
+                ? `<p class="scan-help" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:7px 10px;border-radius:8px;margin-top:6px;">
+                    <strong>Fibra y Resina (OCF):</strong> basta con <strong>1 solo escaneo</strong> del código de fibra o resina para validar el material. La cantidad de la receta (<code>cm²</code>/<code>cm³</code> o <code>g</code>) es únicamente lo que se <strong>descuenta del stock</strong> al dar salida.
+                  </p>`
+                : ''}
               ${salesState.scanError ? `<p class="scan-error">${esc(salesState.scanError)}</p>` : ''}
               ${salesState.scanSuccess ? `<p class="scan-success">${esc(salesState.scanSuccess)}</p>` : ''}
 
               <div class="recent-scans">
                 ${item.components
                   .map((c) => {
+                    const single = isSingleScan(c);
+                    const qtyTxt = ocf ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef) : `${c.qty}`;
+                    const doneSc = doneScansOf(c);
+                    const reqSc = reqScansOf(c);
                     const rules = HubDB.getValidExceptionsForPart ? HubDB.getValidExceptionsForPart(c.np) : [];
                     const expandedOpts = [];
                     rules.forEach((r) => {
@@ -1036,8 +1052,11 @@
                       <span>${(c.scanned || 0) >= c.qty ? '✓' : '○'}</span>
                       <div>
                         <strong>${esc(c.np)}</strong>
+                        ${single ? ' <span class="exc-badge-inline" style="background:#dbeafe;color:#1e40af;border-color:#93c5fd;">1 escaneo</span>' : ''}
                         ${c.usedException ? ' <span class="exc-badge-inline">⇄ Con excepción</span>' : ''}
-                        <br><small>Escaneados: ${c.scanned || 0} / ${c.qty}${c.pickedNp && c.pickedNp !== c.np ? ` · Surtido: ${esc(c.pickedNp)}` : ''}</small>
+                        <br><small>${single
+                          ? `Escaneos: ${doneSc} / 1 · Descuenta del stock: <strong>${esc(qtyTxt)}</strong>`
+                          : `Escaneados: ${c.scanned || 0} / ${c.qty}`}${c.pickedNp && c.pickedNp !== c.np ? ` · Surtido: ${esc(c.pickedNp)}` : ''}</small>
                         ${rulesHtml}
                       </div>
                       <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1046,7 +1065,7 @@
                             (opt) => `<button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} title="Simular escaneo de ${esc(opt.code)}" onclick="HubViewsVentas.quickScan('${esc(opt.code)}')">+1 ${esc(opt.code)}</button>`
                           )
                           .join('')}
-                        <button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} onclick="HubViewsVentas.quickScan('${esc(c.np)}')">+1 Escaneo</button>
+                        <button type="button" class="hub-btn-sm" ${(c.scanned || 0) >= c.qty ? 'disabled' : ''} onclick="HubViewsVentas.quickScan('${esc(c.np)}')">${single ? '✓ Escanear (1×)' : '+1 Escaneo'}</button>
                       </div>
                     </div>`;
                   })
@@ -1071,13 +1090,16 @@
               <h4>ARTÍCULOS DE LA RECETA (${totalDone === totalReq ? 'completos' : 'pendientes'})</h4>
               <div class="recipe-components">
                 ${item.components
-                  .map(
-                    (c) => `<div class="${(c.scanned || 0) >= c.qty ? 'complete' : ''}">
+                  .map((c) => {
+                    const single = isSingleScan(c);
+                    const qtyTxt = ocf ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef) : `${c.qty}`;
+                    const doneSc = doneScansOf(c);
+                    return `<div class="${(c.scanned || 0) >= c.qty ? 'complete' : ''}">
                       <div class="component-icon">${(c.scanned || 0) >= c.qty ? '✓' : '□'}</div>
                       <strong>${esc(c.np)}</strong>
-                      <b>${c.scanned || 0} / ${c.qty}</b>
-                    </div>`
-                  )
+                      <b>${single ? `${doneSc} / 1 <small style="font-weight:400;color:#64748b;">(${esc(qtyTxt)})</small>` : `${c.scanned || 0} / ${c.qty}`}</b>
+                    </div>`;
+                  })
                   .join('')}
               </div>
             </div>
@@ -2224,17 +2246,25 @@
         salesState.scanSuccess = '';
       } else {
         salesState.scanActiveItemIdx = matchedItemIdx;
-        matchedComp.scanned = (matchedComp.scanned || 0) + 1;
+        const partsRef = (HubDB.state.ops && HubDB.state.ops.parts) || [];
+        const singleScan = !!(
+          HubDB.state.requestedChangesEnabled &&
+          HubDB.ocf &&
+          HubDB.ocf.isOcfSingleScanPart &&
+          HubDB.ocf.isOcfSingleScanPart(matchedComp.np, partsRef)
+        );
+        matchedComp.scanned = singleScan ? matchedComp.qty : (matchedComp.scanned || 0) + 1;
         if (!Array.isArray(matchedComp.pickedDetails)) matchedComp.pickedDetails = [];
         matchedComp.pickedDetails.push({
           effectiveNp: matchedRes.effectiveNp,
           scannedCode: matchedRes.scannedCode,
-          mode: matchedRes.mode
+          mode: matchedRes.mode,
+          qty: singleScan ? matchedComp.qty : 1
         });
 
         const counts = {};
         matchedComp.pickedDetails.forEach((d) => {
-          counts[d.effectiveNp] = (counts[d.effectiveNp] || 0) + 1;
+          counts[d.effectiveNp] = (counts[d.effectiveNp] || 0) + (d.qty || 1);
         });
         const uniqueEff = Object.keys(counts);
         matchedComp.pickedNp = uniqueEff.length === 1
@@ -2250,7 +2280,10 @@
           : '';
 
         salesState.scanError = '';
-        if (matchedRes.mode === 'substitute') {
+        const qtyTxt = HubDB.ocf ? HubDB.ocf.formatQtyWithUnit(matchedComp.qty, matchedComp.np, partsRef) : `${matchedComp.qty}`;
+        if (singleScan) {
+          salesState.scanSuccess = `✓ ${matchedComp.np} validado (1/1 escaneo) · descontará ${qtyTxt} del stock`;
+        } else if (matchedRes.mode === 'substitute') {
           salesState.scanSuccess = `✓ Equivalencia admitida: se surte ${matchedRes.effectiveNp} en lugar de ${matchedComp.np} (${matchedComp.scanned}/${matchedComp.qty})`;
         } else if (matchedRes.mode === 'upc_alias') {
           salesState.scanSuccess = `✓ Código UPC ${cleanCode} válido para ${matchedComp.np} (${matchedComp.scanned}/${matchedComp.qty})`;

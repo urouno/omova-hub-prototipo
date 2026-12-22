@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (33)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (34)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -665,7 +665,7 @@
             return tmp.innerHTML;
           };
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (33)',
+            'Cambios solicitados al desarrollador (34)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
@@ -1032,6 +1032,19 @@
                  </ul>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar ejemplos en Ver ventas</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">34. Fibra y Resina (OCF): 1 solo escaneo en almacén por código de fibra/resina (la cantidad solo descuenta stock)</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en las recetas de Fibra y Resina, el HUB está tomando la columna <code>Cantidad</code> (ej. <code>2,500</code> cm² de fibra o <code>300</code> g de resina) como el número de escaneos que debe hacer almacén en el <em>Panel de surtido</em>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Solo para Fibra y Resina (OCF):</strong> la columna <strong>Cantidad</strong> de la receta indica únicamente cuánto se <strong>descuenta del stock</strong> (fibra almacenada en <code>m²</code> con descuento en <code>cm²</code>/<code>cm³</code>; resina/catalizador y chopped almacenados en <code>kg</code> con descuento en <code>g</code>), <strong>no</strong> cuántos escaneos se hacen en almacén.</li>
+                   <li><strong>1 solo escaneo por código de fibra o resina:</strong> en el <em>Panel de surtido</em> únicamente es necesario escanear <strong>1 vez</strong> el código de la fibra y <strong>1 vez</strong> el de la resina/catalizador (no hay forma de validar con escaneos la cantidad física cortada o pesada). Al escanearlo 1 vez queda al 100% y al dar salida se descuenta del inventario la cantidad completa de la receta.</li>
+                   <li><strong>Blindaje por clave OCF (no depender solo de <code>CM2</code>/<code>CM3</code>/<code>GR</code>):</strong> aplicar esta regla de 1 escaneo a todas las claves de fibra y resina/catalizador (<code>OCF-###</code>, <code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code>, <code>CRN1</code>, <code>OMUV2</code>, <code>CFUV2</code>, <code>OMP1</code>) y a unidades <code>M2</code>, <code>M LINEAL</code>, <code>KG</code>, <code>KILOS</code> además de <code>CM2</code>, <code>CM3</code>, <code>GR</code>, para que nunca vuelva a pedir cientos o miles de escaneos.</li>
+                   <li><strong>Sin cambios para piezas:</strong> los <strong>flakes</strong> (<code>CFF-###</code>, <code>PZA</code>) y la línea <strong>Automotriz</strong> (<code>AFZ</code>) se siguen escaneando pieza por pieza como siempre.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Probar 1 escaneo en Panel de surtido</button>
                  </div>
                </div>
              </div>

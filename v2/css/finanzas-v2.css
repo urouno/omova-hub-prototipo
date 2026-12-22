@@ -1,22 +1,27 @@
 /* Estilos específicos del Prototipo v2 — Módulo de Finanzas (Etapa 2)
    Mantiene 1:1 la estética de Omova HUB (Laravel Nova v3.32.0 + hub-real.css) */
 
-/* Navegación lateral: bloque Finanzas hermano de Inventario y Ventas */
+/* Navegación lateral: bloque Finanzas hermano 1:1 de Inventario y Ventas */
 .finance-navigation {
-  margin-bottom: 1.5rem;
+  border-bottom: 1px solid hsla(0, 0%, 100%, 0.1);
+  margin: 0 -1.5rem 1.25rem;
+  padding: 0 0 1rem;
 }
 
 .finance-navigation > summary {
-  list-style: none;
+  align-items: center;
+  color: hsla(0, 0%, 100%, 0.5);
   cursor: pointer;
   display: flex;
-  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 800;
   justify-content: space-between;
-  color: #ffffff;
-  font-size: 1rem;
-  font-weight: 400;
-  padding: 0.25rem 0;
-  opacity: 0.92;
+  letter-spacing: 0.08em;
+  list-style: none;
+  padding: 0.5rem 1.5rem;
+  text-transform: uppercase;
+  -webkit-user-select: none;
+  -moz-user-select: none;
   user-select: none;
 }
 
@@ -25,67 +30,66 @@
 }
 
 .finance-navigation > summary:hover {
-  opacity: 1;
+  color: hsla(0, 0%, 100%, 0.8);
 }
 
 .finance-navigation-chevron {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  stroke-width: 2;
   fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  height: 1rem;
   transition: transform 0.16s ease;
-  opacity: 0.7;
+  width: 1rem;
 }
 
-.finance-navigation[open] .finance-navigation-chevron {
-  transform: rotate(180deg);
+.finance-navigation:not([open]) .finance-navigation-chevron {
+  transform: rotate(-90deg);
 }
 
 .finance-navigation-links {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 0.45rem;
-  padding-left: 0.25rem;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.25rem 0.75rem 0;
 }
 
 .finance-navigation-link {
-  display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.42rem 0.65rem;
   border-radius: 0.45rem;
-  color: rgba(255, 255, 255, 0.8);
-  text-decoration: none;
-  font-size: 0.86rem;
-  line-height: 1.25;
-  transition: background 0.14s ease, color 0.14s ease;
+  color: hsla(0, 0%, 100%, 0.65) !important;
+  display: flex;
+  font-size: 0.925rem;
+  font-weight: 600;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  text-decoration: none !important;
+  transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .finance-navigation-link:hover {
-  background: hsla(0, 0%, 100%, 0.1);
-  color: #ffffff;
+  background: hsla(0, 0%, 100%, 0.09);
+  color: #ffffff !important;
 }
 
 .finance-navigation-link.is-active {
-  background: hsla(0, 0%, 100%, 0.18);
+  background: hsla(0, 0%, 100%, 0.15);
   color: #ffffff !important;
   font-weight: 700;
 }
 
 .finance-navigation-dot {
-  width: 6px;
-  height: 6px;
+  background: currentColor;
   border-radius: 999px;
-  background: #f97316;
+  height: 0.38rem;
+  opacity: 0.65;
+  width: 0.38rem;
   flex-shrink: 0;
-  opacity: 0.75;
 }
 
 .finance-navigation-link.is-active .finance-navigation-dot {
+  background: #ff6b21;
   opacity: 1;
-  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.3);
 }
 
 .finance-navigation-tag {
@@ -102,7 +106,7 @@
 
 /* Barra superior v2: badge Etapa 2 + selector de rol en una sola fila */
 [dusk="global-search-component"] {
-  max-width: 210px !important;
+  max-width: 235px !important;
 }
 
 .v2-topbar-controls {
@@ -268,7 +272,7 @@
 }
 
 .fin-currency-pill.is-active {
-  background: #0f172a;
+  background: #27384e;
   color: #ffffff;
 }
 
@@ -543,8 +547,8 @@
 }
 
 .fin-subtab.is-active {
-  background: #0f172a;
-  border-color: #0f172a;
+  background: #27384e;
+  border-color: #27384e;
   color: #ffffff;
 }
 
@@ -624,7 +628,7 @@
 }
 
 .fin-exp-tab.is-active {
-  background: #f97316;
+  background: #ff6b21;
   color: #ffffff;
 }
 
@@ -749,49 +753,51 @@
 }
 
 .fin-btn {
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d8e1eb;
   background: #ffffff;
-  color: #1e293b;
-  padding: 4px 9px;
-  border-radius: 6px;
+  color: #2864c7;
+  padding: 5px 9px;
+  border-radius: 7px;
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
 .fin-btn:hover {
-  background: #f1f5f9;
+  background: #f4f8ff;
 }
 
 .fin-btn.primary {
-  background: #f97316;
-  border-color: #ea580c;
+  background: #ff6b21;
+  border-color: #ff6b21;
   color: #ffffff;
 }
 
 .fin-btn.primary:hover {
-  background: #ea580c;
+  background: #e85a12;
+  border-color: #e85a12;
 }
 
 .fin-btn.success {
-  background: #16a34a;
-  border-color: #15803d;
+  background: #13954d;
+  border-color: #13954d;
   color: #ffffff;
 }
 
 .fin-btn.success:hover {
-  background: #15803d;
+  background: #0f7e40;
 }
 
 .fin-btn.danger {
-  border-color: #fca5a5;
-  color: #b91c1c;
-  background: #fff5f5;
+  border-color: #f1c4c4;
+  color: #c53b3b;
+  background: #ffffff;
 }
 
 .fin-btn.danger:hover {
-  background: #fee2e2;
+  background: #fdecec;
 }
 
 .fin-btn:disabled {
@@ -799,8 +805,13 @@
   cursor: not-allowed;
 }
 
-/* Ajustes responsivos y densidad de tablas para 1280px sin recortes */
-.inventory-page .header-actions button {
+/* Ajustes responsivos y densidad de tablas para 1280px-1440px sin recortes */
+.inventory-page .header-actions {
+  flex-wrap: wrap;
+}
+
+.inventory-page .header-actions button,
+.inventory-page .header-actions label.upload {
   white-space: nowrap;
 }
 
@@ -809,17 +820,140 @@
   gap: 8px;
 }
 
+.inventory-page .catalog-controls input[type="search"],
+.inventory-page .catalog-controls .catalog-search {
+  background: #ffffff;
+  border: 1px solid #dbe3ec;
+  border-radius: 8px;
+  color: #334155;
+  flex: 1 1 220px;
+  min-width: 190px;
+  max-width: 340px;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+
+.inventory-page .catalog-controls select {
+  min-width: 145px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
 .inventory-page .catalog-card .table-wrap,
 .fin-panel .table-wrap {
   overflow-x: auto;
   max-width: 100%;
 }
 
-.inventory-page .catalog-card table th,
+.inventory-page .catalog-card table {
+  min-width: 0;
+  width: 100%;
+}
+
+.inventory-page .catalog-card table th {
+  padding: 9px 7px;
+  font-size: 10px;
+  vertical-align: middle;
+}
+
 .inventory-page .catalog-card table td {
-  padding: 9px 8px;
+  padding: 9px 7px;
   font-size: 12px;
   vertical-align: middle;
+}
+
+.inventory-page .catalog-card .description {
+  min-width: 140px;
+  max-width: 210px;
+}
+
+.inventory-page .catalog-card table thead th:last-child {
+  position: sticky;
+  right: 0;
+  background: #f8fafc;
+  z-index: 2;
+}
+
+.inventory-page .catalog-card table tbody tr > td:last-child {
+  position: sticky;
+  right: 0;
+  background: #ffffff;
+  box-shadow: -4px 0 8px rgba(23, 43, 77, 0.04);
+  z-index: 1;
+}
+
+.inventory-page.ingress-page .catalog-card table tbody tr.release-row > td:last-child {
+  background: #edf4ff;
+}
+
+.inventory-page.ingress-page .catalog-card table tbody tr.entry-row > td:last-child {
+  background: #fbfcfe;
+}
+
+.inventory-page .catalog-card .nested-table thead th:last-child,
+.inventory-page .catalog-card .nested-table tbody tr > td:last-child {
+  position: static;
+  box-shadow: none;
+}
+
+.inventory-page .catalog-card .nested-table {
+  min-width: 0;
+  width: 100%;
+  background: #ffffff;
+  border: 1px solid #dfe5ec;
+  border-radius: 8px;
+}
+
+.inventory-page .catalog-card .nested-table th {
+  background: #f3f7fb;
+  padding: 8px 10px;
+}
+
+.inventory-page .catalog-card .nested-table td {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.inventory-page .part-skus-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #172b4d;
+  white-space: nowrap;
+}
+
+.inventory-page .op-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+
+.inventory-page .op-inline-btn {
+  background: #ffffff;
+  border: 1px solid #d8e1eb;
+  border-radius: 6px;
+  color: #2864c7;
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.inventory-page .op-inline-btn:hover {
+  background: #f4f8ff;
+}
+
+.inventory-page .row-actions-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .fin-panel table {
@@ -834,8 +968,8 @@
 }
 
 #fin-price-search {
-  min-width: 310px;
-  flex: 1 1 310px;
+  min-width: 260px;
+  flex: 1 1 260px;
 }
 
 /* Modo impresión para Resumen financiero */

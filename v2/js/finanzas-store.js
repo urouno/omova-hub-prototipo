@@ -688,7 +688,7 @@
       ],
 
       // Contadores de folios
-      seq: { oc: 57, odp: 14, ind: 10, ext: 5, pay: 300, doc: 600, pr: 20 }
+      seq: { oc: 57, op: 12, odp: 14, ind: 10, ext: 5, pay: 300, doc: 600, pr: 20 }
     };
   }
 
@@ -1166,18 +1166,25 @@
       saveState();
     },
     createInvOrder(orderPayload) {
-      const oc = 'OC-' + String(state.seq.oc++).padStart(6, '0');
-      const id = 9200 + state.seq.oc;
+      if (!state.seq.op) state.seq.op = 12;
+      const withOc = orderPayload.withOc !== false;
+      const withOp = !!orderPayload.withOp;
+      const oc = withOc
+        ? 'OC-' + String(state.seq.oc++).padStart(6, '0')
+        : 'OP-' + String(state.seq.op++).padStart(6, '0');
+      const linkedOp = withOc && withOp ? 'OP-' + String(state.seq.op++).padStart(6, '0') : '';
+      const id = 9200 + state.seq.oc + state.seq.op;
       state.extraInvOrders.unshift({
         id,
         oc,
-        op: '',
-        supplier: orderPayload.supplier,
+        op: linkedOp,
+        supplier: orderPayload.supplier || 'Sin proveedor previsto',
         supplierOrigin: orderPayload.orderType === 'Importación' ? 'Internacional' : 'Nacional',
         owner: orderPayload.owner,
         status: 'ABIERTA',
         notes: orderPayload.notes || '',
         closedReason: '',
+        amended: false,
         lines: orderPayload.lines || [],
         meta: {
           orderType: orderPayload.orderType || 'Material directo',
@@ -1200,20 +1207,84 @@
           importNumber: orderPayload.importNumber || '',
           incoterm: orderPayload.incoterm || '',
           opStatus: 'Borrador',
-          linkedOp: '',
+          linkedOp,
           payments: [],
           documents: [],
           logs: [
             {
               date: nowStamp(),
               user: getRole().person,
-              action: `Creó orden ${oc} (${orderPayload.orderType}) en Borrador (sin compromiso financiero).`
+              action: `Creó orden ${oc}${linkedOp ? ` (+ ${linkedOp})` : ''} (${orderPayload.orderType}) en Borrador (sin compromiso financiero).`
             }
           ]
         }
       });
       saveState();
       return oc;
+    },
+    amendExtraOrder(folio, newLines) {
+      const ext = (state.extraInvOrders || []).find((o) => o.oc === folio);
+      if (!ext) return false;
+      (newLines || []).forEach((l) => {
+        ext.lines.push({
+          np: l.np,
+          authorized: Number(l.authorized || 0),
+          costMxn: Number(l.costMxn || 0),
+          ordered: 0,
+          closedShort: 0
+        });
+      });
+      ext.amended = true;
+      ext.meta.logs = ext.meta.logs || [];
+      ext.meta.logs.unshift({
+        date: nowStamp(),
+        user: getRole().person,
+        action: `Amplió orden con ${(newLines || []).length} partida(s) nueva(s).`
+      });
+      saveState();
+      return true;
+    },
+    updateExtraOrderCosts(folio, costByNp) {
+      const ext = (state.extraInvOrders || []).find((o) => o.oc === folio);
+      if (!ext) return false;
+      (ext.lines || []).forEach((l) => {
+        if (costByNp[l.np] !== undefined) l.costMxn = Math.max(0, Number(costByNp[l.np] || 0));
+      });
+      ext.meta.logs = ext.meta.logs || [];
+      ext.meta.logs.unshift({
+        date: nowStamp(),
+        user: getRole().person,
+        action: `Actualizó costos unitarios de partidas.`
+      });
+      saveState();
+      return true;
+    },
+    closeExtraOrder(folio, reason) {
+      const ext = (state.extraInvOrders || []).find((o) => o.oc === folio);
+      if (!ext) return false;
+      (ext.lines || []).forEach((l) => {
+        const pending = Math.max(0, Number(l.authorized || 0) - Number(l.ordered || 0));
+        l.closedShort = Number(l.closedShort || 0) + pending;
+      });
+      ext.status = 'CERRADA';
+      ext.closedReason = reason || '';
+      ext.meta.logs = ext.meta.logs || [];
+      ext.meta.logs.unshift({
+        date: nowStamp(),
+        user: getRole().person,
+        action: `Cerró orden con faltante (${reason || 'sin motivo especificado'}).`
+      });
+      saveState();
+      return true;
+    },
+    deleteExtraOrder(folio) {
+      const prevLen = (state.extraInvOrders || []).length;
+      state.extraInvOrders = (state.extraInvOrders || []).filter((o) => o.oc !== folio);
+      if (state.extraInvOrders.length !== prevLen) {
+        saveState();
+        return true;
+      }
+      return false;
     },
     createExpenseOrder(payload) {
       const prefix =

@@ -109,7 +109,7 @@ Las dudas también están en el prototipo (**ⓘ Ver → Dudas para confirmar an
 
 # Cambio 29 · Fibra y Resina (OCF) — revisión contra Omova HUB
 
-Revisado el 17 de diciembre de 2026. **Partes A y B publicadas en línea el 22 de diciembre de 2026**; la parte C (compras y recepción en m² y kg) tiene **D13 confirmada el 22 de diciembre de 2026** (lista para implementar).
+Revisado el 17 de diciembre de 2026. **Publicado completo en línea el 22 de diciembre de 2026**: partes A y B (carga, recetas, ventas y Panel) y parte C (compras y recepción en m² y kg, con D13 confirmada).
 
 ## Qué hay hoy en Omova HUB
 
@@ -163,7 +163,9 @@ Confirmada la **opción a), con decimales y costo unitario neto por `m²` o `kg`
 | D13.2 | ¿Las cantidades de compra pueden llevar decimales (ej. `2.5 m²` o `1.25 kg`)? | **Sí, permitir decimales (hasta 2 o 3)** | En órdenes de compra, releases y entradas de estas partes se admiten decimales; al convertir al inventario, el resultado final se guarda en enteros (`cm²`/`cm³` y `g`). |
 | D13.3 | ¿El costo unitario neto (MXN) lo capturan por `m²` o `kg`, o por `cm²` o `g`? | **Por `m²` o `kg` (igual que en factura)** | También al editar costos en la OC se edita por `m²` o `kg`. El sistema calcula y guarda el costo unitario interno por `cm²`/`g` con 6 decimales para evitar que se redondee a `$0.00`. |
 
-Mientras se publica la parte C, las entradas de estas partes se pueden capturar directo en `cm²` y `g` enteros.
+**Parte C publicada en línea el 22 de diciembre de 2026.** En *Órdenes y releases* e *Ingresos* (nueva orden, ampliación, release, ingreso a stock, edición de costos y carga histórica), las partes con unidad `CM2`, `CM3` o `GR` se capturan y se muestran en `m²` o `kg` con hasta 3 decimales, con la equivalencia debajo de cada campo (ej. `2.5 m²` = `25,000 cm³`). Al guardar, el inventario recibe `cm²` / `g` enteros. El costo unitario neto se captura por `m²` o `kg` y se guarda por `cm²` o `g` con 6 decimales (ej. $873.45 por m² = $0.087345 por cm²); el importe de cada partida no cambia. Las tarjetas de *piezas* ya no suman `cm²` ni `g`.
+
+Existencias, ventas, traslados, kardex, la carga inicial y las descargas XLSX siguen en `cm²` / `g`, que son las unidades del inventario.
 
 # Cambio 30 · Cantidades separadas por coma emparejadas con los códigos
 

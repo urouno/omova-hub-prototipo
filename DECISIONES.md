@@ -167,6 +167,19 @@ Confirmada la **opción a), con decimales y costo unitario neto por `m²` o `kg`
 
 Existencias, ventas, traslados, kardex, la carga inicial y las descargas XLSX siguen en `cm²` / `g`, que son las unidades del inventario.
 
+## Dudas pendientes D14 (22 de diciembre de 2026) · carga de FLAKES y kits solo de resina
+
+Con el archivo de pruebas de fibra (*Copia de OMOVA_HUB_Recetario - fibra*), las filas **FLAKES** y los **KIT FIBRA solo de resina** todavía no se cargan:
+
+| # | Duda | Contexto |
+|---|---|---|
+| D14.1 | ¿Cuáles son las 7 categorías de Fibra y Resina? | El archivo usa 6: `FLAKES`, `KIT FIBRA`, `FIBRA`, `KIT FORRAR`, `KIT FORRAR + FLAKES` y `KIT FIBRA + FLAKES`. El prototipo tenía además `RESINA` y `FIBRA + FLAKES`, pero no `FLAKES`. ¿La lista es `FLAKES`, `KIT FIBRA`, `FIBRA`, `RESINA`, `KIT FORRAR`, `KIT FORRAR + FLAKES` y `KIT FIBRA + FLAKES`, y ya no se usa `FIBRA + FLAKES`? |
+| D14.2 | En una fila `FLAKES`, ¿qué datos son obligatorios? | Las filas traen Marca_Auto (`METÁLICOS` / `CAMALEÓN`), a veces sin color, y años `0000` o vacíos. Propuesta: solo Marca_Auto obligatoria, color opcional y sin Largo × Alto. |
+| D14.3 | ¿Los KIT FIBRA que solo llevan resina y catalizador, sin Largo × Alto, son así a propósito? | Ej. `KFI10100-10109` (`OM1, 300` / `CF1, 150`) y `KFI10100-10110` (`OM1, 1500`). Si sí, se pedirá Largo × Alto solo cuando la receta lleve fibra que se corta; si no, siguen marcando error. |
+| D14.4 | ¿`CCF-###` y `CFF-###` son los mismos flakes? | En Números de parte existen `CFF-001` a `CFF-020` y el archivo usa casi siempre `CCF-###`. Si son los mismos, el sistema corrige `CCF-` a `CFF-` automáticamente con aviso. |
+
+**También falta:** cambiar la unidad de las claves OCF (`M LINEAL` → `CM2`/`CM3`, `KILOS` → `GR`) y dar de alta `OMUV2` en Números de parte.
+
 # Cambio 30 · Cantidades separadas por coma emparejadas con los códigos
 
 **Publicado en línea el 22 de diciembre de 2026.** En un slot con varios códigos y varias cantidades separados por coma (ej. `OMAC-MTL-DCT,OMAC-MTL-MHF` con `3, 1`), cada cantidad se guarda con el código de su posición. Una sola cantidad sigue aplicando a todos los códigos del slot. Si el número de cantidades no coincide con el de códigos, o alguna cantidad no es un número mayor a 0, la fila marca un error claro en ese slot. La columna RECETA se lee igual (`OMAC-MTL-DCT,OMAC-MTL-MHF, 3, 1`).

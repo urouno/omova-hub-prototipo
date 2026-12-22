@@ -521,6 +521,22 @@
           'D13.3': {
             option: 'Por m² o kg (y el sistema calcula por cm² o g con 6 decimales)',
             note: 'Capturar y editar costos en OC por m² o kg igual que en factura; el sistema calcula y guarda el costo unitario interno por cm²/g con 6 decimales para evitar redondeo a $0.00.'
+          },
+          'D14.1': {
+            option: 'FLAKES, KIT FIBRA, FIBRA, RESINA, KIT FORRAR, KIT FORRAR + FLAKES y KIT FIBRA + FLAKES (ya no se usa FIBRA + FLAKES)',
+            note: 'Confirmado: son 7 categorías.'
+          },
+          'D14.2': {
+            option: 'Solo Marca_Auto; color opcional y sin Largo × Alto (0000 o vacío = sin medida)',
+            note: 'Solo Marca_Auto obligatoria; color (Modelo_Auto) opcional y sin Largo × Alto (0000 o vacío = sin medida).'
+          },
+          'D14.3': {
+            option: 'Sí, son kits solo de resina: cargarlos sin Largo × Alto',
+            note: 'Sí, son kits solo de resina: cargarlos sin Largo × Alto (que el sistema pida Largo × Alto únicamente cuando la receta lleve fibra que se corta).'
+          },
+          'D14.4': {
+            option: 'Sí, son los mismos: corregir CCF-### a CFF-### automáticamente con aviso',
+            note: 'Sí, 100% confirmados como los mismos (error de captura en 17 filas: ej. CCF-006/CFF-006 en cobre, 003 verde, 007 plateado y 009 violeta). Nosotros debemos corregir en el recetario CCF-### a CFF-###.'
           }
         },
         getClientAnswers() {
@@ -576,7 +592,7 @@
                 <button type="button" class="hub-btn-sm primary" onclick="event.preventDefault(); event.stopPropagation(); HubApp.copyClientAnswers(this)">Copiar respuestas</button>
               </summary>
               <div class="hub-questions-body">
-                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026) y D13 (22 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
+                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026) y D13–D14 (22 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
                 <div style="display:grid;gap:8px;">${items}</div>
               </div>
             </details>`;
@@ -951,14 +967,14 @@
                      <li><strong>Publicado:</strong> en <em>Órdenes y releases</em> e <em>Ingresos</em> (nueva orden, ampliación, release, ingreso a stock, costos y carga histórica) las partes en <code>CM2</code>/<code>CM3</code>/<code>GR</code> se capturan y muestran en <code>m²</code>/<code>kg</code> con hasta 3 decimales y la equivalencia debajo (ej. <code>= 25,000 cm³</code>). El costo se captura por <code>m²</code>/<code>kg</code> y se guarda por <code>cm²</code>/<code>g</code> con 6 decimales. Las tarjetas de piezas ya no suman cm² ni g. Existencias, ventas, traslados, kardex y las descargas XLSX siguen en <code>cm²</code>/<code>g</code>.</li>
                    </ul>
                  </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Pendiente · carga de FLAKES y kits solo de resina (dudas D14, 22 de diciembre de 2026)</strong>
-                   <p style="margin:4px 0 0;">Con el archivo de pruebas de fibra, estas filas todavía no se cargan:</p>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D14 confirmada (22 de diciembre de 2026) · carga de FLAKES y kits solo de resina</strong> <span style="color:#15803d;">(listo para ajustar el importador)</span>
                    <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>FLAKES</strong> (ej. <code>FLA10100-10101</code>): la categoría no está entre las 7 del prototipo, así que pide modelo y años entre 1950 y 2100, y rechaza <code>CCF-###</code> en el slot CFF.</li>
-                     <li><strong>KIT FIBRA solo de resina</strong> (ej. <code>KFI10100-10109</code>, <code>KFI10100-10110</code>): pide Largo y Alto aunque no lleve fibra.</li>
-                     <li>Confirmen D14.1 a D14.4 en <em>Dudas para confirmar antes de publicar</em> y se ajusta el importador.</li>
-                     <li><strong>También falta:</strong> cambiar la unidad de las claves OCF (<code>M LINEAL</code> → <code>CM2</code>/<code>CM3</code>, <code>KILOS</code> → <code>GR</code>) y dar de alta <code>OMUV2</code> en Números de parte. Sin eso, la fibra y las resinas se surten pieza por pieza y no se compran en m²/kg.</li>
+                     <li><strong>D14.1 confirmada:</strong> son <strong>7 categorías</strong>: <code>FLAKES</code>, <code>KIT FIBRA</code>, <code>FIBRA</code>, <code>RESINA</code>, <code>KIT FORRAR</code>, <code>KIT FORRAR + FLAKES</code> y <code>KIT FIBRA + FLAKES</code> (ya no se usa <code>FIBRA + FLAKES</code>).</li>
+                     <li><strong>D14.2 confirmada:</strong> en filas <code>FLAKES</code>, solo <code>Marca_Auto</code> es obligatoria; color (<code>Modelo_Auto</code>) opcional y sin Largo × Alto (<code>0000</code> o vacío = sin medida).</li>
+                     <li><strong>D14.3 confirmada:</strong> sí, los <code>KIT FIBRA</code> sin fibra (ej. <code>KFI10100-10109</code>, <code>KFI10100-10110</code>) son kits solo de resina: cargarlos sin Largo × Alto (pedir Largo × Alto únicamente cuando la receta lleve fibra que se corta).</li>
+                     <li><strong>D14.4 confirmada:</strong> sí, <code>CCF-###</code> y <code>CFF-###</code> son los mismos flakes (error de captura en 17 filas); nosotros corregiremos <code>CCF-###</code> a <code>CFF-###</code> en el recetario.</li>
+                     <li><strong>Pendiente operativo:</strong> cambiar la unidad de las claves OCF (<code>M LINEAL</code> → <code>CM2</code>/<code>CM3</code>, <code>KILOS</code> → <code>GR</code>) y dar de alta <code>OMUV2</code> en Números de parte.</li>
                    </ul>
                  </div>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">

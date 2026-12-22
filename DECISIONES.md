@@ -180,6 +180,10 @@ Confirmadas las respuestas de **D14.1 a D14.4** para ajustar el importador de *O
 
 **También falta (pendiente operativo en Omova HUB):** cambiar la unidad de las claves OCF (`M LINEAL` → `CM2`/`CM3`, `KILOS` → `GR`) y dar de alta `OMUV2` en Números de parte.
 
+**Publicado en línea el 22 de diciembre de 2026.** `FLAKES` reemplaza a `FIBRA + FLAKES` en las 7 categorías; las filas `FLAKES` solo piden Marca_Auto; los kits OCF piden Largo × Alto solo cuando la receta lleva fibra que se corta; y el precio de lista acepta coma de miles (`$1,199.00`; `1,5` o `1.199,00` siguen marcando error). Con el archivo de pruebas de fibra, 96 de 97 filas pasan la validación.
+
+**Para revisar en el archivo de pruebas:** `KFI10100-10110` trae `750` en la cantidad de CF1 sin código (marca error). En 40 filas (ej. `KFI10100-10103`, `KFI10100-10118`, `KFO10100-10110`) la fibra solo viene en RECETA y no en la columna `OCF_Fibra`: como se usan las columnas, esas recetas quedarían sin fibra (aviso *RECETA no coincide*). En 7 filas `FIBRA` (ej. `FIB10100-10103`, `FIB10100-10109`) no hay ninguna columna de componente llena.
+
 # Cambio 30 · Cantidades separadas por coma emparejadas con los códigos
 
 **Publicado en línea el 22 de diciembre de 2026.** En un slot con varios códigos y varias cantidades separados por coma (ej. `OMAC-MTL-DCT,OMAC-MTL-MHF` con `3, 1`), cada cantidad se guarda con el código de su posición. Una sola cantidad sigue aplicando a todos los códigos del slot. Si el número de cantidades no coincide con el de códigos, o alguna cantidad no es un número mayor a 0, la fila marca un error claro en ese slot. La columna RECETA se lee igual (`OMAC-MTL-DCT,OMAC-MTL-MHF, 3, 1`).
@@ -196,4 +200,8 @@ Solicitud del cliente · 22 de diciembre de 2026 (ajuste sobre Cambio 29 / D8).
 - **Escaneo en almacén = 1 solo escaneo por código de fibra o resina.** En el *Panel de surtido*, para fibra y resina/catalizador únicamente es necesario escanear **1 vez** el código de la fibra y **1 vez** el código de la resina/catalizador para validar que se está surtiendo el material correcto, porque no hay manera de validar con un escáner la cantidad física cortada o pesada. Al confirmar ese único escaneo, el componente queda al 100% y al dar salida se descuenta del stock la cantidad completa de la receta.
 - **No depender únicamente de la unidad `CM2`/`CM3`/`GR`:** aplicar esta regla de 1 escaneo a **todas las claves de fibra y resina/catalizador** (`OCF-###`, `OM1`, `CF1`, `RN1`, `CN1`, `CRN1`, `OMUV2`, `CFUV2`, `OMP1`) y también a unidades `M2`, `M LINEAL`, `KG`, `KILOS`, además de `CM2`, `CM3`, `GR` — de modo que nunca pida escanear cientos o miles de veces aunque la unidad en Números de parte diga `M LINEAL`, `M2`, `KG` o `KILOS`.
 - **Sin cambios para piezas:** los **flakes (`CFF-###`, `PZA`)** y toda la línea **Automotriz (`AFZ`)** se siguen escaneando pieza por pieza como siempre.
+
+**Publicado en línea el 22 de diciembre de 2026.** 1 escaneo confirma toda la cantidad de la receta para `OCF-###`, `OM1`, `CF1`, `RN1`, `CN1`, `CRN1`, `OMUV2`, `CFUV2`, `OMP1` y cualquier parte en `CM2`, `CM3`, `GR`, `M2`, `M LINEAL`, `KG` o `KILOS`. Los flakes y la línea Automotriz siguen pieza por pieza. La instrucción de corte siempre habla en `cm²`.
+
+**Para revisar:** las existencias de fibra cargadas el 18 de diciembre están en metros (ej. `OCF-001`: 1,000 con costo $160.61), pero las recetas descuentan `cm²` (ej. 2,500). Al cambiar la unidad a `CM2` conviene recargar esas existencias en `cm²` (1 m² = 10,000 cm²); si no, una venta de 2,500 cm² dejaría el stock de 1,000 en negativo.
 

@@ -449,12 +449,16 @@
           const done = HubApp.getChangesDone();
           const card = document.querySelector(`[data-change-card="${n}"]`);
           if (card) {
-            card.style.background = checked ? '#f0fdf4' : '#f8fbff';
-            card.style.borderColor = checked ? '#bbf7d0' : '#dbeafe';
+            card.classList.toggle('is-done', !!checked);
           }
           const total = document.querySelectorAll('[data-change-card]').length;
           const counter = document.getElementById('hub-changes-done-count');
           if (counter) counter.textContent = `${Object.keys(done).filter((k) => done[k] && document.querySelector(`[data-change-card="${k}"]`)).length} de ${total} listos`;
+        },
+        toggleAllChanges(expand) {
+          document.querySelectorAll('#hub-modal-root details.hub-change-card').forEach((el) => {
+            el.open = !!expand;
+          });
         },
         clientQuestions: [
           { id: 'D1', change: 16, q: 'La impresión masiva (Imprimir comandas pendientes), ¿debe incluir las ventas cuya comanda ya se imprimió?', ctx: 'Hoy en Omova HUB sí las incluye (sirve para reimprimir) y así se dejó; para imprimir solo las nuevas se usa el filtro <em>Sin imprimir</em>. En este prototipo se saltan.', options: ['Dejarlo así: incluye las ya impresas y uso el filtro Sin imprimir', 'Saltar siempre las ya impresas'] },
@@ -541,14 +545,21 @@
                 <textarea rows="1" placeholder="Comentario (opcional)" oninput="HubApp.saveClientAnswer('${q.id}', 'note', this.value)" style="margin-top:6px;width:100%;box-sizing:border-box;font:inherit;font-size:0.84rem;padding:5px 8px;border:1px solid #e7e5e4;border-radius:6px;resize:vertical;">${esc(a.note || '')}</textarea>
               </div>`;
           }).join('');
-          return `<div style="margin:12px 0;padding:10px 12px;border:1px solid #f59e0b;background:#fffbeb;border-radius:10px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                <strong style="color:#92400e;">Dudas para confirmar antes de publicar · <span id="hub-questions-count">${HubApp.clientAnswersSummary()}</span></strong>
-                <button type="button" class="hub-btn-sm primary" onclick="HubApp.copyClientAnswers(this)">Copiar respuestas</button>
+          const answeredCount = HubApp.clientQuestions.filter((q) => all[q.id] && all[q.id].option).length;
+          const hasUnanswered = answeredCount < HubApp.clientQuestions.length;
+          return `<details class="hub-questions-box"${hasUnanswered ? ' open' : ''}>
+              <summary class="hub-questions-summary">
+                <span class="hub-questions-summary-left">
+                  <span class="hub-change-chevron" aria-hidden="true" style="color:#b45309;">▶</span>
+                  <strong style="color:#92400e;">Dudas para confirmar antes de publicar · <span id="hub-questions-count">${HubApp.clientAnswersSummary()}</span></strong>
+                </span>
+                <button type="button" class="hub-btn-sm primary" onclick="event.preventDefault(); event.stopPropagation(); HubApp.copyClientAnswers(this)">Copiar respuestas</button>
+              </summary>
+              <div class="hub-questions-body">
+                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026) y D8–D12 (17 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
+                <div style="display:grid;gap:8px;">${items}</div>
               </div>
-              <p style="margin:4px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026) y D8–D12 (17 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
-              <div style="display:grid;gap:8px;">${items}</div>
-            </div>`;
+            </details>`;
         },
         copyClientAnswers(btn) {
           const all = HubApp.getClientAnswers();
@@ -565,22 +576,72 @@
         openChangesSummary() {
           const isOn = !!HubDB.state.requestedChangesEnabled;
           const done = HubApp.getChangesDone();
-          const withChecks = (html) => html.replace(
-            /<div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">\s*<strong style="color:#1e3a8a;">(\d+)\./g,
-            (m, n) => `<div data-change-card="${n}" style="padding:10px 12px;border:1px solid ${done[n] ? '#bbf7d0' : '#dbeafe'};background:${done[n] ? '#f0fdf4' : '#f8fbff'};border-radius:10px;">
-                 <label style="float:right;display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:0.8rem;color:#15803d;cursor:pointer;white-space:nowrap;">
-                   <input type="checkbox" ${done[n] ? 'checked' : ''} onchange="HubApp.toggleChangeDone('${n}', this.checked)" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;"> Listo
-                 </label>
-                 <strong style="color:#1e3a8a;">${n}.`
-          );
+          const withChecks = (html) => {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = html;
+            tmp.querySelectorAll('.hub-changes-list > div').forEach((card) => {
+              const titleEl = card.querySelector(':scope > strong');
+              if (!titleEl) return;
+              const match = (titleEl.textContent || '').trim().match(/^(\d+)\./);
+              if (!match) return;
+              const n = match[1];
+              const isDone = !!done[n];
+
+              const details = document.createElement('details');
+              details.className = `hub-change-card${isDone ? ' is-done' : ''}`;
+              details.setAttribute('data-change-card', n);
+
+              const summary = document.createElement('summary');
+              summary.className = 'hub-change-summary';
+
+              const left = document.createElement('span');
+              left.className = 'hub-change-summary-left';
+
+              const chevron = document.createElement('span');
+              chevron.className = 'hub-change-chevron';
+              chevron.setAttribute('aria-hidden', 'true');
+              chevron.textContent = '▶';
+
+              titleEl.removeAttribute('style');
+              titleEl.className = 'hub-change-title';
+
+              left.appendChild(chevron);
+              left.appendChild(titleEl);
+
+              const label = document.createElement('label');
+              label.className = 'hub-change-done-label';
+              label.setAttribute('onclick', 'event.stopPropagation()');
+              label.innerHTML = `<input type="checkbox" ${isDone ? 'checked' : ''} onchange="HubApp.toggleChangeDone('${n}', this.checked)" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;"> Listo`;
+
+              summary.appendChild(left);
+              summary.appendChild(label);
+
+              const body = document.createElement('div');
+              body.className = 'hub-change-body';
+              while (card.firstChild) {
+                body.appendChild(card.firstChild);
+              }
+
+              details.appendChild(summary);
+              details.appendChild(body);
+              card.replaceWith(details);
+            });
+            return tmp.innerHTML;
+          };
           HubViews.showModal(
             'Cambios solicitados al desarrollador (30)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
-             <p style="margin:6px 0 0;font-size:0.86rem;color:#15803d;">Marca la casilla <strong>Listo</strong> cuando un cambio esté terminado · <strong id="hub-changes-done-count"></strong></p>
+             <div class="hub-changes-toolbar">
+               <span style="font-size:0.86rem;color:#15803d;">Marca <strong>Listo</strong> cuando un cambio esté terminado · <strong id="hub-changes-done-count"></strong></span>
+               <div class="hub-changes-toolbar-actions">
+                 <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(true)">Expandir todas</button>
+                 <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(false)">Contraer todas</button>
+               </div>
+             </div>
              ${HubApp.renderClientQuestions()}
-             <div style="display:grid;gap:10px;margin:12px 0;">
+             <div class="hub-changes-list" style="display:grid;gap:8px;margin:12px 0;">
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">1. Ver y editar la receta en Carga de ventas</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Actualmente en línea la columna <code>RECETA</code> solo muestra el ID (ej. <code>KFT-0001</code>). Con el cambio activo se muestran las piezas y el botón <strong>✎ Editar receta</strong> (tanto al capturar como en la tabla).</p>

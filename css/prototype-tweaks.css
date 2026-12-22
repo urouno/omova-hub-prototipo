@@ -1366,4 +1366,132 @@ body.min-w-site {
   line-height: 1.4;
 }
 
+/* Modal "Cambios solicitados": tareas y dudas desplegables */
+.hub-changes-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+}
 
+.hub-changes-toolbar-actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hub-questions-box {
+  margin: 12px 0;
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.hub-questions-summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.hub-questions-summary::-webkit-details-marker {
+  display: none;
+}
+
+.hub-questions-summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hub-questions-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid #fde68a;
+}
+
+.hub-change-card {
+  border: 1px solid #dbeafe;
+  background: #f8fbff;
+  border-radius: 10px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.hub-change-card.is-done {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.hub-change-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.hub-change-summary::-webkit-details-marker {
+  display: none;
+}
+
+.hub-change-summary-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.hub-change-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #64748b;
+  font-size: 0.72rem;
+  transition: transform 0.16s ease;
+}
+
+details[open] > summary .hub-change-chevron {
+  transform: rotate(90deg);
+}
+
+.hub-change-title {
+  color: #1e3a8a;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.hub-change-card.is-done .hub-change-title {
+  color: #166534;
+}
+
+.hub-change-body {
+  padding: 0 12px 12px 38px;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  padding-top: 8px;
+}
+
+.hub-change-done-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #15803d;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

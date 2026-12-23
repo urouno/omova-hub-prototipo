@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (36)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (38)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -666,12 +666,12 @@
             return tmp.innerHTML;
           };
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (36)',
+            'Cambios solicitados al desarrollador (38)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
              <div class="hub-changes-toolbar">
-               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 23 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35 y #36)</span>
+               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 23 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35, #36, #37 y #38)</span>
                <div class="hub-changes-toolbar-actions">
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(true)">Expandir todas</button>
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(false)">Contraer todas</button>
@@ -1084,6 +1084,30 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Probar conversión en Ingresos (REL-OCF-02)</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">37. Filtro de Salida de almacén en Ver ventas (Con salida / Sin salida)</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué se necesita:</strong> en <em>Ver ventas</em>, agregar un filtro en la barra superior para separar rápidamente las ventas que <strong>ya tienen salida de almacén</strong> de las que <strong>aún no tienen salida</strong>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Opciones del selector: <strong>Salida: Todas</strong>, <strong>Con salida de almacén</strong> y <strong>Sin salida de almacén</strong>.</li>
+                   <li>Funciona combinado con el buscador y los demás filtros (canal, Full, revisión y periodo).</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar filtro en Ver ventas</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">38. Conservar fecha del primer surtido y mostrar fecha de reactivación en ventas canceladas</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> cuando una venta ya surtida se cancela en <em>Ver ventas</em>, regresa a <em>Cargar ventas</em> esperando reactivación. Si al reactivarla se muestra sin historial, una venta vieja parece recién cargada cada vez que se cancela y reactiva.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Conservar fecha del primer surtido:</strong> guardar de forma fija la fecha/hora del primer surtido (<code>first_picked_at</code>) cuando una venta se cancela en <em>Ver ventas</em>; nunca borrarla ni sobreescribirla aunque se reactive varias veces.</li>
+                   <li><strong>Mostrar fecha de reactivación:</strong> al reactivar la venta desde <em>Cargar ventas</em>, guardar y mostrar visiblemente <code>↺ Reactivada: fecha/hora</code> junto a <code>1.er surtido: fecha/hora</code> en <em>Cargar ventas</em>, <em>Panel de surtido</em> y <em>Ver ventas</em> (tabla y <em>Ver detalle</em>).</li>
+                   <li>Así se distingue de inmediato que no es una venta nueva, conservando su trazabilidad completa.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/cargar');">Probar reactivación en Cargar ventas</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Ver en Ver ventas</button>
                  </div>
                </div>
              </div>

@@ -888,6 +888,7 @@
         owner: 'MOVO9710209P9',
         full: false,
         loadedAt: '03 Dec · 15:51',
+        firstPickedAt: '03 Dec · 16:12',
         deliveryAt: '03 Dec · 18:00',
         deliveryRaw: '2026-12-03 18:00',
         status: 'cancelled',
@@ -4848,6 +4849,7 @@
     updateSaleStatusInLoad(saleId, { deliveryDate, deliveryTime }) {
       const s = state.ops.sales.find((x) => x.id === saleId);
       if (!s || s.exited) return;
+      const wasCancelledOrReturned = s.status === 'cancelled' || s.reportType === 'cancelled' || s.returnedToLoad;
       s.status = 'loaded';
       s.pendingStock = false;
       s.requiresReschedule = false;
@@ -4855,6 +4857,11 @@
       s.reportType = '';
       s.reportNote = '';
       s.reviewStatus = 'pending';
+      // Cambio #38: conservar fecha del primer surtido (firstPickedAt) y registrar fecha de reactivación
+      if (wasCancelledOrReturned) {
+        s.reactivatedAt = `${todayIso().slice(5)} · ${nowIsoFull().slice(11, 16)}`;
+        s.reactivationCount = (s.reactivationCount || 0) + 1;
+      }
       if (deliveryDate && deliveryTime) {
         s.deliveryAt = `${deliveryDate.slice(5)} · ${deliveryTime}`;
         s.deliveryRaw = `${deliveryDate} ${deliveryTime}`;
@@ -4937,7 +4944,12 @@
       if (!s) return;
       // Cambio #33: congelar snapshot de la receta al confirmar surtido
       s.items = JSON.parse(JSON.stringify(itemsWithScans || []));
-      s.recipeFrozenAt = nowIsoFull().slice(0, 16);
+      const isoNow = nowIsoFull().slice(0, 16);
+      const shortStamp = `${todayIso().slice(5)} · ${isoNow.slice(11, 16)}`;
+      s.recipeFrozenAt = isoNow;
+      // Cambio #38: guardar fecha del primer surtido sin sobreescribirla si ya existía
+      if (!s.firstPickedAt) s.firstPickedAt = shortStamp;
+      s.lastPickedAt = shortStamp;
       s.status = 'fulfilled';
       s.pendingStock = false;
       s.reviewStatus = 'pending';
@@ -4947,6 +4959,12 @@
     reportFulfillmentIssue(saleId, type, note) {
       const s = state.ops.sales.find((x) => x.id === saleId);
       if (!s) return;
+      // Cambio #38: si se cancela una venta ya surtida, conservar su fecha de primer surtido
+      if (type === 'cancelled' && s.status === 'fulfilled' && !s.firstPickedAt) {
+        s.firstPickedAt = s.recipeFrozenAt
+          ? `${s.recipeFrozenAt.slice(5, 10)} · ${s.recipeFrozenAt.slice(11, 16)}`
+          : s.loadedAt;
+      }
       if (state.requestedChangesEnabled) {
         s.returnedToLoad = true;
         if (type === 'out_of_stock') {

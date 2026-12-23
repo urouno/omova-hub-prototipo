@@ -93,6 +93,7 @@
     reviewQuery: '',
     reviewChannel: 'all',
     reviewFullFilter: 'all',
+    reviewExitFilter: 'all',
     reviewFilter: 'all',
     reviewPeriod: 'all',
     selectedReviews: {},
@@ -263,7 +264,11 @@
 
             return `<tr class="${isSel ? 'is-selected' : ''} ${isCancelled ? 'is-cancelled' : ''}">
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || isOutOfStock ? 'disabled' : ''} onchange="HubViewsVentas.toggleLoaded(${s.id}, this.checked)"></td>
-              <td>${esc(s.loadedAt)}</td>
+              <td>
+                ${esc(s.loadedAt)}
+                ${reqEnabled && s.reactivatedAt ? `<small class="report-tag" style="color:#1d4ed8;display:block;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
+                ${reqEnabled && s.firstPickedAt ? `<small class="report-tag" style="color:#64748b;display:block;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+              </td>
               <td>
                 <strong>${esc(s.number)}</strong>
                 ${reqEnabled && s.replacedCancelled ? '<span class="req-change-badge">Reemplaza cancelada</span>' : ''}
@@ -529,6 +534,7 @@
                   <small># Venta: ${esc(s.number)}</small>
                   <small># Publicación: ${esc(first.pubCode || '—')}</small>
                   ${reqOrder ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;">Posición en lista: ${listIdx + 1} de ${shown.length}</small>` : ''}
+                  ${db.requestedChangesEnabled && s.reactivatedAt ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">↺ Reactivada: ${esc(s.reactivatedAt)}${s.firstPickedAt ? ` · 1.er surtido: ${esc(s.firstPickedAt)}` : ''}</small>` : ''}
                 </div>
 
                 <div class="sale-product">
@@ -682,6 +688,8 @@
       if (salesState.reviewChannel !== 'all' && s.channel !== salesState.reviewChannel) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'only_full' && !s.full) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'non_full' && s.full) return false;
+      if (reqEnabled && salesState.reviewExitFilter === 'exited' && !s.exited) return false;
+      if (reqEnabled && salesState.reviewExitFilter === 'pending_exit' && s.exited) return false;
       if (salesState.reviewFilter === 'pending' && s.reviewStatus !== 'pending') return false;
       if (salesState.reviewFilter === 'authorized' && s.reviewStatus !== 'authorized') return false;
       if (salesState.reviewFilter === 'rejected' && s.reviewStatus !== 'rejected') return false;
@@ -823,7 +831,11 @@
               <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}${recipeChangedBadge}</td>
               <td>${expectedHtml}</td>
               <td>${pickedHtml}</td>
-              <td>${esc(s.loadedAt)}</td>
+              <td>
+                ${esc(s.loadedAt)}
+                ${reqEnabled && s.reactivatedAt ? `<small style="display:block;color:#1d4ed8;font-weight:600;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
+                ${reqEnabled && s.firstPickedAt ? `<small style="display:block;color:#64748b;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+              </td>
               <td>${decisionHtml}</td>
             </tr>`;
           })
@@ -863,6 +875,11 @@
                   <option value="all" ${salesState.reviewFullFilter === 'all' ? 'selected' : ''}>Todos</option>
                   <option value="only_full" ${salesState.reviewFullFilter === 'only_full' ? 'selected' : ''}>Solo Full</option>
                   <option value="non_full" ${salesState.reviewFullFilter === 'non_full' ? 'selected' : ''}>Sin Full</option>
+                </select>
+                <select aria-label="Filtrar por salida de almacén" onchange="HubViewsVentas.setField('reviewExitFilter', this.value)">
+                  <option value="all" ${salesState.reviewExitFilter === 'all' ? 'selected' : ''}>Salida: Todas</option>
+                  <option value="exited" ${salesState.reviewExitFilter === 'exited' ? 'selected' : ''}>Con salida de almacén</option>
+                  <option value="pending_exit" ${salesState.reviewExitFilter === 'pending_exit' ? 'selected' : ''}>Sin salida de almacén</option>
                 </select>`
               : ''}
             <select aria-label="Filtrar por revisión" onchange="HubViewsVentas.setField('reviewFilter', this.value)">
@@ -1184,6 +1201,9 @@
                 return `<div class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
                   <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : ''} · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
+                  ${reqEnabled && (s.reactivatedAt || s.firstPickedAt)
+                    ? `<div style="margin:6px 0 10px;padding:6px 10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:0.8rem;color:#1e3a8a;">${s.reactivatedAt ? `<strong>↺ Reactivada:</strong> ${esc(s.reactivatedAt)}` : ''}${s.reactivatedAt && s.firstPickedAt ? ' · ' : ''}${s.firstPickedAt ? `<strong>1.er surtido conservado:</strong> ${esc(s.firstPickedAt)}` : ''}</div>`
+                    : ''}
                   ${reqEnabled && s.recipeChangedAfterFulfillment
                     ? `<div style="margin:6px 0 10px;"><span class="recipe-changed-badge">↺ Receta modificada después del surtido</span><div style="font-size:0.8rem;color:#92400e;margin-top:4px;">${esc(s.recipeChangedNote || 'Se conserva la copia congelada de la receta al momento del surtido.')}</div></div>`
                     : ''}

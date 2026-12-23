@@ -89,47 +89,53 @@
     'FIBRA + FLAKES'
   ];
 
-  const OCF_SHORT_CODES = ['OM1', 'CF1', 'RN1', 'CN1', 'OMUV2', 'CFUV2'];
+  const OCF_SHORT_CODES = ['OM1', 'CF1', 'RN1', 'CN1', 'OMUV2', 'OMV2', 'CFUV2'];
+  const OCF_FORGED_CODES = ['OCF-006', 'OCF-007'];
 
   const OCF_SLOTS = [
-    { cols: '73 / 74', header: 'OCF_Fibra / Cant._24', codes: 'OCF-001 a OCF-011 (10 códigos; no existe 003)', unit: 'CM3', note: 'Descuenta Largo × Alto (cm³). Ya pasa formato OCF-###.' },
+    { cols: '73 / 74', header: 'OCF_Fibra / Cant._24', codes: 'OCF-001 a OCF-011 (9 en rollo en cm² + 2 forjadas 006/007 en g)', unit: 'CM2', note: 'Fibra en rollo descuenta Largo × Alto (cm²); forjada (OCF-006/007) se pesa en g.' },
     { cols: '75 / 76', header: 'CFF_Flakes (antes CFF_Flarkes) / Cant._25', codes: 'CFF-001 a CFF-005', unit: 'PZA', note: 'Prefijo oficial CFF-### (corregir 4 filas CCF- y typo Flarkes → Flakes).' },
     { cols: '79 / 80', header: 'RN1_Resina_Negra / Cant._27', codes: 'RN1', unit: 'GR', note: 'Aceptar código corto sin guion.' },
     { cols: '83 / 84', header: 'OM1_Resina_Transparente / Cant._29', codes: 'OM1', unit: 'GR', note: 'Aceptar código corto sin guion.' },
-    { cols: '85 / 86', header: 'OMUV2_Resina_UV / Cant._30', codes: 'OMUV2', unit: 'GR', note: 'Aceptar código corto sin guion.' },
+    { cols: '85 / 86', header: 'OMUV2_Resina_UV / Cant._30', codes: 'OMUV2 / OMV2', unit: 'GR', note: 'Aceptar código corto sin guion (OMUV2 / OMV2).' },
     { cols: '87 / 88', header: 'CF1_Catalizador_OM1 / Cant._31', codes: 'CF1', unit: 'GR', note: 'Aceptar código corto sin guion.' },
     { cols: '89 / 90', header: 'CN1_Catalizador_RN1 (antes CRN1_Catalizador_RN1) / Cant._32', codes: 'CN1', unit: 'GR', note: 'Código oficial CN1 (aceptar CN1 en este slot y alinear encabezado).' },
     { cols: '91 / 92', header: 'CFUV2_Catalizador_UV / Cant._33', codes: 'CFUV2', unit: 'GR', note: 'Aceptar código corto sin guion.' }
   ];
 
   const OCF_PARTS_CATALOG = [
-    // 10 Fibras (CM3)
-    { np: 'OCF-001', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-002', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K TWILL 2X2 NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-004', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K CAMOUFLAGE NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-005', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K HONEYCOMB NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-006', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K FORJADA NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-007', oem: 'N/A', desc: 'FIBRA DE CARBONO FORJADA DIAMANTE NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-008', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 ROJO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-009', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 AZUL', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-010', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 VERDE', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    { np: 'OCF-011', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 DORADO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM3', group: 'Fibra' },
-    // 5 Flakes (PZA)
-    { np: 'CFF-001', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA ROJO', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
-    { np: 'CFF-002', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA AZUL', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
-    { np: 'CFF-003', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA VERDE', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
-    { np: 'CFF-004', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA DORADO', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
-    { np: 'CFF-005', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA MORADO', cat: 'FLAKES (OCF)', unit: 'PZA', group: 'Flakes' },
-    // 6 Resinas y catalizadores (GR)
-    { np: 'OM1', oem: 'N/A', desc: 'RESINA EPÓXICA TRANSPARENTE OM1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
-    { np: 'CF1', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA TRANSPARENTE OM1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
-    { np: 'RN1', oem: 'N/A', desc: 'RESINA NEGRA (GELCOAT / FORRADO) RN1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
-    { np: 'CN1', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA NEGRA RN1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
-    { np: 'OMUV2', oem: 'N/A', desc: 'RESINA EPÓXICA CON PROTECCIÓN UV OMUV2', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' },
-    { np: 'CFUV2', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA UV OMUV2', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', group: 'Resina / Catalizador' }
+    // 9 Fibras en rollo (CM2; compra en M LINEAL con factor 15,000 para 1.5 m o 10,000 para 1.0 m)
+    { np: 'OCF-001', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
+    { np: 'OCF-002', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K TWILL 2X2 NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
+    { np: 'OCF-003', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K PLAIN NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
+    { np: 'OCF-004', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K CAMOUFLAGE NEGRO (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
+    { np: 'OCF-005', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K HONEYCOMB NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
+    // 2 Fibras forjadas / chopped (GR; se pesan en g, compra en KILOS × 1,000)
+    { np: 'OCF-006', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K FORJADA NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, isForged: true, group: 'Fibra forjada' },
+    { np: 'OCF-007', oem: 'N/A', desc: 'FIBRA DE CARBONO FORJADA DIAMANTE NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, isForged: true, group: 'Fibra forjada' },
+    // 4 Fibras en rollo de color (1.0 m → factor 10,000)
+    { np: 'OCF-008', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 ROJO (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
+    { np: 'OCF-009', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 AZUL (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
+    { np: 'OCF-010', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 VERDE (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
+    { np: 'OCF-011', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 DORADO (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
+    // 5 Flakes (PZA; sin conversión)
+    { np: 'CFF-001', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA ROJO', cat: 'FLAKES (OCF)', unit: 'PZA', purchase_unit: null, purchase_factor: 1, group: 'Flakes' },
+    { np: 'CFF-002', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA AZUL', cat: 'FLAKES (OCF)', unit: 'PZA', purchase_unit: null, purchase_factor: 1, group: 'Flakes' },
+    { np: 'CFF-003', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA VERDE', cat: 'FLAKES (OCF)', unit: 'PZA', purchase_unit: null, purchase_factor: 1, group: 'Flakes' },
+    { np: 'CFF-004', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA DORADO', cat: 'FLAKES (OCF)', unit: 'PZA', purchase_unit: null, purchase_factor: 1, group: 'Flakes' },
+    { np: 'CFF-005', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA MORADO', cat: 'FLAKES (OCF)', unit: 'PZA', purchase_unit: null, purchase_factor: 1, group: 'Flakes' },
+    // 6 Resinas y catalizadores (GR; compra en KILOS × 1,000)
+    { np: 'OM1', oem: 'N/A', desc: 'RESINA EPÓXICA TRANSPARENTE OM1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, group: 'Resina / Catalizador' },
+    { np: 'CF1', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA TRANSPARENTE OM1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, group: 'Resina / Catalizador' },
+    { np: 'RN1', oem: 'N/A', desc: 'RESINA NEGRA (GELCOAT / FORRADO) RN1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, group: 'Resina / Catalizador' },
+    { np: 'CN1', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA NEGRA RN1', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, group: 'Resina / Catalizador' },
+    { np: 'OMUV2', oem: 'N/A', desc: 'RESINA EPÓXICA CON PROTECCIÓN UV OMUV2', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, group: 'Resina / Catalizador' },
+    { np: 'CFUV2', oem: 'N/A', desc: 'CATALIZADOR PARA RESINA UV OMUV2', cat: 'RESINA Y CATALIZADOR (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, group: 'Resina / Catalizador' }
   ];
 
   const OCF_PARTS_MAP = Object.fromEntries(OCF_PARTS_CATALOG.map((p) => [p.np, p]));
+  // Alias OMV2 -> misma especificación que OMUV2 (Resina UV en gramos / kilos)
+  OCF_PARTS_MAP.OMV2 = { ...OCF_PARTS_MAP.OMUV2, np: 'OMV2' };
 
   function isOcfCategory(cls) {
     const u = String(cls || '').trim().toUpperCase().replace(/\s+/g, ' ');
@@ -145,10 +151,14 @@
     return /^(KFI|KFO|FIB|RES|KFF)\d/.test(id);
   }
 
+  function isForgedFiber(np) {
+    const code = String(np || '').trim().toUpperCase();
+    return OCF_FORGED_CODES.includes(code);
+  }
+
   function unitShort(unit) {
     const u = String(unit || 'PZA').trim().toUpperCase();
-    if (u === 'CM2' || u === 'CM²') return 'cm²';
-    if (u === 'CM3' || u === 'CM³') return 'cm³';
+    if (u === 'CM2' || u === 'CM²' || u === 'CM3' || u === 'CM³') return 'cm²';
     if (u === 'M2' || u === 'M²') return 'm²';
     if (u === 'M LINEAL' || u === 'MLINEAL') return 'm lineal';
     if (u === 'KG' || u === 'KILOS' || u === 'KILO') return 'kg';
@@ -174,11 +184,65 @@
     const code = String(np || '').trim().toUpperCase();
     const list = Array.isArray(partsList) ? partsList : (state && state.ops && state.ops.parts) || [];
     const found = list.find((p) => String(p.np || '').trim().toUpperCase() === code);
-    if (found && (found.unit || found.unidad)) return String(found.unit || found.unidad).trim().toUpperCase();
+    if (found && (found.unit || found.unidad)) {
+      const raw = String(found.unit || found.unidad).trim().toUpperCase();
+      if (isForgedFiber(code)) return 'GR';
+      if (raw === 'CM3' || raw === 'CM³') return 'CM2';
+      return raw;
+    }
     if (OCF_PARTS_MAP[code]) return OCF_PARTS_MAP[code].unit;
-    if (/^OCF-\d+$/i.test(code)) return 'CM3';
-    if (OCF_SHORT_CODES.includes(code)) return 'GR';
+    if (isForgedFiber(code)) return 'GR';
+    if (/^OCF-\d+$/i.test(code)) return 'CM2';
+    if (OCF_SHORT_CODES.includes(code) || code === 'CRN1') return 'GR';
     return 'PZA';
+  }
+
+  // Unidad base de descuento / existencias: nunca devuelve unidad de compra (M LINEAL / KILOS) ni CM3
+  function getStockUnit(np, partsList) {
+    const code = String(np || '').trim().toUpperCase();
+    if (/^(CFF|CCF)-\d+$/i.test(code)) return 'PZA';
+    if (isForgedFiber(code)) return 'GR';
+    if (/^OCF-\d+$/i.test(code)) return 'CM2';
+    if (OCF_SHORT_CODES.includes(code) || code === 'CRN1') return 'GR';
+    const raw = getPartUnit(code, partsList);
+    if (raw === 'M LINEAL' || raw === 'MLINEAL' || raw === 'M2' || raw === 'M²' || raw === 'CM3' || raw === 'CM³') return 'CM2';
+    if (raw === 'KG' || raw === 'KILOS' || raw === 'KILO' || raw === 'GRAMOS' || raw === 'G') return 'GR';
+    return raw || 'PZA';
+  }
+
+  // Configuración purchase_unit / purchase_factor por número de parte (Prioridad 2)
+  function getPurchaseConfig(np, partsList) {
+    const code = String(np || '').trim().toUpperCase();
+    const stockUnit = getStockUnit(code, partsList);
+    const list = Array.isArray(partsList) ? partsList : (state && state.ops && state.ops.parts) || [];
+    const found = list.find((p) => String(p.np || '').trim().toUpperCase() === code);
+    const spec = OCF_PARTS_MAP[code];
+    const purchaseUnit = (found && found.purchase_unit !== undefined ? found.purchase_unit : null) || (spec && spec.purchase_unit) || null;
+    const purchaseFactor = Number((found && found.purchase_factor) || (spec && spec.purchase_factor) || 1);
+    const rollWidthM = (found && found.rollWidthM) || (spec && spec.rollWidthM) || null;
+    return {
+      np: code,
+      stock_unit: stockUnit,
+      stock_unit_short: unitShort(stockUnit),
+      purchase_unit: purchaseUnit,
+      purchase_unit_short: purchaseUnit ? unitShort(purchaseUnit) : unitShort(stockUnit),
+      purchase_factor: purchaseUnit && purchaseFactor > 1 ? purchaseFactor : 1,
+      rollWidthM
+    };
+  }
+
+  function toStockQty(purchaseQty, np, partsList) {
+    const cfg = getPurchaseConfig(np, partsList);
+    const q = Number(purchaseQty);
+    if (!Number.isFinite(q) || q <= 0) return 0;
+    return Math.round(q * cfg.purchase_factor);
+  }
+
+  function toStockUnitCost(costPerPurchaseUnit, np, partsList) {
+    const cfg = getPurchaseConfig(np, partsList);
+    const c = Number(costPerPurchaseUnit);
+    if (!Number.isFinite(c) || c < 0) return 0;
+    return cfg.purchase_factor > 1 ? Number((c / cfg.purchase_factor).toFixed(6)) : Number(c.toFixed(2));
   }
 
   function formatNumberSmart(val) {
@@ -189,9 +253,9 @@
   }
 
   function formatQtyWithUnit(qty, unitOrNp, partsList) {
-    const u = ['CM2', 'CM²', 'CM3', 'CM³', 'M2', 'M²', 'M LINEAL', 'KG', 'KILOS', 'GR', 'G', 'PZA', 'PZ', 'LTS', 'LITRO', 'GARRAFA'].includes(String(unitOrNp || '').trim().toUpperCase())
-      ? String(unitOrNp).trim().toUpperCase()
-      : getPartUnit(unitOrNp, partsList);
+    const raw = String(unitOrNp || '').trim().toUpperCase();
+    const isExplicitUnit = ['CM2', 'CM²', 'CM3', 'CM³', 'M2', 'M²', 'M LINEAL', 'KG', 'KILOS', 'GR', 'G', 'PZA', 'PZ', 'LTS', 'LITRO', 'GARRAFA'].includes(raw);
+    const u = isExplicitUnit ? raw : getStockUnit(unitOrNp, partsList);
     return `${formatNumberSmart(qty)} ${unitShort(u)}`;
   }
 
@@ -207,15 +271,21 @@
   const OCF_SPEC = {
     CATEGORIES: OCF_CATEGORIES,
     SHORT_CODES: OCF_SHORT_CODES,
+    FORGED_CODES: OCF_FORGED_CODES,
     SLOTS: OCF_SLOTS,
     PARTS_CATALOG: OCF_PARTS_CATALOG,
     PARTS_MAP: OCF_PARTS_MAP,
-    UNITS: ['PZA', 'LTS', 'CM2', 'CM3', 'GR', 'GARRAFA'],
+    UNITS: ['PZA', 'LTS', 'CM2', 'GR', 'GARRAFA'],
     isOcfCategory,
     isOcfRecipe,
+    isForgedFiber,
     isOcfSingleScanPart,
     unitShort,
     getPartUnit,
+    getStockUnit,
+    getPurchaseConfig,
+    toStockQty,
+    toStockUnitCost,
     formatNumberSmart,
     formatQtyWithUnit,
     getOcfCategoryBadgeClass
@@ -1699,7 +1769,7 @@
       ops.seq.mov = Math.max(ops.seq.mov || 38, ops.movements.length);
     }
 
-    // 6. Catálogo de 21 números de parte OCF (CM3, GR, PZA), stock muestra, 8 recetas reales y 2 ventas en surtido
+    // 6. Catálogo de 22 números de parte OCF (CM2, GR, PZA + purchase_unit/purchase_factor), stock muestra, 8 recetas reales y ventas OCF
     ops.parts = Array.isArray(ops.parts) ? ops.parts : [];
     OCF_PARTS_CATALOG.forEach((op) => {
       const existing = ops.parts.find((p) => String(p.np || '').toUpperCase() === op.np);
@@ -1711,6 +1781,9 @@
           cat: op.cat,
           unit: op.unit,
           unidad: op.unit,
+          purchase_unit: op.purchase_unit || null,
+          purchase_factor: op.purchase_factor || 1,
+          rollWidthM: op.rollWidthM || null,
           r1: 0,
           r3: 0,
           r6: 0,
@@ -1720,21 +1793,26 @@
       } else {
         existing.unit = op.unit;
         existing.unidad = op.unit;
+        existing.purchase_unit = op.purchase_unit || null;
+        existing.purchase_factor = op.purchase_factor || 1;
+        existing.rollWidthM = op.rollWidthM || null;
         existing.ocfCatalog = true;
       }
     });
 
-    // Entradas de muestra en AZ para visualizar Existencias con CM3, GR y PZA y surtir ventas OCF
+    // Entradas de muestra en AZ para visualizar Existencias con CM2 (cm²), GR (g) y PZA y surtir ventas OCF
     ops.entries = Array.isArray(ops.entries) ? ops.entries : [];
     let nextEntryId = Math.max(50, ...ops.entries.map((e) => Number(e.id) || 0)) + 1;
     const ocfSeedEntries = [
-      { entryNumber: 'ENT-OCF-001', np: 'OCF-001', qtyInitial: 50000, az: 50000, costMxn: 0.09, supplier: 'PROVEEDOR FIBRA OCF' },
+      { entryNumber: 'ENT-OCF-001', np: 'OCF-001', qtyInitial: 50000, az: 50000, costMxn: 0.010707, supplier: 'PROVEEDOR FIBRA OCF' },
       { entryNumber: 'ENT-OCF-002', np: 'OCF-006', qtyInitial: 30800, az: 30800, costMxn: 0.11, supplier: 'PROVEEDOR FIBRA OCF' },
       { entryNumber: 'ENT-OCF-003', np: 'CFF-003', qtyInitial: 40, az: 40, costMxn: 28, supplier: 'PROVEEDOR FIBRA OCF' },
       { entryNumber: 'ENT-OCF-004', np: 'OM1', qtyInitial: 5000, az: 5000, costMxn: 0.24, supplier: 'PROVEEDOR RESINAS MX' },
       { entryNumber: 'ENT-OCF-005', np: 'CF1', qtyInitial: 2500, az: 2500, costMxn: 0.28, supplier: 'PROVEEDOR RESINAS MX' },
       { entryNumber: 'ENT-OCF-006', np: 'RN1', qtyInitial: 2000, az: 2000, costMxn: 0.26, supplier: 'PROVEEDOR RESINAS MX' },
-      { entryNumber: 'ENT-OCF-007', np: 'CN1', qtyInitial: 500, az: 500, costMxn: 0.35, supplier: 'PROVEEDOR RESINAS MX' }
+      { entryNumber: 'ENT-OCF-007', np: 'CN1', qtyInitial: 500, az: 500, costMxn: 0.35, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-OCF-008', np: 'OMUV2', qtyInitial: 3000, az: 3000, costMxn: 0.31, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-OCF-009', np: 'OCF-004', qtyInitial: 20000, az: 20000, costMxn: 0.0165, supplier: 'PROVEEDOR FIBRA OCF' }
     ];
     ocfSeedEntries.forEach((se) => {
       if (!ops.entries.some((e) => e.entryNumber === se.entryNumber)) {
@@ -1758,6 +1836,34 @@
         });
       }
     });
+
+    // Release OCF de muestra en etapa POR INGRESAR para probar conversión automática purchase_unit (M LINEAL / KILOS -> cm² / g)
+    ops.releases = Array.isArray(ops.releases) ? ops.releases : [];
+    if (!ops.releases.some((r) => r.number === 'REL-OCF-02')) {
+      const nextRelId = Math.max(50, ...ops.releases.map((r) => Number(r.id) || 0)) + 1;
+      ops.releases.unshift({
+        id: nextRelId,
+        number: 'REL-OCF-02',
+        oc: 'OC-OCF-002',
+        owner,
+        supplier: 'PROVEEDOR FIBRA OCF',
+        supplierOrigin: 'Nacional',
+        importNumber: '',
+        pedimento: '',
+        invoiceFolio: 'F-OCF-2026',
+        confirmedAt: tYest,
+        arrivedAt: tToday,
+        warehouse: 'AZ',
+        stage: 'to_ingress',
+        closedWithShortage: false,
+        lines: [
+          { np: 'OCF-001', ordered: 2, ingressed: 0, costMxn: 160.61 },
+          { np: 'OCF-004', ordered: 3, ingressed: 0, costMxn: 145.00 },
+          { np: 'OCF-006', ordered: 5, ingressed: 0, costMxn: 110.00 },
+          { np: 'OMUV2', ordered: 4, ingressed: 0, costMxn: 310.00 }
+        ]
+      });
+    }
 
     // 8 recetas reales de Fibra y Resina (OCF) del documento de especificación
     ops.recipes = Array.isArray(ops.recipes) ? ops.recipes : [];
@@ -2064,6 +2170,48 @@
               { np: 'OM1', qty: 100, scanned: 0 },
               { np: 'CF1', qty: 50, scanned: 0 },
               { np: 'CN1', qty: 9, scanned: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        number: '2000015058009911',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 08:40`,
+        deliveryAt: hPlus2.display,
+        deliveryRaw: hPlus2.raw,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'pending',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '5058009911',
+            idOmova: 'KFO10100-10105',
+            classification: 'KIT FORRAR',
+            title: 'Fibra Carbono Real 50 X 10 Cm + Kit Resina UV Omova',
+            price: 699,
+            largoCm: 50,
+            altoCm: 10,
+            tejido: '3K TWILL 2X2',
+            color: 'NEGRO',
+            components: [
+              { np: 'OCF-001', qty: 500, scanned: 500, pickedQty: 500, pickedNp: 'OCF-001' },
+              { np: 'OMUV2', qty: 50, scanned: 50, pickedQty: 50, pickedNp: 'OMUV2' },
+              { np: 'CFUV2', qty: 25, scanned: 25, pickedQty: 25, pickedNp: 'CFUV2' },
+              { np: 'CFF-003', qty: 1, scanned: 1, pickedQty: 1, pickedNp: 'CFF-003' }
             ]
           }
         ]
@@ -2657,7 +2805,7 @@
           np: e.np,
           desc: partObj.desc || e.np,
           cat: partObj.cat || '',
-          unit: partObj.unit || partObj.unidad || getPartUnit(e.np, ops.parts),
+          unit: getStockUnit(e.np, ops.parts),
           owner: e.owner,
           AZ: 0,
           FULL: 0,
@@ -4215,16 +4363,23 @@
       const r = state.ops.releases.find((x) => x.id === releaseId);
       if (!r) return;
       items.forEach((it) => {
-        const q = num(it.qty);
-        if (q <= 0) return;
+        const qInput = Number(it.qty);
+        if (!Number.isFinite(qInput) || qInput <= 0) return;
+        const cfg = getPurchaseConfig(it.np, state.ops.parts);
+        const applyConv = !!state.requestedChangesEnabled && !!cfg.purchase_unit && cfg.purchase_factor > 1;
+        const qStock = it.stockQty != null ? num(it.stockQty) : (applyConv ? toStockQty(qInput, it.np, state.ops.parts) : Math.round(qInput));
+        if (qStock <= 0) return;
         const line = r.lines.find((l) => l.np === it.np);
-        if (line) line.ingressed += q;
+        if (line) line.ingressed = +(num(line.ingressed) + qInput).toFixed(3);
         state.ops.seq.ent += 1;
         const entryNumber = `ENT-${pad(state.ops.seq.ent, 6)}`;
         const wh = it.warehouse || r.warehouse || 'AZ';
         const stock = { AZ: 0, FULL: 0, DEV: 0 };
-        stock[wh] = q;
-        const costMxn = num(it.costMxn);
+        stock[wh] = qStock;
+        const costInput = num(it.costMxn);
+        const costMxn = it.stockCostMxn != null
+          ? Number(it.stockCostMxn)
+          : (applyConv ? toStockUnitCost(costInput, it.np, state.ops.parts) : costInput);
         state.ops.entries.push({
           id: Date.now() + Math.floor(Math.random() * 1000),
           entryNumber,
@@ -4237,8 +4392,11 @@
           receivedAt: r.arrivedAt || todayIso(),
           condition: it.condition || 'Nuevo',
           costMxn,
-          costUsd: +(costMxn / 20).toFixed(2),
-          qtyInitial: q,
+          costUsd: +(costMxn / 20).toFixed(6),
+          qtyInitial: qStock,
+          purchaseQty: applyConv ? qInput : null,
+          purchaseUnit: applyConv ? cfg.purchase_unit : null,
+          purchaseFactor: applyConv ? cfg.purchase_factor : 1,
           stock
         });
         addMovement({
@@ -4247,13 +4405,15 @@
           entryNumber,
           owner: r.owner,
           wh,
-          qty: q,
+          qty: qStock,
           balanceBefore: 0,
-          balanceAfter: q,
+          balanceAfter: qStock,
           origin: r.number,
           condition: it.condition || 'Nuevo',
           supplier: r.supplier,
-          reason: 'Ingreso a stock desde recepción'
+          reason: applyConv
+            ? `Ingreso a stock (${formatNumberSmart(qInput)} ${cfg.purchase_unit_short} × ${cfg.purchase_factor.toLocaleString('es-MX')} = ${formatNumberSmart(qStock)} ${cfg.stock_unit_short})`
+            : 'Ingreso a stock desde recepción'
         });
       });
       r.stage = 'complete';

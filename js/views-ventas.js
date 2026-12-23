@@ -546,8 +546,13 @@
                       const largo = it.largoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Inicio) : 0);
                       const alto = it.altoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Final) : 0);
                       const fibComp = (it.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
-                      const cutBanner = largo > 0 && alto > 0 && fibComp
-                        ? `<div class="ocf-cut-banner">✂ <strong>Cortar ${largo} × ${alto} cm</strong> → descuenta <strong>${ocf.formatNumberSmart(fibComp.qty)} cm³</strong> de <code>${esc(fibComp.np)}</code></div>`
+                      const isForged = fibComp && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fibComp.np);
+                      const cutBanner = fibComp
+                        ? (isForged
+                            ? `<div class="ocf-cut-banner">⚖ <strong>Pesar ${ocf.formatNumberSmart(fibComp.qty)} g</strong> de <code>${esc(fibComp.np)}</code></div>`
+                            : (largo > 0 && alto > 0
+                                ? `<div class="ocf-cut-banner">✂ <strong>Cortar ${largo} × ${alto} cm</strong> → descuenta <strong>${ocf.formatNumberSmart(fibComp.qty)} cm²</strong> de <code>${esc(fibComp.np)}</code></div>`
+                                : ''))
                         : '';
                       const compStr = (it.components || []).map((c) => {
                         const qtyTxt = ocf ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef) : `${c.qty}`;
@@ -717,13 +722,22 @@
             };
             const hasRealDiscrepancy = !isCancelled && (s.items || []).some((it) => (it.components || []).some(compMismatch));
 
+            const ocf = HubDB.ocf;
+            const partsRef = (d && d.numerosDeParte) || [];
+            const fmtSaleCompQty = (qty, np) => {
+              if (!ocf) return `× ${qty}`;
+              const code = String(np || '').trim().toUpperCase();
+              const isOcfPart = ocf.isOcfSingleScanPart(code, partsRef) || /^(CFF|CCF)-\d+$/i.test(code);
+              return isOcfPart ? ocf.formatQtyWithUnit(qty, code, partsRef) : `× ${qty}`;
+            };
+
             const expectedHtml = s.items
               .map((it) => {
                 const extraLive = !reqEnabled && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                 return `<div class="review-component-group">
                   <small>${esc(it.idOmova)}${it.recipeModified ? ' (ajustada)' : ''}</small>
-                  ${it.components.map((c) => `<span>${esc(c.np)} <i>× ${c.qty}</i></span>`).join('')}
-                  ${extraLive.map((p) => `<span>${esc(p.np)} <i>× ${p.qty}</i></span>`).join('')}
+                  ${it.components.map((c) => `<span>${esc(c.np)} <i>${esc(fmtSaleCompQty(c.qty, c.np))}</i></span>`).join('')}
+                  ${extraLive.map((p) => `<span>${esc(p.np)} <i>${esc(fmtSaleCompQty(p.qty, p.np))}</i></span>`).join('')}
                 </div>`;
               })
               .join('');
@@ -739,8 +753,9 @@
                         .map((c) => {
                           const isMis = compMismatch(c);
                           const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
+                          const pickNp = c.pickedNp || c.np;
                           return `<span${isMis ? ' class="mismatch"' : ''}>
-                            ${esc(c.pickedNp || c.np)} <i>× ${pickQ}</i>
+                            ${esc(pickNp)} <i>${esc(fmtSaleCompQty(pickQ, pickNp))}</i>
                             ${c.usedException ? ` <b class="exc-badge-inline" title="${esc(c.exceptionNote || 'Regla de excepción aplicada')}">⇄ Excepción</b>` : ''}
                           </span>`;
                         })
@@ -1016,9 +1031,22 @@
                 ? `<p class="scan-help scan-strict-warning">⚠ Mesa completa obligatoria: <strong>no se guardan escaneos incompletos</strong>. Si cierras antes de llegar al 100%, el escaneo regresa a 0. También admite reglas activas de <em>Excepciones</em> (equivalencias y UPC).</p>`
                 : '<p class="scan-help">Modo actual en línea: si cierras sin terminar, conserva el escaneo parcial y solo valida clave exacta de la receta.</p>'}
               ${hasOcfSingleScan
-                ? `<p class="scan-help" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:7px 10px;border-radius:8px;margin-top:6px;">
-                    <strong>Fibra y Resina (OCF):</strong> basta con <strong>1 solo escaneo</strong> del código de fibra o resina para validar el material. La cantidad de la receta (<code>cm²</code>/<code>cm³</code> o <code>g</code>) es únicamente lo que se <strong>descuenta del stock</strong> al dar salida.
-                  </p>`
+                ? (() => {
+                    const fibComp = (item.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
+                    const isForged = fibComp && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fibComp.np);
+                    const largo = item.largoCm || 0;
+                    const alto = item.altoCm || 0;
+                    const banner = fibComp
+                      ? (isForged
+                          ? `<div class="ocf-cut-banner" style="margin-top:6px;">⚖ <strong>Pesar ${ocf.formatNumberSmart(fibComp.qty)} g</strong> de <code>${esc(fibComp.np)}</code></div>`
+                          : (largo > 0 && alto > 0
+                              ? `<div class="ocf-cut-banner" style="margin-top:6px;">✂ <strong>Cortar ${largo} × ${alto} cm</strong> → descuenta <strong>${ocf.formatNumberSmart(fibComp.qty)} cm²</strong> de <code>${esc(fibComp.np)}</code></div>`
+                              : ''))
+                      : '';
+                    return `${banner}<p class="scan-help" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:7px 10px;border-radius:8px;margin-top:6px;">
+                      <strong>Fibra y Resina (OCF):</strong> basta con <strong>1 solo escaneo</strong> del código de fibra o resina para validar el material. La cantidad de la receta (<code>cm²</code> o <code>g</code>) es únicamente lo que se <strong>descuenta del stock</strong> al dar salida.
+                    </p>`;
+                  })()
                 : ''}
               ${salesState.scanError ? `<p class="scan-error">${esc(salesState.scanError)}</p>` : ''}
               ${salesState.scanSuccess ? `<p class="scan-success">${esc(salesState.scanSuccess)}</p>` : ''}
@@ -1145,6 +1173,14 @@
                 const excSummary = excComps
                   .map((c) => `${c.np} → ${c.pickedNp || c.np}${c.exceptionNote ? ` (${c.exceptionNote})` : ''}`)
                   .join('; ');
+                const ocf = HubDB.ocf;
+                const partsRef = (db.derived && db.derived.numerosDeParte) || [];
+                const fmtDrawerQty = (qty, np) => {
+                  if (!ocf) return `× ${qty}`;
+                  const code = String(np || '').trim().toUpperCase();
+                  const isOcfPart = ocf.isOcfSingleScanPart(code, partsRef) || /^(CFF|CCF)-\d+$/i.test(code);
+                  return isOcfPart ? ocf.formatQtyWithUnit(qty, code, partsRef) : `× ${qty}`;
+                };
                 return `<div class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
                   <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : ''} · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
@@ -1154,8 +1190,8 @@
                   <div class="review-detail-columns">
                     <article>
                       <h4>RECETA (ESPERADO)</h4>
-                      ${it.components.map((c) => `<span>${esc(c.np)} <i>× ${c.qty}</i></span>`).join('')}
-                      ${extraLive.map((p) => `<span>${esc(p.np)} <i>× ${p.qty}</i></span>`).join('')}
+                      ${it.components.map((c) => `<span>${esc(c.np)} <i>${esc(fmtDrawerQty(c.qty, c.np))}</i></span>`).join('')}
+                      ${extraLive.map((p) => `<span>${esc(p.np)} <i>${esc(fmtDrawerQty(p.qty, p.np))}</i></span>`).join('')}
                     </article>
                     <article>
                       <h4>LO QUE SE SURTIÓ</h4>
@@ -1163,7 +1199,8 @@
                         .map((c) => {
                           const isMis = compMismatch(c);
                           const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
-                          return `<span${reqEnabled && isMis ? ' class="mismatch"' : ''}>${esc(c.pickedNp || c.np)} <i>× ${pickQ}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`;
+                          const pickNp = c.pickedNp || c.np;
+                          return `<span${reqEnabled && isMis ? ' class="mismatch"' : ''}>${esc(pickNp)} <i>${esc(fmtDrawerQty(pickQ, pickNp))}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`;
                         })
                         .join('')}
                       ${extraLive.map((p) => `<span class="mismatch">${esc(p.np)} <i>× 0</i></span>`).join('')}

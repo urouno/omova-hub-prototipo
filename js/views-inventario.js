@@ -333,15 +333,19 @@
                 ${pageRows.length
                   ? pageRows
                       .map((p) => {
-                        const unitRaw = String(p.unidad || p.unit || 'PZA').trim().toUpperCase();
+                        const unitRaw = ocf ? ocf.getStockUnit(p.np) : String(p.unidad || p.unit || 'PZA').trim().toUpperCase();
                         const unitTxt = ocf ? ocf.unitShort(unitRaw) : unitRaw.toLowerCase();
                         const isOcfP = !!(p.ocfCatalog || (ocf && ocf.PARTS_MAP[String(p.np || '').toUpperCase()]));
+                        const pCfg = ocf && db.requestedChangesEnabled ? ocf.getPurchaseConfig(p.np) : null;
+                        const purchaseBadge = pCfg && pCfg.purchase_unit
+                          ? `<div style="margin-top:3px;font-size:11px;color:#0369a1;font-weight:600;">Compra: ${esc(pCfg.purchase_unit)} × ${pCfg.purchase_factor.toLocaleString('es-MX')} → ${esc(pCfg.stock_unit_short)}</div>`
+                          : '';
                         return `<tr>
                           <td><strong>${esc(p.np)}</strong>${isOcfP ? ' <span class="ocf-mini-tag">OCF</span>' : ''}</td>
                           <td>${esc(p.oem)}</td>
                           <td class="description">${esc(p.desc)}</td>
                           <td>${esc(p.cat)}</td>
-                          <td><span class="ocf-unit-pill">${esc(unitRaw)}</span></td>
+                          <td><span class="ocf-unit-pill">${esc(unitRaw)}</span>${purchaseBadge}</td>
                           <td class="existence"><strong>${p.existencia.toLocaleString('es-MX')}</strong> <small class="ocf-unit-inline">${esc(unitTxt)}</small></td>
                           <td class="numeric">${esc(p.r1)}</td>
                           <td class="numeric">${esc(p.r3)}</td>
@@ -571,6 +575,10 @@
             <button type="submit" class="upload">Validar archivo</button>
           </form>
           <p class="hint">Esta etapa solo lee, detecta encabezados y muestra una vista previa. No importa datos.</p>
+          <div style="margin-top:10px;padding:10px 12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:8px;font-size:12.5px;color:#1e3a8a;line-height:1.45;">
+            <strong>Existencias iniciales — siempre en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>):</strong>
+            el cargador de <em>Existencias iniciales</em> <strong>no aplica</strong> la conversión automática de compra (<code>M LINEAL</code> / <code>KILOS</code>). Las cantidades del Excel deben venir ya en unidad base de inventario (<code>cm²</code> para fibra en rollo, <code>g</code> para fibra forjada <code>OCF-006</code>/<code>OCF-007</code> y resinas/catalizadores, <code>pza</code> para flakes y automotriz), permitiendo cargar rollos empezados o botes abiertos con exactitud.
+          </div>
         </section>
 
         ${previewHtml}
@@ -1024,7 +1032,8 @@
           .map((s) => {
             const key = `${s.np}__${s.owner}`;
             const isExp = !!invState.expandedStock[key];
-            const uShort = ocf ? ocf.unitShort(s.unit || ocf.getPartUnit(s.np)) : 'pza';
+            const stockUnit = ocf ? ocf.getStockUnit(s.np) : String(s.unit || 'PZA').toUpperCase();
+            const uShort = ocf ? ocf.unitShort(stockUnit) : 'pza';
             const fmtU = (v) => `${(ocf ? ocf.formatNumberSmart(v) : v.toLocaleString('es-MX'))} <small class="ocf-unit-inline">${esc(uShort)}</small>`;
             const subRows = isExp
               ? `<tr class="entry-row"><td colspan="7">
@@ -1052,7 +1061,7 @@
               : '';
 
             return `<tr>
-              <td><strong>${esc(s.np)}</strong> <span class="ocf-unit-pill">${esc(String(s.unit || 'PZA').toUpperCase())}</span><small>${esc(s.desc)}</small></td>
+              <td><strong>${esc(s.np)}</strong> <span class="ocf-unit-pill">${esc(stockUnit)}</span><small>${esc(s.desc)}</small></td>
               <td>${esc(s.owner)}</td>
               <td class="numeric">${fmtU(s.AZ)}</td>
               <td class="numeric">${fmtU(s.FULL)}</td>
@@ -1256,7 +1265,7 @@
               <label>Categoría<input name="cat" value="${esc(p.cat || '')}"></label>
               <label>Unidad
                 <select name="unit">
-                  ${[...new Set(['PZA', 'LTS', 'CM3', 'GR', 'GARRAFA', String(p.unit || p.unidad || 'PZA').toUpperCase()])].map((u) => `<option value="${esc(u)}" ${u === String(p.unit || p.unidad || 'PZA').toUpperCase() ? 'selected' : ''}>${esc(u)}${u === 'CM3' ? ' (Fibra OCF · Largo × Alto)' : u === 'GR' ? ' (Resina / Catalizador)' : u === 'PZA' ? ' (Pieza / Flakes)' : ''}</option>`).join('')}
+                  ${[...new Set(['PZA', 'LTS', 'CM2', 'GR', 'GARRAFA', String(p.unit || p.unidad || 'PZA').toUpperCase()])].map((u) => `<option value="${esc(u)}" ${u === String(p.unit || p.unidad || 'PZA').toUpperCase() ? 'selected' : ''}>${esc(u)}${u === 'CM2' ? ' (Fibra en rollo · Largo × Alto cm²)' : u === 'GR' ? ' (Fibra forjada / Resina / Catalizador)' : u === 'PZA' ? ' (Pieza / Flakes)' : ''}</option>`).join('')}
                 </select>
               </label>
             </div>
@@ -1735,38 +1744,77 @@
                 </select>
               </label>
               ${rel
-                ? `<label>Heredado de la orden<input readonly value="${esc(rel.oc)} · ${esc(rel.owner)}"></label>
-                   <label>Heredado del release y la recepción<input readonly value="${esc(rel.supplier)} · ${esc(rel.pedimento || rel.invoiceFolio || 'N/A')}"></label>
-                   <div class="full lines">
-                     <table>
-                       <thead><tr><th>Partida</th><th>Cantidad</th><th>Almacén</th><th>Condición</th><th>Costo MXN</th></tr></thead>
-                       <tbody>
-                         ${rel.lines
-                           .map(
-                             (l) => `<tr>
-                               <td><strong>${esc(l.np)}</strong></td>
-                               <td><input type="number" name="qty_${esc(l.np)}" min="1" value="${l.ordered - l.ingressed}"></td>
-                               <td>
-                                 <select name="wh_${esc(l.np)}">
-                                   <option value="AZ" ${rel.warehouse === 'AZ' ? 'selected' : ''}>AZ</option>
-                                   <option value="DEV" ${rel.warehouse === 'DEV' ? 'selected' : ''}>DEV</option>
-                                   <option value="FULL" ${rel.warehouse === 'FULL' ? 'selected' : ''}>FULL</option>
-                                 </select>
-                               </td>
-                               <td>
-                                 <select name="cond_${esc(l.np)}">
-                                   <option value="Nuevo">Nuevo</option>
-                                   <option value="Usado">Usado</option>
-                                   <option value="Remanufacturado">Remanufacturado</option>
-                                 </select>
-                               </td>
-                               <td><input type="number" step="0.01" name="cost_${esc(l.np)}" value="${l.costMxn}"></td>
-                             </tr>`
-                           )
-                           .join('')}
-                       </tbody>
-                     </table>
-                   </div>`
+                ? (() => {
+                    const ocf = HubDB.ocf;
+                    const reqOn = !!db.requestedChangesEnabled;
+                    const hasAnyConv = reqOn && ocf && rel.lines.some((l) => {
+                      const c = ocf.getPurchaseConfig(l.np);
+                      return c && c.purchase_unit && c.purchase_factor > 1;
+                    });
+                    return `<label>Heredado de la orden<input readonly value="${esc(rel.oc)} · ${esc(rel.owner)}"></label>
+                    <label>Heredado del release y la recepción<input readonly value="${esc(rel.supplier)} · ${esc(rel.pedimento || rel.invoiceFolio || 'N/A')}"></label>
+                    ${hasAnyConv
+                      ? `<div class="full" style="padding:8px 10px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:8px;font-size:12px;color:#0c4a6e;">
+                           <strong>Conversión automática activa (<code>purchase_unit</code> → stock base):</strong> captura en <code>M LINEAL</code> o <code>KILOS</code> (admite decimales) y el HUB convierte automáticamente a <code>cm²</code> o <code>g</code> enteros al ingresar al almacén.
+                         </div>`
+                      : ''}
+                    <div class="full lines">
+                      <table>
+                        <thead><tr><th>Partida</th><th>Cantidad${hasAnyConv ? ' (unidad de compra)' : ''}</th><th>Almacén</th><th>Condición</th><th>Costo MXN${hasAnyConv ? ' (por unidad compra)' : ''}</th></tr></thead>
+                        <tbody>
+                          ${rel.lines
+                            .map((l) => {
+                              const cfg = ocf ? ocf.getPurchaseConfig(l.np) : null;
+                              const useConv = !!(reqOn && cfg && cfg.purchase_unit && cfg.purchase_factor > 1);
+                              const initQty = Math.max(0.001, +(l.ordered - l.ingressed).toFixed(3));
+                              const stockPreview = useConv ? ocf.toStockQty(initQty, l.np) : Math.round(initQty);
+                              const costPreview = useConv ? ocf.toStockUnitCost(l.costMxn, l.np) : Number(l.costMxn || 0);
+                              const widthNote = cfg && cfg.rollWidthM ? ` · ancho ${cfg.rollWidthM} m` : '';
+                              return `<tr>
+                                <td>
+                                  <strong>${esc(l.np)}</strong>
+                                  ${useConv
+                                    ? `<div style="font-size:11px;color:#0369a1;margin-top:2px;">${esc(cfg.purchase_unit)} × ${cfg.purchase_factor.toLocaleString('es-MX')} → ${esc(cfg.stock_unit_short)}${esc(widthNote)}</div>`
+                                    : (cfg && cfg.purchase_unit && !reqOn
+                                        ? `<div style="font-size:11px;color:#b45309;margin-top:2px;">purchase_unit: null (en línea)</div>`
+                                        : '')}
+                                </td>
+                                <td>
+                                  <div style="display:flex;align-items:center;gap:5px;">
+                                    <input type="number" name="qty_${esc(l.np)}" min="${useConv ? '0.001' : '1'}" step="${useConv ? '0.001' : '1'}" value="${initQty}" ${useConv ? `oninput="HubViewsInv.updateIngressPreview(this, '${esc(l.np)}')"` : ''} style="width:92px;">
+                                    <small style="color:#475569;font-weight:700;">${esc(useConv ? cfg.purchase_unit_short : (cfg ? cfg.stock_unit_short : 'pza'))}</small>
+                                  </div>
+                                  ${useConv
+                                    ? `<div id="ing-qty-prev-${esc(l.np)}" style="font-size:11px;color:#15803d;font-weight:700;margin-top:3px;">= ${ocf.formatNumberSmart(stockPreview)} ${esc(cfg.stock_unit_short)}</div>`
+                                    : ''}
+                                </td>
+                                <td>
+                                  <select name="wh_${esc(l.np)}">
+                                    <option value="AZ" ${rel.warehouse === 'AZ' ? 'selected' : ''}>AZ</option>
+                                    <option value="DEV" ${rel.warehouse === 'DEV' ? 'selected' : ''}>DEV</option>
+                                    <option value="FULL" ${rel.warehouse === 'FULL' ? 'selected' : ''}>FULL</option>
+                                  </select>
+                                </td>
+                                <td>
+                                  <select name="cond_${esc(l.np)}">
+                                    <option value="Nuevo">Nuevo</option>
+                                    <option value="Usado">Usado</option>
+                                    <option value="Remanufacturado">Remanufacturado</option>
+                                  </select>
+                                </td>
+                                <td>
+                                  <input type="number" step="0.01" name="cost_${esc(l.np)}" value="${l.costMxn}" ${useConv ? `oninput="HubViewsInv.updateIngressCostPreview(this, '${esc(l.np)}')"` : ''} style="width:96px;">
+                                  ${useConv
+                                    ? `<div id="ing-cost-prev-${esc(l.np)}" style="font-size:11px;color:#475569;margin-top:3px;">= $${costPreview.toFixed(6)} / ${esc(cfg.stock_unit_short)}</div>`
+                                    : ''}
+                                </td>
+                              </tr>`;
+                            })
+                            .join('')}
+                        </tbody>
+                      </table>
+                    </div>`;
+                  })()
                 : ''}
             </div>
             <footer>
@@ -2240,6 +2288,24 @@
       HubApp.render();
     },
     openIngressModal(releaseId) { invState.modal = { type: 'ingress_release', payload: releaseId }; HubApp.render(); },
+    updateIngressPreview(inputEl, np) {
+      const ocf = HubDB.ocf;
+      if (!ocf) return;
+      const cfg = ocf.getPurchaseConfig(np);
+      const el = document.getElementById(`ing-qty-prev-${np}`);
+      if (!el) return;
+      const stockQty = ocf.toStockQty(inputEl.value, np);
+      el.textContent = `= ${ocf.formatNumberSmart(stockQty)} ${cfg.stock_unit_short}`;
+    },
+    updateIngressCostPreview(inputEl, np) {
+      const ocf = HubDB.ocf;
+      if (!ocf) return;
+      const cfg = ocf.getPurchaseConfig(np);
+      const el = document.getElementById(`ing-cost-prev-${np}`);
+      if (!el) return;
+      const stockCost = ocf.toStockUnitCost(inputEl.value, np);
+      el.textContent = `= $${stockCost.toFixed(6)} / ${cfg.stock_unit_short}`;
+    },
     submitIngress(form) {
       const fd = new FormData(form);
       const relId = Number(fd.get('releaseId'));

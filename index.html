@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (34)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (36)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -1056,6 +1056,34 @@
                      <li>Los flakes (<code>CFF-###</code>) y la línea Automotriz se siguen escaneando pieza por pieza. La instrucción de corte siempre habla en <code>cm²</code>.</li>
                      <li><strong>Para revisar:</strong> las existencias de fibra cargadas el 18 de diciembre están en metros (ej. <code>OCF-001</code>: 1,000 con costo $160.61), pero las recetas descuentan <code>cm²</code> (ej. 2,500). Al cambiar la unidad a <code>CM2</code> conviene recargar esas existencias en <code>cm²</code> (1 m² = 10,000 cm²); si no, la salida de almacén de una venta de 2,500 cm² se bloquea por existencia insuficiente (hay 1,000).</li>
                    </ul>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">35. Prioridad 1 — Unidades base en Surtido/Ventas, aviso de pesado para fibra forjada y <code>cm²</code> / <code>g</code> en Existencias</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Panel de surtido</em> y <em>Ver ventas</em> se concatena la unidad de compra del catálogo (<code>500 m lineal</code>, <code>50 kilos</code>), contradiciendo el descuento real; <code>OCF-006</code>/<code>OCF-007</code> muestran aviso de corte; y en <em>Existencias</em> las fibras en rollo muestran <code>cm³</code> mientras Resina UV (<code>OMV2</code>/<code>OMUV2</code>) sale sin sufijo <code>g</code>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Panel de surtido y Ver ventas:</strong> mostrar siempre la <strong>unidad base de descuento</strong> (<code>cm²</code> para fibra en rollo, <code>g</code> para fibra forjada y resinas/catalizadores, <code>pza</code> para flakes).</li>
+                   <li><strong>Fibra forjada (<code>OCF-006</code> y <code>OCF-007</code>):</strong> el banner naranja dice <code>⚖ Pesar X g de OCF-006</code> (en lugar de <code>Cortar ... cm²</code>), ya que se pesa y no se corta.</li>
+                   <li><strong>Existencias (<code>/inventario/existencias</code>):</strong> corregir <code>cm³</code> → <code>cm²</code> en las 9 fibras en rollo (<code>OCF-001..005</code>, <code>008..011</code>) y garantizar sufijo <code>g</code> en Resina UV (<code>OMUV2</code> / alias <code>OMV2</code>) y fibra forjada.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Probar en Panel de surtido</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Ver unidades en Ver ventas</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/existencias');">Verificar Existencias (cm² y g)</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">36. Prioridad 2 — Activar <code>purchase_unit</code> (conversión automática en Ingresos) + regla de Carga inicial</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la función <code>toStockQty</code> ya existe en el frontend, pero todos los números de parte devuelven <code>purchase_unit: null</code>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong><code>M LINEAL</code> → <code>cm²</code> × 15,000 (ancho 1.5 m):</strong> <code>OCF-001</code>, <code>OCF-002</code>, <code>OCF-003</code>, <code>OCF-005</code>.</li>
+                   <li><strong><code>M LINEAL</code> → <code>cm²</code> × 10,000 (ancho 1.0 m):</strong> <code>OCF-004</code>, <code>OCF-008</code>, <code>OCF-009</code>, <code>OCF-010</code>, <code>OCF-011</code>.</li>
+                   <li><strong><code>KILOS</code> → <code>g</code> × 1,000:</strong> <code>OCF-006</code>, <code>OCF-007</code>, <code>OM1</code>, <code>RN1</code>, <code>OMUV2</code> (y <code>OMV2</code>), <code>CF1</code>, <code>CFUV2</code>, <code>CN1</code>.</li>
+                   <li><strong>Existencias iniciales (<code>/inventario/carga-inicial</code>):</strong> confirmado que <strong>no aplica</strong> esta conversión; siempre recibe cantidades ya en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>).</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Probar conversión en Ingresos (REL-OCF-02)</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
                  </div>
                </div>
              </div>

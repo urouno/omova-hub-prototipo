@@ -205,3 +205,22 @@ Solicitud del cliente · 22 de diciembre de 2026 (ajuste sobre Cambio 29 / D8).
 
 **Para revisar:** las existencias de fibra cargadas el 18 de diciembre están en metros (ej. `OCF-001`: 1,000 con costo $160.61), pero las recetas descuentan `cm²` (ej. 2,500). Al cambiar la unidad a `CM2` conviene recargar esas existencias en `cm²` (1 m² = 10,000 cm²); si no, la salida de almacén de una venta de 2,500 cm² se bloquea por existencia insuficiente (hay 1,000).
 
+# Cambio 35 · Prioridad 1 — Unidades base en Panel de Surtido, Ver Ventas y Existencias + aviso de pesado para fibra forjada
+
+Solicitud del cliente · 23 de diciembre de 2026.
+
+- **Unidad base de descuento en Panel de surtido (`/ventas/surtido`) y Ver ventas (`/ventas`):** el modal de escaneo, la tabla de *Ver ventas* y *Ver detalle* ya no concatenan la unidad de compra del catálogo (`m lineal`, `kilos`), sino la **unidad base de descuento**: `cm²` para fibra en rollo, `g` para fibra forjada (`OCF-006`, `OCF-007`) y resinas/catalizadores, y `pza` para flakes (`CFF-###`).
+- **Aviso naranja en Panel de surtido para fibra forjada (`OCF-006` y `OCF-007`):** como se pesan en gramos y no se cortan, el banner muestra `⚖ Pesar X g de OCF-006` (o `OCF-007`) en lugar de `✂ Cortar ... cm²`. Para fibra en rollo (`OCF-001..005`, `008..011`) muestra `✂ Cortar L × A cm → descuenta X cm²`.
+- **Existencias (`/inventario/existencias`):** corregido el texto `cm³` → `cm²` en las 9 fibras en rollo (`OCF-001` a `005`, `008` a `011`), `OCF-006`/`OCF-007` en `GR` (`g`), y asegurada la unidad `GR` (`g`) para Resina UV (`OMUV2` / alias `OMV2`) para que nunca aparezca el número sin sufijo.
+
+# Cambio 36 · Prioridad 2 — Activar `purchase_unit` con factores exactos en Ingresos + regla de Carga inicial
+
+Solicitud del cliente · 23 de diciembre de 2026.
+
+- **Activar `purchase_unit` y `purchase_factor` por número de parte en `/inventario/ingresos`:** el frontend (`toStockQty`) convierte automáticamente de unidad de compra a unidad base de stock (y divide el costo unitario entre el factor a 6 decimales):
+  - `M LINEAL` → `cm²` con factor **`15,000`** (ancho `1.5 m`): `OCF-001`, `OCF-002`, `OCF-003`, `OCF-005`.
+  - `M LINEAL` → `cm²` con factor **`10,000`** (ancho `1.0 m`): `OCF-004`, `OCF-008`, `OCF-009`, `OCF-010`, `OCF-011`.
+  - `KILOS` → `g` con factor **`1,000`**: `OCF-006`, `OCF-007`, `OM1`, `RN1`, `OMUV2` (y alias `OMV2`), `CF1`, `CFUV2`, `CN1`.
+- **Confirmación de Existencias iniciales (`/inventario/carga-inicial`):** **no aplica** conversión `purchase_unit`; siempre recibe cantidades ya en unidad base de inventario (`cm²`, `g`, `pza`) para permitir cargar rollos empezados o botes abiertos sin inflar saldos.
+
+

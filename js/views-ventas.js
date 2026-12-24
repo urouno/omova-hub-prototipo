@@ -95,7 +95,9 @@
     reviewFullFilter: 'all',
     reviewExitFilter: 'all',
     reviewFilter: 'all',
-    reviewPeriod: 'all',
+    reviewPeriod: 'today',
+    reviewPage: 1,
+    reviewPerPage: 5,
     selectedReviews: {},
     drawerSaleId: null,
     // Modales
@@ -201,7 +203,7 @@
   // =========================================================================
   function renderCargarVentas(db) {
     const d = db.derived || {};
-    const reqEnabled = !!db.requestedChangesEnabled;
+    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
     if (reqEnabled && (!salesState.deliveryDate || !salesState.deliveryTime)) {
       const def = nowLocalDefaults();
       if (!salesState.deliveryDate) salesState.deliveryDate = def.date;
@@ -266,8 +268,8 @@
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || isOutOfStock ? 'disabled' : ''} onchange="HubViewsVentas.toggleLoaded(${s.id}, this.checked)"></td>
               <td>
                 ${esc(s.loadedAt)}
-                ${reqEnabled && s.reactivatedAt ? `<small class="report-tag" style="color:#1d4ed8;display:block;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
-                ${reqEnabled && s.firstPickedAt ? `<small class="report-tag" style="color:#64748b;display:block;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+                ${pending && s.reactivatedAt ? `<small class="report-tag" style="color:#1d4ed8;display:block;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
+                ${pending && s.firstPickedAt ? `<small class="report-tag" style="color:#64748b;display:block;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
               </td>
               <td>
                 <strong>${esc(s.number)}</strong>
@@ -360,7 +362,6 @@
               ${reqEnabled
                 ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
                      <small style="color:#15803d;">✓ Fecha y hora actuales prellenadas automáticamente.</small>
-                     <button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.resetDateTimeNow()">↻ Hora actual</button>
                    </div>`
                 : '<small>ⓘ En línea debes llenar fecha y hora manualmente en cada carga.</small>'}
             </div>
@@ -479,7 +480,7 @@
   // Lista del Panel de surtido en el mismo orden en que se muestra en pantalla.
   // La usan tanto el render como la impresión masiva (cambio #16) para que no difieran.
   function getSurtidoShown(db) {
-    const reqEnabled = !!db.requestedChangesEnabled;
+    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
     const allInFulfillment = ((db.derived || {}).sales || []).filter((s) => s.status === 'in_fulfillment');
     const filtered = allInFulfillment.filter((s) => {
       const u = getSaleUrgency(s, reqEnabled);
@@ -504,7 +505,7 @@
 
   function renderPanelSurtido(db) {
     const d = db.derived || {};
-    const reqEnabled = !!db.requestedChangesEnabled;
+    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
     const allInFulfillment = (d.sales || []).filter((s) => s.status === 'in_fulfillment');
     const fulfilledToday = (d.sales || []).filter((s) => s.status === 'fulfilled');
 
@@ -552,7 +553,7 @@
                       const largo = it.largoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Inicio) : 0);
                       const alto = it.altoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Final) : 0);
                       const fibComp = (it.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
-                      const isForged = fibComp && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fibComp.np);
+                      const isForged = !!HubDB.state.requestedChangesEnabled && fibComp && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fibComp.np);
                       const cutBanner = fibComp
                         ? (isForged
                             ? `<div class="ocf-cut-banner">⚖ <strong>Pesar ${ocf.formatNumberSmart(fibComp.qty)} g</strong> de <code>${esc(fibComp.np)}</code></div>`
@@ -575,7 +576,7 @@
                     : `<button type="button" class="print-order" onclick="HubViewsVentas.printOrder(${s.id})">${s.printed ? 'Reimprimir comanda' : 'Imprimir comanda'}</button>
                        ${s.printed ? '<span class="printed-order">✓ Comanda impresa</span>' : ''}
                        <button type="button" class="scan-button" onclick="HubViewsVentas.openScanModal(${s.id})">Escanear y validar</button>`}
-                  ${db.requestedChangesEnabled
+                  ${true
                     ? `<button type="button" class="review-detail-link" style="color:#b91c1c;margin-top:4px;" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar venta</button>`
                     : ''}
                 </div>
@@ -597,7 +598,7 @@
               <div class="printer-picker">
                 <div class="printer-picker-heading">
                   <span>IMPRESORA DE COMANDAS</span>
-                  <button type="button" title="Actualizar impresoras" onclick="HubViewsVentas.testPrint()">↻</button>
+                  <button type="button" title="Actualizar impresoras" onclick="HubViewsVentas.testPrint()">Actualizar impresoras</button>
                 </div>
                 <div class="printer-select-row">
                   <span class="qz-status-dot connected"></span>
@@ -673,10 +674,10 @@
   // =========================================================================
   function renderVerVentas(db) {
     const d = db.derived || {};
-    const reqEnabled = !!db.requestedChangesEnabled;
+    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
     const allSales = (d.sales || []).filter((s) => s.status === 'fulfilled' || (s.status === 'cancelled' && !reqEnabled));
 
-    const periodLabels = { all: 'la base actual', today: 'hoy', days: 'días anteriores', months: 'meses anteriores', years: 'años anteriores' };
+    const periodLabels = { today: 'hoy', days: 'días anteriores', months: 'meses anteriores', years: 'años anteriores' };
 
     const porRevisar = allSales.filter((s) => s.status === 'fulfilled' && !s.exited && s.reviewStatus === 'pending').length;
     const discrepancia = allSales.filter((s) => s.reviewStatus === 'rejected').length;
@@ -684,12 +685,24 @@
     const salidasHoy = allSales.filter((s) => s.exited).length;
 
     const rq = reqEnabled ? (salesState.reviewQuery || '').trim().toLowerCase() : '';
+    const periodOf = (s) => {
+      const t = new Date();
+      const m = String(s.loadedAt || '').match(/^(\d\d)[- ](\d\d|[A-Za-z]{3})/);
+      if (!m) return 'today';
+      const names = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      const named = names.indexOf(m[2].toLowerCase()) + 1 || { ene: 1, abr: 4, ago: 8, dic: 12 }[m[2].toLowerCase()];
+      const month = named || Number(m[1]);
+      const day = named ? Number(m[1]) : Number(m[2]);
+      if (month === t.getMonth() + 1) return day === t.getDate() ? 'today' : 'days';
+      return month < t.getMonth() + 1 ? 'months' : 'years';
+    };
     const shown = allSales.filter((s) => {
+      if (periodOf(s) !== salesState.reviewPeriod) return false;
       if (salesState.reviewChannel !== 'all' && s.channel !== salesState.reviewChannel) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'only_full' && !s.full) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'non_full' && s.full) return false;
-      if (reqEnabled && salesState.reviewExitFilter === 'exited' && !s.exited) return false;
-      if (reqEnabled && salesState.reviewExitFilter === 'pending_exit' && s.exited) return false;
+      if (pending && salesState.reviewExitFilter === 'exited' && !s.exited) return false;
+      if (pending && salesState.reviewExitFilter === 'pending_exit' && s.exited) return false;
       if (salesState.reviewFilter === 'pending' && s.reviewStatus !== 'pending') return false;
       if (salesState.reviewFilter === 'authorized' && s.reviewStatus !== 'authorized') return false;
       if (salesState.reviewFilter === 'rejected' && s.reviewStatus !== 'rejected') return false;
@@ -714,8 +727,13 @@
 
     const selectedIds = Object.keys(salesState.selectedReviews).filter((k) => salesState.selectedReviews[k]).map(Number);
 
+    const totalPages = Math.max(1, Math.ceil(shown.length / salesState.reviewPerPage));
+    const page = Math.min(salesState.reviewPage, totalPages);
+    const start = (page - 1) * salesState.reviewPerPage;
+    const pageRows = shown.slice(start, start + salesState.reviewPerPage);
+
     const rowsHtml = shown.length
-      ? shown
+      ? pageRows
           .map((s) => {
             const isSel = !!salesState.selectedReviews[s.id];
             const first = s.items[0] || {};
@@ -741,7 +759,7 @@
 
             const expectedHtml = s.items
               .map((it) => {
-                const extraLive = !reqEnabled && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
+                const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                 return `<div class="review-component-group">
                   <small>${esc(it.idOmova)}${it.recipeModified ? ' (ajustada)' : ''}</small>
                   ${it.components.map((c) => `<span>${esc(c.np)} <i>${esc(fmtSaleCompQty(c.qty, c.np))}</i></span>`).join('')}
@@ -754,7 +772,7 @@
               ? '<span class="cancelled-fulfillment">Sin surtir</span>'
               : s.items
                   .map((it) => {
-                    const extraLive = !reqEnabled && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
+                    const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                     return `<div class="review-component-group">
                       <small>${esc(it.idOmova)}</small>
                       ${it.components
@@ -805,7 +823,7 @@
                   <button type="button" class="${s.reviewStatus === 'authorized' ? 'active' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized')">⊙ Sí</button>
                   <button type="button" class="rejected ${s.reviewStatus === 'rejected' ? 'active' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected')">× No</button>
                 </div>
-                ${reqEnabled && hasRealDiscrepancy ? '<span class="discrepancy-block-badge">⚠ Discrepancia · salida bloqueada</span>' : ''}
+                ${pending && hasRealDiscrepancy ? '<span class="discrepancy-block-badge">⚠ Discrepancia · salida bloqueada</span>' : ''}
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                   <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
                   ${deleteBtnHtml}
@@ -817,7 +835,7 @@
             }
 
             const fullBadge = reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : '';
-            const recipeChangedBadge = reqEnabled && s.recipeChangedAfterFulfillment && !s.exited
+            const recipeChangedBadge = pending && s.recipeChangedAfterFulfillment && !s.exited
               ? `<span class="recipe-changed-badge" title="${esc(s.recipeChangedNote || 'Se conserva la receta congelada al surtir.')}">↺ Receta modificada después del surtido</span>`
               : '';
 
@@ -834,8 +852,8 @@
               <td>${pickedHtml}</td>
               <td>
                 ${esc(s.loadedAt)}
-                ${reqEnabled && s.reactivatedAt ? `<small style="display:block;color:#1d4ed8;font-weight:600;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
-                ${reqEnabled && s.firstPickedAt ? `<small style="display:block;color:#64748b;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+                ${pending && s.reactivatedAt ? `<small style="display:block;color:#1d4ed8;font-weight:600;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
+                ${pending && s.firstPickedAt ? `<small style="display:block;color:#64748b;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
               </td>
               <td>${decisionHtml}</td>
             </tr>`;
@@ -871,27 +889,26 @@
               <option value="omova_url" ${salesState.reviewChannel === 'omova_url' ? 'selected' : ''}>Omova URL</option>
               <option value="directo" ${salesState.reviewChannel === 'directo' ? 'selected' : ''}>Directo</option>
             </select>
-            ${reqEnabled
-              ? `<select aria-label="Filtrar por Full" onchange="HubViewsVentas.setField('reviewFullFilter', this.value)">
-                  <option value="all" ${salesState.reviewFullFilter === 'all' ? 'selected' : ''}>Todos</option>
-                  <option value="only_full" ${salesState.reviewFullFilter === 'only_full' ? 'selected' : ''}>Solo Full</option>
-                  <option value="non_full" ${salesState.reviewFullFilter === 'non_full' ? 'selected' : ''}>Sin Full</option>
-                </select>
-                <select aria-label="Filtrar por salida de almacén" onchange="HubViewsVentas.setField('reviewExitFilter', this.value)">
-                  <option value="all" ${salesState.reviewExitFilter === 'all' ? 'selected' : ''}>Salida: Todas</option>
-                  <option value="exited" ${salesState.reviewExitFilter === 'exited' ? 'selected' : ''}>Con salida de almacén</option>
-                  <option value="pending_exit" ${salesState.reviewExitFilter === 'pending_exit' ? 'selected' : ''}>Sin salida de almacén</option>
-                </select>`
-              : ''}
             <select aria-label="Filtrar por revisión" onchange="HubViewsVentas.setField('reviewFilter', this.value)">
               <option value="all" ${salesState.reviewFilter === 'all' ? 'selected' : ''}>Toda la revisión</option>
               <option value="pending" ${salesState.reviewFilter === 'pending' ? 'selected' : ''}>Por revisar</option>
               <option value="authorized" ${salesState.reviewFilter === 'authorized' ? 'selected' : ''}>Autorizadas</option>
               <option value="rejected" ${salesState.reviewFilter === 'rejected' ? 'selected' : ''}>No autorizadas</option>
             </select>
+            ${reqEnabled
+              ? `<select aria-label="Filtrar por Full" onchange="HubViewsVentas.setField('reviewFullFilter', this.value)">
+                  <option value="all" ${salesState.reviewFullFilter === 'all' ? 'selected' : ''}>Todos</option>
+                  <option value="only_full" ${salesState.reviewFullFilter === 'only_full' ? 'selected' : ''}>Solo Full</option>
+                  <option value="non_full" ${salesState.reviewFullFilter === 'non_full' ? 'selected' : ''}>Sin Full</option>
+                </select>
+                ${pending ? `<select aria-label="Filtrar por salida de almacén" onchange="HubViewsVentas.setField('reviewExitFilter', this.value)">
+                  <option value="all" ${salesState.reviewExitFilter === 'all' ? 'selected' : ''}>Salida: Todas</option>
+                  <option value="exited" ${salesState.reviewExitFilter === 'exited' ? 'selected' : ''}>Con salida de almacén</option>
+                  <option value="pending_exit" ${salesState.reviewExitFilter === 'pending_exit' ? 'selected' : ''}>Sin salida de almacén</option>
+                </select>` : ''}`
+              : ''}
             <div class="review-periods">
               ${[
-                ['all', 'Todas'],
                 ['today', 'Hoy'],
                 ['days', 'Días anteriores'],
                 ['months', 'Meses anteriores'],
@@ -900,7 +917,7 @@
                 .map(([id, lbl]) => `<button type="button" class="${salesState.reviewPeriod === id ? 'active' : ''}" onclick="HubViewsVentas.setField('reviewPeriod', '${id}')">${lbl}</button>`)
                 .join('')}
             </div>
-            <span>${shown.length} ventas</span>
+            <span>Mostrando ${shown.length ? start + 1 : 0}–${start + pageRows.length} de ${shown.length} ventas</span>
           </section>
 
           <section class="card review-selection-bar">
@@ -920,6 +937,12 @@
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
+            <div class="catalog-pagination">
+              <button type="button" ${page <= 1 ? 'disabled' : ''} onclick="HubViewsVentas.setField('reviewPage', ${page - 1})">Anterior</button>
+              <span>Página ${page} de ${totalPages}</span>
+              <label>Mostrar <select onchange="HubViewsVentas.setField('reviewPerPage', Number(this.value))">${[5, 10, 15, 25].map((n) => `<option value="${n}" ${salesState.reviewPerPage === n ? 'selected' : ''}>${n}</option>`).join('')}</select> por página</label>
+              <button type="button" ${page >= totalPages ? 'disabled' : ''} onclick="HubViewsVentas.setField('reviewPage', ${page + 1})">Siguiente</button>
+            </div>
           </section>
 
           ${renderReviewDrawer(db)}
@@ -1005,7 +1028,7 @@
     if (!sale) return '';
     const items = salesState.scanWorkItems || sale.items;
     const item = items[salesState.scanActiveItemIdx] || items[0];
-    const reqEnabled = !!db.requestedChangesEnabled;
+    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
     const ocf = HubDB.ocf;
     const partsRef = (db.ops && db.ops.parts) || [];
     const isSingleScan = (c) => !!(reqEnabled && ocf && ocf.isOcfSingleScanPart && ocf.isOcfSingleScanPart(c.np, partsRef));
@@ -1051,7 +1074,7 @@
               ${hasOcfSingleScan
                 ? (() => {
                     const fibComp = (item.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
-                    const isForged = fibComp && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fibComp.np);
+                    const isForged = !!HubDB.state.requestedChangesEnabled && fibComp && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fibComp.np);
                     const largo = item.largoCm || 0;
                     const alto = item.altoCm || 0;
                     const banner = fibComp
@@ -1163,7 +1186,7 @@
     if (!salesState.drawerSaleId) return '';
     const s = (db.derived.sales || []).find((x) => x.id === salesState.drawerSaleId);
     if (!s) return '';
-    const reqEnabled = !!db.requestedChangesEnabled;
+    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
 
     const compMismatch = (c) => {
       const expQ = Number(c.qty || 0);
@@ -1183,7 +1206,7 @@
           <div class="review-drawer-content">
             ${s.items
               .map((it) => {
-                const extraLive = !reqEnabled && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
+                const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                 const excComps = (it.components || []).filter((c) => c.usedException);
                 const misComps = (it.components || []).filter(compMismatch);
                 const hasMismatch = misComps.length > 0 || extraLive.length > 0;
@@ -1202,10 +1225,10 @@
                 return `<div class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
                   <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : ''} · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
-                  ${reqEnabled && (s.reactivatedAt || s.firstPickedAt)
+                  ${pending && (s.reactivatedAt || s.firstPickedAt)
                     ? `<div style="margin:6px 0 10px;padding:6px 10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:0.8rem;color:#1e3a8a;">${s.reactivatedAt ? `<strong>↺ Reactivada:</strong> ${esc(s.reactivatedAt)}` : ''}${s.reactivatedAt && s.firstPickedAt ? ' · ' : ''}${s.firstPickedAt ? `<strong>1.er surtido conservado:</strong> ${esc(s.firstPickedAt)}` : ''}</div>`
                     : ''}
-                  ${reqEnabled && s.recipeChangedAfterFulfillment
+                  ${pending && s.recipeChangedAfterFulfillment
                     ? `<div style="margin:6px 0 10px;"><span class="recipe-changed-badge">↺ Receta modificada después del surtido</span><div style="font-size:0.8rem;color:#92400e;margin-top:4px;">${esc(s.recipeChangedNote || 'Se conserva la copia congelada de la receta al momento del surtido.')}</div></div>`
                     : ''}
                   <div class="review-detail-columns">
@@ -1221,7 +1244,7 @@
                           const isMis = compMismatch(c);
                           const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
                           const pickNp = c.pickedNp || c.np;
-                          return `<span${reqEnabled && isMis ? ' class="mismatch"' : ''}>${esc(pickNp)} <i>${esc(fmtDrawerQty(pickQ, pickNp))}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`;
+                          return `<span${pending && isMis ? ' class="mismatch"' : ''}>${esc(pickNp)} <i>${esc(fmtDrawerQty(pickQ, pickNp))}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`;
                         })
                         .join('')}
                       ${extraLive.map((p) => `<span class="mismatch">${esc(p.np)} <i>× 0</i></span>`).join('')}
@@ -1230,7 +1253,7 @@
                   ${hasMismatch
                     ? `<div class="review-match is-mismatch" style="min-height:auto;margin-top:14px;">
                         <strong>⚠ Discrepancia entre receta y surtido</strong>
-                        <span>${reqEnabled ? 'Salida de almacén bloqueada mientras exista una diferencia real sin excepción autorizada.' : 'Se detectó diferencia entre lo esperado y lo surtido.'}</span>
+                        <span>${pending ? 'Salida de almacén bloqueada mientras exista una diferencia real sin excepción autorizada.' : 'Se detectó diferencia entre lo esperado y lo surtido.'}</span>
                       </div>`
                     : showExcBanner
                     ? `<div class="review-match is-exception" style="min-height:auto;margin-top:14px;">
@@ -1429,8 +1452,8 @@
             <form class="cancel-sales-modal" onsubmit="event.preventDefault(); HubViewsVentas.submitReviewReport(this, ${saleId}, '${esc(defaultType)}');">
               <h2 style="margin-bottom:14px;">${isCancel ? 'Cancelar venta' : 'Reportar sin stock'}</h2>
               <p>${isCancel
-                ? (db.requestedChangesEnabled ? 'La venta regresará a Carga de ventas diarias como CANCELADA.' : 'La venta quedará cancelada en el registro del día.')
-                : (db.requestedChangesEnabled ? 'La venta regresará a Carga de ventas diarias como pendiente por falta de stock.' : 'La venta permanecerá en el Panel de surtido como pendiente por falta de stock.')}</p>
+                ? (true ? 'La venta regresará a Carga de ventas diarias como CANCELADA.' : 'La venta quedará cancelada en el registro del día.')
+                : (true ? 'La venta regresará a Carga de ventas diarias como pendiente por falta de stock.' : 'La venta permanecerá en el Panel de surtido como pendiente por falta de stock.')}</p>
               <label>MOTIVO <b>*</b>
                 <input name="note" minlength="3" required value="${isCancel ? '' : 'Sin stock físico'}" placeholder="Mínimo 3 caracteres.">
                 <small>Mínimo 3 caracteres.</small>
@@ -1559,7 +1582,7 @@
               <h2>Devolución · venta ${esc(s.number)}</h2>
               <button type="button" onclick="HubViewsVentas.closeModal()">×</button>
             </header>
-            <p class="sale-trace-meta">Las piezas regresan al almacén DEV conservando su entrada, orden de compra y pedimento originales.</p>
+            <p class="sale-trace-meta">Las piezas regresan al almacén DEV ligadas a la entrada de la que salieron (conservan su orden, release y costo). Si están bien, después se trasladan de DEV a AZ.</p>
             <label>Motivo *<textarea name="reason" rows="3" required placeholder="Ej. Cliente devolvió el kit sin abrir"></textarea></label>
             <footer style="margin-top:14px;">
               <button type="button" onclick="HubViewsVentas.closeModal()">Cancelar</button>
@@ -1580,30 +1603,7 @@
     const parts = d.numerosDeParte || [];
     const existencias = d.existencias || [];
     const allRules = d.exceptions || [];
-    const reqEnabled = !!db.requestedChangesEnabled;
-
-    if (!reqEnabled) {
-      return {
-        scope: 'data-v-7fbad023',
-        html: `
-          <div class="sales-page">
-            <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
-              <div>
-                <h1>Excepciones de surtido</h1>
-                <p>Reglas temporales o indeterminadas exclusivas para el Panel de surtido.</p>
-              </div>
-              <span class="badge" style="padding:6px 12px;font-size:11px;">Modo actual en línea</span>
-            </header>
-            <section class="card" style="padding:28px;max-width:760px;">
-              <h2 style="margin:0 0 8px 0;font-size:18px;color:#0f172a;">Sección nueva solicitada al desarrollador</h2>
-              <p style="margin:0 0 16px 0;color:#475569;line-height:1.55;">
-                Actualmente en línea, el <em>Panel de surtido</em> solo valida el número de parte exacto de la receta. Activa el switch <strong>Cambios solicitados</strong> para probar las reglas de <strong>Equivalencia de parte</strong> (ej. surtir una junta con otro material) y <strong>Códigos UPC</strong> (ej. escanear el código UPC de un aceite como <code>OMAC-DRV-CVT</code>).
-              </p>
-              <button type="button" class="primary" onclick="HubApp.toggleRequestedChanges(true)">Activar cambios solicitados</button>
-            </section>
-          </div>`
-      };
-    }
+    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
 
     const q = (salesState.excQuery || '').trim().toLowerCase();
     const getRuleStatus = (r) => {
@@ -1636,7 +1636,7 @@
       ? filtered
           .map((r) => {
             const st = getRuleStatus(r);
-            const stLabel = st === 'valid' ? 'VIGENTE' : st === 'paused' ? 'PAUSADA' : 'VENCIDA';
+            const stLabel = st === 'valid' ? 'Activa' : st === 'paused' ? 'Inactiva' : 'Vencida';
             const stClass = st === 'valid' ? 'exc-status-valid' : st === 'paused' ? 'exc-status-paused' : 'exc-status-expired';
             const partObj = parts.find((p) => String(p.np || '').toUpperCase() === String(r.requestedNp || '').toUpperCase());
             const codes = HubDB.getExceptionCodes ? HubDB.getExceptionCodes(r) : [r.acceptedCode].filter(Boolean);
@@ -1679,7 +1679,7 @@
               <td>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openExceptionModal(${r.id})">Editar</button>
-                  <button type="button" class="sale-recipe-btn" onclick="HubDB.actions.toggleException(${r.id})">${r.active ? 'Pausar' : 'Activar'}</button>
+                  <button type="button" class="sale-recipe-btn" onclick="HubDB.actions.toggleException(${r.id})">${r.active ? 'Desactivar' : 'Activar'}</button>
                   <button type="button" class="sale-recipe-btn" style="color:#b91c1c;border-color:#fecaca;" onclick="HubViewsVentas.deleteException(${r.id})">Eliminar</button>
                 </div>
               </td>
@@ -1695,43 +1695,21 @@
           <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
             <div>
               <h1>Excepciones de surtido</h1>
-              <p>Reglas temporales o indeterminadas que aplican <strong>únicamente al escanear en el Panel de surtido</strong>: equivalencias entre piezas y códigos UPC para escáner (sin modificar las recetas maestras de Omova Hub).</p>
+              <p>Reglas exclusivas del escáner del Panel de surtido: admitir una pieza equivalente o el código UPC del envase. No modifican recetas ni inventario.</p>
             </div>
             <button type="button" class="primary" onclick="HubViewsVentas.openExceptionModal()">＋ Nueva excepción</button>
           </header>
-
-          <section class="metrics-grid">
-            <article class="metric-card success"><span>REGLAS VIGENTES HOY</span><strong>${validCount}</strong></article>
-            <article class="metric-card"><span>EQUIVALENCIAS DE PARTE</span><strong>${subCount}</strong></article>
-            <article class="metric-card"><span>CÓDIGOS UPC / ALIAS</span><strong>${upcCount}</strong></article>
-            <article class="metric-card urgent"><span>POR TIEMPO / VENCIDAS</span><strong>${tempOrExpCount}</strong></article>
-          </section>
-
-          <section class="card exc-filters-bar">
-            <input id="exc-search-input" type="search" placeholder="Buscar por parte, sustituto, código UPC o motivo…" value="${esc(salesState.excQuery)}" oninput="HubViewsVentas.setField('excQuery', this.value)">
-            <select onchange="HubViewsVentas.setField('excTypeFilter', this.value)">
-              <option value="all" ${salesState.excTypeFilter === 'all' ? 'selected' : ''}>Todos los tipos</option>
-              <option value="substitute" ${salesState.excTypeFilter === 'substitute' ? 'selected' : ''}>Equivalencia de parte</option>
-              <option value="upc_alias" ${salesState.excTypeFilter === 'upc_alias' ? 'selected' : ''}>Código UPC / Alias</option>
-            </select>
-            <select onchange="HubViewsVentas.setField('excStatusFilter', this.value)">
-              <option value="all" ${salesState.excStatusFilter === 'all' ? 'selected' : ''}>Todas las vigencias</option>
-              <option value="valid" ${salesState.excStatusFilter === 'valid' ? 'selected' : ''}>Solo vigentes hoy</option>
-              <option value="inactive" ${salesState.excStatusFilter === 'inactive' ? 'selected' : ''}>Pausadas / Vencidas</option>
-            </select>
-            <span style="color:#64748b;font-size:13px;font-weight:700;">${filtered.length} regla(s)</span>
-          </section>
 
           <section class="card table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>PARTE EN RECETA</th>
-                  <th>TIPO DE REGLA</th>
-                  <th>ADMITIDO EN ESCÁNER</th>
+                  <th>PIDE LA RECETA</th>
+                  <th>TIPO</th>
+                  <th>SE ADMITE</th>
                   <th>VIGENCIA</th>
                   <th>MOTIVO</th>
-                  <th>ESTADO</th>
+                  <th>ESTATUS</th>
                   <th></th>
                 </tr>
               </thead>
@@ -1787,28 +1765,25 @@
       <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeExceptionModal()">
         <form class="sale-recipe-editor exc-modal-card" onsubmit="event.preventDefault(); HubViewsVentas.submitExceptionForm();">
           <header>
-            <h2>${m.editId ? 'Editar excepción de surtido' : 'Nueva excepción de surtido'}</h2>
+            <h2>${m.editId ? 'Editar excepción' : 'Nueva excepción'}</h2>
             <button type="button" onclick="HubViewsVentas.closeExceptionModal()">×</button>
           </header>
           <div class="sale-recipe-editor-body">
-            <div class="sale-recipe-note">
-              <strong>Solo aplica en el surtido.</strong> La receta en <em>Omova Hub</em> permanece intacta; al escanear en <em>Panel de surtido</em>, el sistema admitirá esta regla mientras esté vigente.
-            </div>
 
             <div class="exc-form-grid">
-              <div class="exc-field full">
-                <label>Tipo de regla *</label>
-                <div class="exc-segmented">
-                  <button type="button" class="${isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'substitute', true)">⇄ Equivalencia de parte (1 o varios sustitutos)</button>
-                  <button type="button" class="${!isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'upc_alias', true)">▮▯ Código UPC / Alias (ej. envase de aceite)</button>
-                </div>
-              </div>
-
               <div class="exc-field full">
                 <label>Número de parte que pide la receta *</label>
                 ${global.HubPartPicker
                   ? HubPartPicker.render({ id: 'exc-req-np', value: m.requestedNp, compact: true })
                   : `<input id="exc-req-np-text" value="${esc(m.requestedNp)}" oninput="HubViewsVentas.updateExceptionField('requestedNp', this.value)">`}
+              </div>
+
+              <div class="exc-field full">
+                <label>Tipo de regla *</label>
+                <div class="exc-segmented">
+                  <button type="button" class="${isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'substitute', true)">Pieza equivalente (sale del almacén la pieza escaneada)</button>
+                  <button type="button" class="${!isSub ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('ruleType', 'upc_alias', true)">Código UPC del envase (sale la misma pieza)</button>
+                </div>
               </div>
 
               <div class="exc-field full">
@@ -1830,8 +1805,8 @@
               <div class="exc-field full">
                 <label>Duración *</label>
                 <div class="exc-segmented">
-                  <button type="button" class="${!isTemp ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('durationType', 'indefinite', true)">∞ Indeterminada</button>
-                  <button type="button" class="${isTemp ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('durationType', 'temporary', true)">⏱ Por tiempo (vigencia)</button>
+                  <button type="button" class="${!isTemp ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('durationType', 'indefinite', true)">Indeterminada</button>
+                  <button type="button" class="${isTemp ? 'active' : ''}" onclick="HubViewsVentas.updateExceptionField('durationType', 'temporary', true)">Por tiempo</button>
                 </div>
               </div>
 
@@ -1847,7 +1822,7 @@
                 : ''}
 
               <div class="exc-field full">
-                <label>Motivo / Nota para almacén</label>
+                <label>Motivo</label>
                 <input id="exc-reason-input" placeholder="Ej. Misma junta en otro material / Código UPC botella aceite CVT" value="${esc(m.reason)}" oninput="HubViewsVentas.updateExceptionField('reason', this.value)">
               </div>
             </div>
@@ -1856,7 +1831,7 @@
           </div>
           <footer>
             <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeExceptionModal()">Cancelar</button>
-            <button type="submit" class="primary">${m.editId ? 'Guardar cambios' : 'Crear excepción'}</button>
+            <button type="submit" class="primary">Guardar excepción</button>
           </footer>
         </form>
       </div>`;
@@ -1963,7 +1938,7 @@
       }
       salesState.saleNumber = '';
       salesState.customComponentsByIdx = {};
-      if (HubDB.state.requestedChangesEnabled) {
+      if (true) {
         const dt = nowLocalDefaults();
         salesState.deliveryDate = dt.date;
         salesState.deliveryTime = dt.time;
@@ -2186,7 +2161,7 @@
       const fullCount = (HubDB.state.derived.sales || []).filter((s) => ids.includes(s.id) && s.status === 'loaded' && s.full).length;
       HubDB.actions.sendSalesToFulfillment(ids);
       salesState.selectedLoaded = {};
-      if (HubDB.state.requestedChangesEnabled && fullCount) {
+      if (fullCount) {
         const toPanel = ids.length - fullCount;
         showToast('Ventas enviadas', `${toPanel} al Panel de surtido · ${fullCount} Full a Ver ventas para validación.`);
         return;
@@ -2235,7 +2210,7 @@
       showToast('Comanda enviada a impresora', `Formato ${salesState.printerFormat.toUpperCase()}`);
     },
     printAllPending() {
-      if (HubDB.state.requestedChangesEnabled) {
+      if (true) {
         // Cambio #16: respetar el orden exacto de la lista en pantalla y enviar en secuencia.
         const queue = getSurtidoShown(HubDB.state).filter((s) => !s.printed && !s.pendingStock);
         if (!queue.length) { showToast('Sin comandas pendientes', 'Todas las ventas de la lista ya tienen comanda impresa.'); return; }
@@ -2264,7 +2239,7 @@
       salesState.scanError = '';
       salesState.scanSuccess = '';
       const workItems = JSON.parse(JSON.stringify(s.items));
-      if (HubDB.state.requestedChangesEnabled) {
+      if (true) {
         workItems.forEach((it) => {
           (it.components || []).forEach((c) => {
             c.scanned = 0;
@@ -2283,11 +2258,11 @@
       const scannedUnits = items.reduce((sum, it) => sum + it.components.reduce((a, c) => a + (c.scanned || 0), 0), 0);
       const allComplete = items.every((it) => it.components.every((c) => (c.scanned || 0) >= c.qty));
       if (scannedUnits > 0 && !allComplete) {
-        const msg = HubDB.state.requestedChangesEnabled
+        const msg = true
           ? 'No has terminado de escanear toda la venta. El sistema NO guarda escaneos incompletos y el conteo volverá a 0. ¿Cerrar de todos modos?'
           : 'Aún no terminas de escanear. En el modo actual se guardará el avance parcial. ¿Cerrar de todos modos?';
         if (!window.confirm(msg)) return;
-        if (!HubDB.state.requestedChangesEnabled) {
+        if (false) {
           HubDB.actions.savePartialScan(salesState.scanSaleId, salesState.scanWorkItems);
         }
       }
@@ -2338,7 +2313,7 @@
         if (blockedRule) {
           salesState.scanError = `El código "${cleanCode}" coincide con una excepción para ${blockedRule.comp.np}, pero está pausada o fuera de vigencia.`;
         } else {
-          salesState.scanError = HubDB.state.requestedChangesEnabled
+          salesState.scanError = true
             ? `El código "${cleanCode}" no corresponde a un artículo pendiente ni a una excepción vigente de esta venta.`
             : `El código "${cleanCode}" no corresponde a un artículo pendiente de esta receta.`;
         }
@@ -2347,7 +2322,7 @@
         salesState.scanActiveItemIdx = matchedItemIdx;
         const partsRef = (HubDB.state.ops && HubDB.state.ops.parts) || [];
         const singleScan = !!(
-          HubDB.state.requestedChangesEnabled &&
+          true &&
           HubDB.ocf &&
           HubDB.ocf.isOcfSingleScanPart &&
           HubDB.ocf.isOcfSingleScanPart(matchedComp.np, partsRef)
@@ -2414,7 +2389,7 @@
       salesState.modal = null;
       showToast(
         'Reporte enviado',
-        HubDB.state.requestedChangesEnabled
+        true
           ? 'La venta regresó a Carga de ventas diarias para ajustar receta, reprogramar o habilitar.'
           : rtype === 'out_of_stock'
           ? 'La venta quedó en Panel de surtido como pendiente por falta de stock.'
@@ -2427,7 +2402,7 @@
       salesState.modal = null;
       showToast(
         'Reporte enviado',
-        HubDB.state.requestedChangesEnabled
+        true
           ? 'La venta regresó a Carga de ventas diarias para cambiar su estatus o ajustar receta.'
           : rtype === 'out_of_stock'
           ? 'Sin stock físico. Se envió a Panel de surtido.'

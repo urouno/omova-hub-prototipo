@@ -233,10 +233,10 @@ h3.router-link-exact-active {
 }
 
 /* Cambio #31: Evitar que ID VENTA (16+ dígitos) se solape o corte con CANAL en Ver ventas */
-.sales-page .review-table th:nth-child(2) {
+body.hub-pending .sales-page .review-table th:nth-child(2) {
   width: 180px !important;
 }
-.sales-page .review-sale-id {
+body.hub-pending .sales-page .review-sale-id {
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -1059,10 +1059,14 @@ body.min-w-site {
 
 .sales-page .review-table {
   width: 100%;
+  min-width: 1180px;
+}
+
+body.hub-pending .sales-page .review-table {
   min-width: 1260px;
 }
 
-.sales-page .review-table th:nth-child(2) {
+body.hub-pending .sales-page .review-table th:nth-child(2) {
   width: 180px !important;
 }
 

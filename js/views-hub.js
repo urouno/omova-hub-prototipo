@@ -63,7 +63,7 @@
     const ocf = HubDB.ocf;
     if (!ocf) return '';
     const parts = (db.derived && db.derived.numerosDeParte) || [];
-    const reqOn = !!db.requestedChangesEnabled;
+    const reqOn = true;
 
     const catRows = [
       ['KIT FIBRA', '109', 'KFI', 'Sí (107) / No (2)', 'OM1 + CF1', 'No', 'O: Tejido (3K/12K Twill, Honeycomb, Camouflage) · P: Color'],
@@ -782,7 +782,7 @@
         recipeCounts: { all: allRecs.length, afz: afzCount, ocf: ocfCount },
         columns: isOcfView
           ? ['ID', 'ID Omova', 'Publicación ML', 'Categoría', 'Tejido / Resina', 'Color', 'Medida (Q × R)', 'Descuento Fibra', 'Componentes', 'Precio Lista']
-          : ['ID', 'ID Omova', 'Publicación ML', 'ASIN Amazon', 'ID Web Afinazone', 'Directo', 'Clasificación', 'Transmisión', 'Marca Auto', 'Modelo Auto', 'Año Inicio', 'Año Final', 'Final Producción', 'Marca Aceite', 'Especificación Aceite', 'Precio Lista'],
+          : ['ID', 'ID Omova', 'Publicación ML', 'ASIN Amazon', 'ID Web Afinazone', 'Directo', 'Clasificación', 'Transmisión', 'Marca Auto / Tejido OCF', 'Modelo Auto / Color OCF', 'Año Inicio / Largo cm', 'Año Final / Alto cm', 'Final Producción', 'Marca Aceite', 'Especificación Aceite', 'Precio Lista'],
         items: filteredRecs.map((r) => {
           const isOcf = ocf.isOcfRecipe(r);
           const cls = r.Clasificación_Producto || '—';

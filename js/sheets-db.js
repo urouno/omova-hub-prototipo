@@ -2230,7 +2230,7 @@
   function parseSlotPair(slotLabel, rawCodes, rawQty, opts) {
     const allowPaired = opts && typeof opts.allowPairedCommaQty === 'boolean'
       ? opts.allowPairedCommaQty
-      : Boolean(state && state.requestedChangesEnabled);
+      : true;
     const codeStr = String(rawCodes == null ? '' : rawCodes).trim();
     const qtyStr = String(rawQty == null ? '' : rawQty).trim();
     const codes = codeStr.split(',').map((s) => s.trim()).filter(Boolean);
@@ -2431,7 +2431,7 @@
     );
     recipes.forEach((r, idx) => {
       const rowNum = idx + 2;
-      const parsedComps = parseRecipeComponentsWithIssues(r, { allowPairedCommaQty: state.requestedChangesEnabled });
+      const parsedComps = parseRecipeComponentsWithIssues(r, { allowPairedCommaQty: true });
       const comps = parsedComps.components;
       const idWeb = r.ID_Web_AFZ || r['#_UPC_Web_AFZ'] || '';
       const urlOcf = r.URL_OCF || r.URL_Web_OCF || '';
@@ -2447,7 +2447,7 @@
       const isOcf = isOcfCategory(rawClas) || /^(KFI|KFO|FIB|RES|KFF)\d/i.test(rawIdOmova);
       const isOcfResina = clasUpper === 'RESINA';
       const isOilOrFiber = /aceite|fibra/i.test(normClas) || isOcf;
-      const ocfEnabled = isOcf && state.requestedChangesEnabled;
+      const ocfEnabled = isOcf;
 
       if (!r['#_ASIN_AMZ'] && !isOcf) {
         rowIssues.push({ row: rowNum, severity: 'warning', rule: 'AMZ_OPTIONAL_EMPTY', field: '#_ASIN_AMZ', message: 'ASIN de Amazon vacío; publicación quedará solo en ML/Web.', raw: '' });
@@ -2457,7 +2457,7 @@
       }
       if (!rawIdOmova) {
         rowIssues.push({ row: rowNum, severity: 'error', rule: 'ID_OMOVA_REQUIRED', field: 'ID_Omova', message: 'Falta clave ID_Omova.', raw: '' });
-      } else if (!state.requestedChangesEnabled && !/^[A-Z]{3}(\d{5}-\d{5}|-\d{4})$/.test(rawIdOmova)) {
+      } else if (false && !/^[A-Z]{3}(\d{5}-\d{5}|-\d{4})$/.test(rawIdOmova)) {
         rowIssues.push({
           row: rowNum,
           severity: 'error',
@@ -2468,7 +2468,7 @@
         });
       }
       const rawPubMl = String(r['#_Publicación_ML'] || '').trim();
-      if (rawPubMl && !state.requestedChangesEnabled && !/^\d{9,10}$/.test(rawPubMl)) {
+      if (rawPubMl && false && !/^\d{9,10}$/.test(rawPubMl)) {
         rowIssues.push({
           row: rowNum,
           severity: 'error',
@@ -2489,7 +2489,7 @@
             message: 'Falta especificar Transmisión para esta clasificación de producto.',
             raw: ''
           });
-        } else if (!state.requestedChangesEnabled) {
+        } else if (false) {
           rowIssues.push({
             row: rowNum,
             severity: 'error',
@@ -2509,7 +2509,7 @@
       const altoCm = isOcf && !isOcfResina && rawR ? num(rawR) : 0;
 
       const isOcfOfficial = OCF_CATEGORIES.includes(clasUpper);
-      if (isOcf && state.requestedChangesEnabled) {
+      if (isOcf) {
         // Perfil OCF activo: en las 7 categorías oficiales O = Tejido/Resina (obligatorio); P = Color (opcional en RESINA); Q/R = Largo × Alto cm (>0 en fibra, vacíos permitidos en RESINA). En categoría heredada "Fibra de carbono" (Cambio #14) O–R siguen opcionales.
         if (isOcfOfficial) {
           if (!rawO) {
@@ -2547,7 +2547,7 @@
             raw: isOcf ? rawClas : ''
           });
         });
-        if (isOcf && !state.requestedChangesEnabled && rawQ && rawR) {
+        if (isOcf && false && rawQ && rawR) {
           const qn = num(rawQ);
           const rn = num(rawR);
           if (qn < 1900 || rn < 1900 || qn > rn) {
@@ -4453,7 +4453,7 @@
       saveOps();
       notify();
     },
-    updateOrderCosts(orderId, costByNpMap, updatePendingReleases) {
+    updateOrderCosts(orderId, costByNpMap, updatePendingReleases, updateEntries) {
       const o = state.ops.orders.find((x) => x.id === orderId);
       if (!o) return { ok: false, error: 'Orden no encontrada.' };
       o.lines.forEach((l) => {
@@ -4470,6 +4470,11 @@
               }
             });
           }
+        });
+      }
+      if (updateEntries) {
+        state.ops.entries.forEach((e) => {
+          if (e.oc === o.oc && costByNpMap[e.np] !== undefined) e.costMxn = Math.max(0, num(costByNpMap[e.np]));
         });
       }
       saveOps();
@@ -4866,7 +4871,7 @@
 
       const sameNumberSales = state.ops.sales.filter((s) => s.number === cleanNum);
       if (sameNumberSales.length > 0) {
-        if (!state.requestedChangesEnabled) {
+        if (false) {
           return { ok: false, saleNumberError: `El número de venta #${cleanNum} ya existe (incluso si está cancelada).` };
         }
         const hasActive = sameNumberSales.some((s) => s.status !== 'cancelled');
@@ -4902,7 +4907,7 @@
         }));
 
         const customComps = customComponentsByIdx && customComponentsByIdx[idx];
-        const useCustom = state.requestedChangesEnabled && Array.isArray(customComps) && customComps.length > 0;
+        const useCustom = Array.isArray(customComps) && customComps.length > 0;
 
         items.push({
           pubCode: cleanPub,
@@ -5019,7 +5024,7 @@
             s.printed = true;
             // Cambio #17: las ventas Full de Mercado Libre llegan a Ver ventas como "Por revisar"
             // y solo se descuentan del inventario al autorizarlas y darles salida.
-            s.reviewStatus = state.requestedChangesEnabled ? 'pending' : 'authorized';
+            s.reviewStatus = 'pending';
           }
         }
       });
@@ -5075,7 +5080,7 @@
       notify();
     },
     savePartialScan(saleId, workItems) {
-      if (state.requestedChangesEnabled) return;
+      if (true) return;
       const s = state.ops.sales.find((x) => x.id === saleId);
       if (!s) return;
       s.items = workItems;
@@ -5108,7 +5113,7 @@
           ? `${s.recipeFrozenAt.slice(5, 10)} · ${s.recipeFrozenAt.slice(11, 16)}`
           : s.loadedAt;
       }
-      if (state.requestedChangesEnabled) {
+      if (true) {
         s.returnedToLoad = true;
         if (type === 'out_of_stock') {
           s.status = 'out_of_stock';
@@ -5504,7 +5509,7 @@
   }
 
   function getValidExceptionsForPart(np) {
-    if (!state.requestedChangesEnabled) return [];
+    if (false) return [];
     const target = String(np || '').trim().toUpperCase();
     if (!target) return [];
     return (state.ops.exceptions || []).filter(
@@ -5519,7 +5524,7 @@
     if (exp === code) {
       return { valid: true, mode: 'exact', effectiveNp: expectedNp, scannedCode: String(scannedRaw || '').trim() };
     }
-    if (state.requestedChangesEnabled) {
+    if (true) {
       const matches = (state.ops.exceptions || []).filter(
         (r) =>
           String(r.requestedNp || '').trim().toUpperCase() === exp &&

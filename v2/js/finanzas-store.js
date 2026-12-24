@@ -708,6 +708,8 @@
     } catch (e) {
       state = buildSeedState();
     }
+    [...(state.extraInvOrders || []).map((o) => o.meta), ...Object.values(state.orderMeta || {}), ...(state.expenseOrders || [])]
+      .forEach((m) => { if (m && m.opStatus === 'Enviada') m.opStatus = 'Enviada al proveedor'; });
     try {
       const r = localStorage.getItem(ROLE_KEY);
       if (r && ROLES[r]) activeRole = r;
@@ -823,7 +825,7 @@
 
   // Calcular totales y estatus financiero de una orden unificada
   function computeOrderFinancials(rec) {
-    const committedStatuses = ['Autorizada', 'Enviada', 'Recepción parcial', 'Recibida'];
+    const committedStatuses = ['Autorizada', 'Enviada al proveedor', 'Pendiente de recepción', 'Recepción parcial', 'Recibida'];
     const isCommitted = committedStatuses.includes(rec.opStatus);
     const paid = (rec.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
     const total = Number(rec.total || 0);
@@ -860,7 +862,7 @@
       finStatus = 'Pago parcial';
       finClass = 'cxp-parcial';
     } else {
-      finStatus = 'Pendiente';
+      finStatus = 'Pendiente de pago';
       finClass = 'cxp-pendiente';
     }
 
@@ -1488,7 +1490,7 @@
     onMaterialReceived(oc, arrivalDate, evidenceName) {
       const t = getMutableTarget(oc);
       t.meta.receivedDate = arrivalDate || isoOffset(0);
-      if (t.meta.opStatus === 'Autorizada' || t.meta.opStatus === 'Enviada') {
+      if (['Autorizada', 'Enviada al proveedor', 'Pendiente de recepción'].includes(t.meta.opStatus)) {
         t.meta.opStatus = 'Recepción parcial';
       }
       if (evidenceName) {

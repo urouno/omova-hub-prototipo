@@ -81,7 +81,8 @@
       Solicitada: 'op-solicitada',
       'En validación': 'op-validacion',
       Autorizada: 'op-autorizada',
-      Enviada: 'op-enviada',
+      'Enviada al proveedor': 'op-enviada',
+      'Pendiente de recepción': 'op-pendiente',
       'Recepción parcial': 'op-parcial',
       Recibida: 'op-recibida',
       Cancelada: 'op-cancelada'
@@ -551,7 +552,7 @@
           </div>
         </header>
 
-        ${roleBannerHtml('Solo las órdenes Autorizadas permiten crear Releases y generan compromiso en Cuentas por pagar.')}
+        ${roleBannerHtml('Las órdenes generan compromiso en Cuentas por pagar al Autorizarse y permiten Releases una vez Enviadas al proveedor.')}
 
         <section class="purchase-summary">
           <article><span>ÓRDENES ABIERTAS</span><strong>${openCount}</strong></article>
@@ -585,7 +586,7 @@
             </select>
             <select onchange="HubViewsInvV2.setOrdFilter('ordFinStatus', this.value)">
               <option value="">Financiero (todos)</option>
-              ${['Sin compromiso', 'Pendiente', 'Próximo a vencer', 'Vencido', 'Sin vencimiento', 'Pago parcial', 'Liquidado'].map((x) => `<option value="${x}" ${st.ordFinStatus === x ? 'selected' : ''}>${x}</option>`).join('')}
+              ${['Sin compromiso', 'Pendiente de pago', 'Próximo a vencer', 'Vencido', 'Pago parcial', 'Sin vencimiento', 'Liquidado'].map((x) => `<option value="${x}" ${st.ordFinStatus === x ? 'selected' : ''}>${x}</option>`).join('')}
             </select>
             <select onchange="HubViewsInvV2.setOrdFilter('ordOwner', this.value)">
               <option value="">Todos los propietarios</option>
@@ -626,7 +627,7 @@
                   const ingQty = oRels.reduce((s, r) => s + (r.lines || []).reduce((a, l) => a + Number(l.ingressed || 0), 0), 0);
                   const isClosed = o.rawOrder && o.rawOrder.status === 'CERRADA';
                   const hasPendingToOrder = o.lines.some((l) => Number(l.authorized || 0) - Number(l.ordered || 0) - Number(l.closedShort || 0) > 0);
-                  const canCreateRel = ['Autorizada', 'Enviada', 'Recepción parcial'].includes(o.opStatus) && canRelease && !isClosed && hasPendingToOrder;
+                  const canCreateRel = ['Enviada al proveedor', 'Pendiente de recepción', 'Recepción parcial'].includes(o.opStatus) && canRelease && !isClosed && hasPendingToOrder;
                   const isAmended = !!(o.rawOrder && o.rawOrder.amended);
                   return `
                     <tr>
@@ -680,7 +681,7 @@
                         ${o.fin.isCommitted
                           ? `<button type="button" class="fin-btn" onclick="HubViewsFin.openAdjustModal('${esc(o.folio)}')">✎ Ajustar real</button>`
                           : `<button type="button" class="fin-btn" ${canDraft ? '' : 'disabled'} onclick="HubViewsInvV2.openCostsModal('${esc(o.folio)}')">✎ Costos</button>`}
-                        <button type="button" class="fin-btn" ${canCreateRel ? '' : 'disabled title="Requiere orden Autorizada con piezas por pedir y rol Solicitante"'} onclick="HubViewsInvV2.openNewReleaseModal('${esc(o.folio)}')">Release</button>
+                        <button type="button" class="fin-btn" ${canCreateRel ? '' : 'disabled title="Requiere orden Enviada al proveedor, piezas por pedir y rol Solicitante"'} onclick="HubViewsInvV2.openNewReleaseModal('${esc(o.folio)}')">Release</button>
                         ${!isClosed && hasPendingToOrder ? `<button type="button" class="fin-btn" ${canDraft ? '' : 'disabled'} onclick="HubViewsInvV2.openCloseOrderModal('${esc(o.folio)}')">Cerrar orden</button>` : ''}
                         <button type="button" class="fin-btn danger" ${canDraft ? '' : 'disabled'} onclick="HubViewsInvV2.deleteOrder('${esc(o.folio)}')">Eliminar</button>
                       </td>
@@ -1785,7 +1786,7 @@
         lineQtys
       });
     }
-    if (ord.opStatus === 'Autorizada') FinStore.actions.transitionOrderStatus(oc, 'Enviada', 'Release registrado');
+    if (ord.opStatus === 'Enviada al proveedor') FinStore.actions.transitionOrderStatus(oc, 'Pendiente de recepción', 'Release registrado');
     const m = document.getElementById('hub-modal-root');
     if (m) m.remove();
     HubAppV2.go('/inventario/recepcion-de-material');

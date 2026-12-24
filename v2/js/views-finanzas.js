@@ -82,7 +82,8 @@
       Solicitada: 'op-solicitada',
       'En validación': 'op-validacion',
       Autorizada: 'op-autorizada',
-      Enviada: 'op-enviada',
+      'Enviada al proveedor': 'op-enviada',
+      'Pendiente de recepción': 'op-pendiente',
       'Recepción parcial': 'op-parcial',
       Recibida: 'op-recibida',
       Cancelada: 'op-cancelada'
@@ -149,7 +150,7 @@
             </select>
             <select onchange="HubViewsFin.setFilter('finStatus', this.value)">
               <option value="">Estatus financiero (todos)</option>
-              ${['Sin compromiso', 'Pendiente', 'Próximo a vencer', 'Vencido', 'Sin vencimiento', 'Pago parcial', 'Liquidado'].map((s) => `<option value="${s}" ${fState.finStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
+              ${['Sin compromiso', 'Pendiente de pago', 'Próximo a vencer', 'Vencido', 'Pago parcial', 'Sin vencimiento', 'Liquidado'].map((s) => `<option value="${s}" ${fState.finStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
             <select onchange="HubViewsFin.setFilter('condition', this.value)">
               <option value="">Condición de pago (todas)</option>

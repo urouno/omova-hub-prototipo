@@ -1146,3 +1146,4 @@
 .fin-variance.is-under { color: #15803d; }
 .fin-row-changed td { background: #fffbeb; }
 .fin-adj-input { width: 110px; padding: 5px 8px; border: 1px solid #d7e0eb; border-radius: 6px; text-align: right; }
+.fin-badge.op-pendiente { background: #fefce8; color: #a16207; border: 1px solid #fde047; }

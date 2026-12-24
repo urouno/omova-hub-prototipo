@@ -1,7 +1,7 @@
 // Flujo por etapas de ODC / ODP: estatus, transiciones, requisitos y mensajes.
 // ÚNICA fuente de verdad de los estatus: para cambiar nombres u orden se edita ETAPAS / REGLAS.
-// Confirmado contra el sistema de Perla: Borrador → "Pasar a Solicitada".
-// PENDIENTE: validar el resto (son los estatus que ya tenía el prototipo v2).
+// Nombres y orden de los estatus: los del filtro "Estatus" del sistema de Perla.
+// PENDIENTE: validar requisitos y roles de cada paso (no son visibles en ese filtro).
 (function (global) {
   'use strict';
 
@@ -14,7 +14,7 @@
 
   // Orden del flujo. Las ODP de gasto no pasan por almacén, por eso usan menos etapas.
   const ETAPAS = {
-    inventario: ['Borrador', 'Solicitada', 'En validación', 'Autorizada', 'Enviada', 'Recepción parcial', 'Recibida'],
+    inventario: ['Borrador', 'Solicitada', 'En validación', 'Autorizada', 'Enviada al proveedor', 'Pendiente de recepción', 'Recepción parcial', 'Recibida'],
     gastos: ['Borrador', 'Solicitada', 'En validación', 'Autorizada', 'Recibida']
   };
   const CANCELADA = 'Cancelada';
@@ -55,7 +55,14 @@
         { label: 'Tiene importe mayor a 0', ok: (o) => o.total > 0 }
       ]
     },
-    Enviada: {
+    'Enviada al proveedor': {
+      accion: 'Pasar a Enviada al proveedor',
+      requisitos: () => [
+        needRole('submitOrder', 'Solicitante o Finanzas'),
+        { label: 'Tiene proveedor definido', ok: hasSupplier }
+      ]
+    },
+    'Pendiente de recepción': {
       accion: 'Registrar release',
       automatico: 'Cambia sola al registrar el primer release.',
       requisitos: () => [
@@ -149,7 +156,7 @@
     const res = evaluar(o, next);
     // "Registrar release" y "Recibir material" abren su captura; el estatus cambia solo.
     const rolOk = res.requisitos.length && res.requisitos[0].ok;
-    if (next === 'Enviada' && rolOk && !res.ok) return HubViewsInvV2.openNewReleaseModal(folio);
+    if (next === 'Pendiente de recepción' && rolOk && !res.ok) return HubViewsInvV2.openNewReleaseModal(folio);
     if (next === 'Recepción parcial' && rolOk && !res.ok) {
       const rel = releasesOf(o).find((r) => r.stage === 'to_receive');
       if (rel) return HubViewsInvV2.openReceiveModal(rel.id);

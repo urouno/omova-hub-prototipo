@@ -5,8 +5,10 @@
   'use strict';
 
   const RULES = [
-    [/\bOC-(?=\d|OCF|X)/g, 'ODC-'],
-    [/\bOP-(?=\d|X)/g, 'ODP-'],
+    // Folios como en el sistema de Perla: sin guion (ODC000001, ODP000001).
+    [/\b(?:OC|ODC)-(?=\d|X)/g, 'ODC'],
+    [/\b(?:OP|ODP)-(?=\d|X)/g, 'ODP'],
+    [/\bOC-(?=OCF)/g, 'ODC-'],
     [/\bOCs\b/g, 'ODC'],
     [/\bOPs\b/g, 'ODP'],
     [/\bOC\b/g, 'ODC'],

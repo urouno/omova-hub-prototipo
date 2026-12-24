@@ -154,11 +154,11 @@
 
   function applyFilters(list, enforceCurrency) {
     const q = fState.query.trim().toLowerCase();
-    const num = fState.number.trim().toLowerCase();
+    const num = fState.number.trim().toLowerCase().replace(/-/g, '');
     return sortByDate(list, fState.dir).filter((o) => {
       const folios = `${o.folio} ${o.linkedOp || ''} ${o.linkedOc || ''}`;
       const allFolios = `${folios} ${Terminologia.t(folios)}`.toLowerCase();
-      if (num && !allFolios.includes(num)) return false;
+      if (num && !allFolios.replace(/-/g, '').includes(num)) return false;
       if (enforceCurrency && o.currency !== fState.currency) return false;
       if (fState.owner && o.owner !== fState.owner) return false;
       if (fState.supplier && o.supplier !== fState.supplier) return false;

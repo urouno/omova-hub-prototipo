@@ -479,7 +479,7 @@
   // Filtros combinables + orden por fecha de emisión (más reciente primero por defecto).
   function filterOrders(orders) {
     const q = st.ordQuery.trim().toLowerCase();
-    const num = st.ordNumber.trim().toLowerCase();
+    const num = st.ordNumber.trim().toLowerCase().replace(/-/g, '');
     const list = orders.filter((o) => {
       if (st.ordType && o.category !== st.ordType) return false;
       if (st.ordSupplier && o.supplier !== st.ordSupplier) return false;
@@ -491,7 +491,7 @@
       if (st.ordTo && !(o.issueDate && o.issueDate <= st.ordTo)) return false;
       const folios = `${o.folio} ${o.linkedOp || ''}`;
       const allFolios = `${folios} ${Terminologia.t(folios)}`.toLowerCase();
-      if (num && !allFolios.includes(num)) return false;
+      if (num && !allFolios.replace(/-/g, '').includes(num)) return false;
       if (q && !`${allFolios} ${o.supplier} ${o.notes} ${o.importNumber} ${o.lines.map((l) => l.np).join(' ')}`.toLowerCase().includes(q)) return false;
       return true;
     });

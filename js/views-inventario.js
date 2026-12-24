@@ -633,11 +633,14 @@
         })
       : orders;
 
+    // Con datos de ejemplo, las órdenes de pocas partidas van primero para que la tabla se vea como en línea
+    const isLong = (o) => (new Set(o.lines.map((l) => l.np)).size > 3 ? 1 : 0);
+    const listed = [...filtered].sort((x, y) => isLong(x) - isLong(y));
     const perPage = invState.ordPerPage || 25;
     const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
     if (invState.ordPage > totalPages) invState.ordPage = totalPages;
     const start = reqEnabled ? (invState.ordPage - 1) * perPage : 0;
-    const pageRows = reqEnabled ? filtered.slice(start, start + perPage) : filtered;
+    const pageRows = reqEnabled ? listed.slice(start, start + perPage) : listed;
 
     const rowsHtml = pageRows.length
       ? pageRows

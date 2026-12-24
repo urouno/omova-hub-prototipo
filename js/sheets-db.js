@@ -4116,7 +4116,87 @@
     return { canDelete: true, label: String(idOrKey) };
   }
 
+  // Cambio #39: piezas de una venta que todavía se pueden devolver
+  function getReturnLines(s) {
+    if (!s || !s.exited || s.returned) return [];
+    const done = (s.returns || []).flatMap((r) => r.lines);
+    const taken = (match) => done.filter(match).reduce((t, l) => t + l.qty, 0);
+    const allocs = s.allocations || [];
+    let lines;
+    if (allocs.length) {
+      const map = new Map();
+      allocs.forEach((a) => {
+        const key = `${a.np}|${a.entryNumber}`;
+        const l = map.get(key) || { key, np: a.np, entryNumber: a.entryNumber, sold: 0, traced: true };
+        l.sold += a.qty;
+        map.set(key, l);
+      });
+      lines = [...map.values()].map((l) => ({
+        ...l,
+        pending: l.sold - taken((d) => d.np === l.np && d.sourceEntry === l.entryNumber)
+      }));
+    } else {
+      // Venta sin registro de entradas (histórica): se toman las piezas surtidas
+      const map = new Map();
+      (s.items || []).forEach((it) => (it.components || []).forEach((c) => {
+        const np = c.pickedNp || c.np;
+        const qty = num(c.pickedQty != null ? c.pickedQty : c.qty);
+        const l = map.get(np) || { key: np, np, sold: 0, traced: false };
+        l.sold += qty;
+        map.set(np, l);
+      }));
+      lines = [...map.values()].map((l) => ({
+        ...l,
+        options: state.ops.entries
+          .filter((e) => e.np === l.np && e.owner === s.owner && e.status !== 'CANCELADA' && !e.fromReturn)
+          .sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)) || a.id - b.id)
+          .map((e) => e.entryNumber),
+        pending: l.sold - taken((d) => d.np === l.np)
+      }));
+    }
+    return lines.filter((l) => l.pending > 0);
+  }
+
   const actions = {
+    getReturnLines(saleId) {
+      return getReturnLines(state.ops.sales.find((x) => x.id === saleId));
+    },
+    // Cambio #39: devolver solo las piezas confirmadas
+    returnSaleParts(saleId, picks, reason) {
+      const s = state.ops.sales.find((x) => x.id === saleId);
+      const lines = getReturnLines(s);
+      const done = [];
+      (picks || []).forEach((p) => {
+        const l = lines.find((x) => x.key === p.key);
+        const qty = l ? Math.min(num(p.qty), l.pending) : 0;
+        if (qty <= 0) return;
+        const sourceEntry = l.traced ? l.entryNumber : (l.options.includes(p.entryNumber) ? p.entryNumber : '');
+        let e = state.ops.entries.find((x) => x.entryNumber === sourceEntry);
+        let created = false;
+        if (!e) {
+          // Sin entrada de origen: se abre una entrada de devolución, sin pedimento ni costo
+          const id = state.ops.entries.reduce((m, x) => Math.max(m, num(x.id)), 0) + 1;
+          e = { id, entryNumber: `DEV-${pad(id, 6)}`, np: l.np, owner: s.owner, oc: '', releaseNumber: '', supplier: 'Sin entrada de origen', pedimento: '', receivedAt: nowIsoFull().slice(0, 10), condition: 'Nuevo', costMxn: 0, costUsd: 0, qtyInitial: qty, stock: { AZ: 0, FULL: 0, DEV: 0 }, fromReturn: true };
+          state.ops.entries.push(e);
+          created = true;
+        }
+        const before = num(e.stock.DEV);
+        e.stock.DEV = before + qty;
+        addMovement({
+          type: 'DEVOLUCIÓN', np: l.np, entryNumber: e.entryNumber, owner: s.owner, wh: 'DEV', qty,
+          balanceBefore: before, balanceAfter: e.stock.DEV, origin: s.number, supplier: e.supplier, reason
+        });
+        done.push({ np: l.np, qty, entryNumber: e.entryNumber, sourceEntry, created });
+      });
+      if (!done.length) return false;
+      s.returns = [...(s.returns || []), { at: nowIsoFull().slice(0, 16), reason, lines: done }];
+      s.returnReason = reason;
+      s.returned = getReturnLines(s).length === 0;
+      saveOps();
+      notify();
+      return true;
+    },
+
     setRequestedChanges(enabled) {
       state.requestedChangesEnabled = !!enabled;
       try { localStorage.setItem(REQ_CHANGES_KEY, String(!!enabled)); } catch (e) {}
@@ -4906,10 +4986,18 @@
       const s = state.ops.sales.find((x) => x.id === id);
       if (s && s.exited) {
         const wh = s.exitedWarehouse || (s.full ? 'FULL' : 'AZ');
+        const returnedLines = (s.returns || []).flatMap((r) => r.lines);
+        returnedLines.forEach((l) => {
+          const e = state.ops.entries.find((x) => x.entryNumber === l.entryNumber);
+          if (e) e.stock.DEV = Math.max(0, num(e.stock.DEV) - l.qty);
+          if (e && l.created && !num(e.stock.AZ) && !num(e.stock.FULL) && !num(e.stock.DEV)) {
+            state.ops.entries = state.ops.entries.filter((x) => x !== e);
+          }
+        });
         (s.allocations || []).forEach((a) => {
           const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
           if (e) {
-            if (s.returned) {
+            if (s.returned && !returnedLines.length) {
               e.stock.DEV = Math.max(0, num(e.stock.DEV) - a.qty);
             }
             e.stock[wh] = num(e.stock[wh]) + a.qty;
@@ -5213,7 +5301,11 @@
     returnSale(saleId, reason) {
       const s = state.ops.sales.find((x) => x.id === saleId);
       if (!s || !s.exited || s.returned) return;
-      (s.allocations || []).forEach((a) => {
+      const pendingLines = (s.returns || []).length ? getReturnLines(s) : null;
+      const toReturn = pendingLines
+        ? pendingLines.map((l) => ({ np: l.np, qty: l.pending, entryNumber: l.entryNumber }))
+        : s.allocations || [];
+      toReturn.forEach((a) => {
         const e = state.ops.entries.find((x) => x.entryNumber === a.entryNumber);
         if (e) {
           const before = num(e.stock.DEV);

@@ -258,7 +258,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (38)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (39)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -305,11 +305,11 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261218-1"></script>
+  <script src="js/sheets-db.js?v=20261224-5"></script>
   <script src="js/part-picker.js?v=20261204-5"></script>
   <script src="js/views-hub.js?v=20261218-1"></script>
   <script src="js/views-inventario.js?v=20261216-3"></script>
-  <script src="js/views-ventas.js?v=20261216-3"></script>
+  <script src="js/views-ventas.js?v=20261224-5"></script>
   <script src="js/views.js?v=20261204-5"></script>
   <script>
     (function () {
@@ -666,12 +666,12 @@
             return tmp.innerHTML;
           };
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (38)',
+            'Cambios solicitados al desarrollador (39)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
              <div class="hub-changes-toolbar">
-               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 23 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35, #36, #37 y #38)</span>
+               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 23 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35, #36, #37, #38 y #39)</span>
                <div class="hub-changes-toolbar-actions">
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(true)">Expandir todas</button>
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(false)">Contraer todas</button>
@@ -1108,6 +1108,18 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/cargar');">Probar reactivación en Cargar ventas</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Ver en Ver ventas</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">39. Devolución confirmando números de parte</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> <em>Devolución</em> regresa todas las piezas de la venta a DEV pidiendo solo el motivo.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Listar lo que salió por número de parte y entrada, sin nada marcado; el usuario confirma cuáles regresan y cuántas piezas.</li>
+                   <li>Permitir devolución parcial y registrar después lo pendiente, sin devolver dos veces.</li>
+                   <li>Ventas sin registro de entradas (ej. <code>VTA-0003</code>): confirmar la entrada de cada parte; si no existe, crear una entrada de devolución sin pedimento ni costo.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar en Ver ventas</button>
                  </div>
                </div>
              </div>

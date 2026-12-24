@@ -347,112 +347,31 @@ body.hub-pending .sales-page .review-sale-id {
   color: #92400e;
 }
 
-.sale-recipe-preview {
-  background: #f8fafc;
-  border: 1px solid #dbe3ec;
-  border-radius: 9px;
-  padding: 9px 11px;
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 
-.sale-recipe-preview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 
-.sale-recipe-btn {
-  background: #ffffff;
-  border: 1px solid #bfd6ff;
-  color: #2563c9;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 9px;
-  cursor: pointer;
-  white-space: nowrap;
-}
 
-.sale-recipe-btn:hover {
-  background: #eff6ff;
-}
 
-.sale-status-btn {
-  background: #fffbeb;
-  border: 1px solid #fcd34d;
-  color: #92400e;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 5px 9px;
-  cursor: pointer;
-  white-space: nowrap;
-}
 
-.sale-status-btn:hover {
-  background: #fef3c7;
-}
 
-.sale-recipe-editor {
-  background: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
-  max-width: 720px;
-  width: 100%;
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
-}
 
-.sale-recipe-editor header,
-.sale-recipe-editor footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid #e2e8f0;
-  gap: 10px;
-}
 
-.sale-recipe-editor footer {
-  border-bottom: 0;
-  border-top: 1px solid #e2e8f0;
-}
 
-.sale-recipe-editor header h2 {
-  font-size: 17px;
-  margin: 0;
-  color: #172b4d;
-}
 
-.sale-recipe-editor header button {
-  border: 0;
-  background: transparent;
-  font-size: 24px;
-  color: #64748b;
-  line-height: 1;
-}
 
-.sale-recipe-editor-body {
-  padding: 16px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
 
-.sale-recipe-note {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e3a8a;
-  border-radius: 9px;
-  padding: 10px 12px;
-  font-size: 12px;
-  line-height: 1.45;
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* Selector inteligente de Número de parte (Categoría opcional + buscador) */
 .hub-smart-picker {
@@ -966,20 +885,7 @@ body.hub-pending .sales-page .review-sale-id {
   font-size: 11px;
 }
 
-/* Cambio #17 / #21: Etiqueta FULL visible y buscador en Ver ventas */
-.full-badge-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #fef08a;
-  border: 1px solid #eab308;
-  color: #854d0e;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
+
 
 body.min-w-site {
   min-width: 0 !important;
@@ -1247,16 +1153,7 @@ body.hub-pending .sales-page .review-table th:nth-child(2) {
   min-height: 36px;
 }
 
-.ocf-cut-banner {
-  background: #FDF1E9;
-  border: 1px solid #F6C9AA;
-  color: #9A3412;
-  border-radius: 8px;
-  padding: 6px 10px;
-  margin-bottom: 6px;
-  font-size: 12.5px;
-  line-height: 1.4;
-}
+
 
 /* Modal "Cambios solicitados": tareas y dudas desplegables */
 .hub-changes-toolbar {
@@ -1482,18 +1379,7 @@ details[open] > summary .hub-change-chevron {
   font-size: 0.82rem;
 }
 
-/* Cambio #33: Mismatch rojo en tabla y Ver detalle + aviso receta congelada */
-.sales-page .review-component-group span.mismatch,
-.sales-page .review-detail-columns article span.mismatch {
-  color: #b91c1c !important;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  border-radius: 5px;
-  padding: 1px 6px;
-  font-weight: 700;
-  display: inline-block;
-  margin: 1px 0;
-}
+
 
 .sales-page .review-match.is-mismatch {
   background: #fef2f2 !important;

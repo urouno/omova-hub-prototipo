@@ -61,9 +61,9 @@
 
   function ensureFloating() {
     if (floatingEl && document.body.contains(floatingEl)) return floatingEl;
-    floatingEl = document.createElement('div');
+    floatingEl = document.createElement('ul');
     floatingEl.id = 'hub-smart-picker-floating';
-    floatingEl.className = 'hub-smart-picker-dropdown';
+    floatingEl.className = 'part-picker-list';
     floatingEl.style.display = 'none';
     document.body.appendChild(floatingEl);
     return floatingEl;
@@ -104,37 +104,20 @@
     const shown = allMatches.slice(0, limit);
     if (highlightedIdx >= shown.length) highlightedIdx = Math.max(0, shown.length - 1);
 
-    const st = pickerState[id] || { cat: '', query: '' };
-    const headerTxt = allMatches.length
-      ? `Mostrando ${shown.length} de ${allMatches.length} pieza(s)${st.cat ? ` en "${st.cat}"` : ''}`
-      : 'Sin coincidencias';
+    const hidden = allMatches.length - shown.length;
+    const itemsHtml = shown
+      .map((p, idx) => {
+        const stock = Number(p.existencia || 0);
+        const oem = p.oem && p.oem !== 'N/A' ? `<small> · OEM ${esc(p.oem)}</small>` : '';
+        return `<li class="${idx === highlightedIdx ? 'highlighted' : ''} ${p.np === currentValue ? 'selected' : ''}" role="option" data-np="${esc(p.np)}" onmousedown="event.preventDefault(); HubPartPicker.select('${esc(id)}', '${esc(p.np)}')"><strong>${esc(p.np)}</strong><span>${esc(p.desc || '')}${oem}</span><em class="part-picker-stock ${stock <= 0 ? 'no-stock' : ''}">${stock} disp.</em></li>`;
+      })
+      .join('');
 
-    const itemsHtml = shown.length
-      ? shown
-          .map((p, idx) => {
-            const isSel = p.np === currentValue;
-            const isHi = idx === highlightedIdx;
-            const oemHtml = p.oem && p.oem !== 'N/A' ? `<span class="hub-sp-oem">OEM: ${esc(p.oem)}</span>` : '';
-            return `
-              <li class="${isHi ? 'is-highlighted' : ''} ${isSel ? 'is-selected' : ''}" data-np="${esc(p.np)}" onmousedown="event.preventDefault(); HubPartPicker.select('${esc(id)}', '${esc(p.np)}')">
-                <div class="hub-sp-main">
-                  <div class="hub-sp-top">
-                    <strong>${esc(p.np)}</strong>
-                    ${oemHtml}
-                  </div>
-                  <div class="hub-sp-desc">${esc(p.desc || '—')}</div>
-                  ${p.cat ? `<small class="hub-sp-cat">${esc(p.cat)}</small>` : ''}
-                </div>
-                <span class="hub-sp-stock">Disp: ${Number(p.existencia || 0).toLocaleString('es-MX')}</span>
-              </li>`;
-          })
-          .join('')
-      : `<li class="hub-sp-empty">No se encontraron números de parte con ese filtro.</li>`;
-
-    el.innerHTML = `
-      <div class="hub-sp-meta">${esc(headerTxt)}</div>
-      <ul class="hub-sp-list">${itemsHtml}</ul>`;
-    el.style.display = 'flex';
+    el.innerHTML =
+      (allMatches.length ? '' : '<li class="part-picker-empty">Sin coincidencias</li>') +
+      itemsHtml +
+      (hidden > 0 ? `<li class="part-picker-empty">Escribe para ver ${hidden} más…</li>` : '');
+    el.style.display = 'block';
   }
 
   function open(id) {
@@ -183,30 +166,12 @@
       : (value || '');
 
     return `
-      <div class="hub-smart-picker ${compact ? 'is-compact' : ''}" data-picker-id="${esc(id)}">
-        <select class="hub-smart-picker-cat" title="Filtrar opcionalmente por categoría" onchange="HubPartPicker.onCatChange('${esc(id)}', this.value)">
+      <div class="part-picker ${cats.length ? 'has-category' : ''}" data-picker-id="${esc(id)}">
+        ${cats.length ? `<select class="part-picker-category" title="Filtrar por categoría (opcional)" onchange="HubPartPicker.onCatChange('${esc(id)}', this.value)">
           <option value="">Todas las categorías</option>
           ${cats.map((c) => `<option value="${esc(c)}" ${st.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-        </select>
-        <div class="hub-smart-picker-input-wrap">
-          <input
-            id="hub-sp-inp-${esc(id)}"
-            type="text"
-            class="hub-smart-picker-input"
-            autocomplete="off"
-            spellcheck="false"
-            data-current="${esc(value || '')}"
-            placeholder="${esc(placeholder || 'Escribe la clave o descripción…')}"
-            value="${esc(displayText)}"
-            onfocus="HubPartPicker.onFocus('${esc(id)}', this)"
-            oninput="HubPartPicker.onInput('${esc(id)}', this.value)"
-            onkeydown="HubPartPicker.onKeyDown(event, '${esc(id)}')"
-            onblur="HubPartPicker.onBlur('${esc(id)}')"
-          >
-          ${value || st.query
-            ? `<button type="button" class="hub-smart-picker-clear" title="Limpiar búsqueda" onmousedown="event.preventDefault(); HubPartPicker.clear('${esc(id)}')">×</button>`
-            : ''}
-        </div>
+        </select>` : ''}
+        <input id="hub-sp-inp-${esc(id)}" type="text" autocomplete="off" spellcheck="false" data-current="${esc(value || '')}" placeholder="${esc(placeholder || 'Escribe la clave o descripción…')}" value="${esc(displayText)}" onfocus="HubPartPicker.onFocus('${esc(id)}', this)" oninput="HubPartPicker.onInput('${esc(id)}', this.value)" onkeydown="HubPartPicker.onKeyDown(event, '${esc(id)}')" onblur="HubPartPicker.onBlur('${esc(id)}')">
       </div>`;
   }
 
@@ -293,7 +258,7 @@
   document.addEventListener('mousedown', (e) => {
     if (!activeId) return;
     if (floatingEl && floatingEl.contains(e.target)) return;
-    if (e.target && e.target.closest && e.target.closest('.hub-smart-picker')) return;
+    if (e.target && e.target.closest && e.target.closest('.part-picker')) return;
     close();
   });
 

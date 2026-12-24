@@ -482,8 +482,97 @@
           </div>`
       : '';
 
+    // Con el switch apagado: la página tal como está en el HUB en línea
+    if (!db.requestedChangesEnabled) {
+      const sel = selectedRow;
+      const btn = (on, label, fn) => `<button type="button" class="filter-button ${on ? 'active' : ''}" onclick="${fn}">${label}</button>`;
+      const li = (label, value) => `<li><strong>${label}:</strong> ${esc(value || '—')}</li>`;
+      const size = (r) => (r.largoCm && r.altoCm ? `${r.largoCm} × ${r.altoCm} cm` : '');
+      const perPage = (list, value, fn) => `<select onchange="${fn}">${list.map((n) => `<option value="${n}" ${value === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+      const pager = (info, page, pages, fn) => `<div class="pagination"><span>${info}</span><div><button type="button" class="secondary-button" ${page <= 1 ? 'disabled' : ''} onclick="${fn}(${page - 1})">Anterior</button> <span>Página ${page} de ${pages}</span> <button type="button" class="secondary-button" ${page >= pages ? 'disabled' : ''} onclick="${fn}(${page + 1})">Siguiente</button></div></div>`;
+      const ocfLine = hubState.hubLineFilter === 'ocf';
+      const detail = !sel ? '' : `<div class="panel">
+        <h2>Detalle fila ${sel.rowNumber}</h2>
+        <div class="detail-grid">
+          <div class="detail-card">
+            <h3>Cabecera</h3>
+            <ul class="detail-list">
+              ${li('ID Omova', sel.idOmova)}${li('Publicación ML', sel.pubMl)}${li('ASIN', sel.asin)}${li('Clasificación', sel.classification)}${li('Transmisión', sel.transmission)}
+              ${sel.isOcf
+                ? li(sel.isOcfResina ? 'Tipo de resina' : 'Tejido', sel.brand) + (sel.isOcfResina ? '' : li('Color', sel.model) + li('Largo × Alto', size(sel)))
+                : li('Marca', sel.brand) + li('Modelo', sel.model) + li('Años', sel.years)}
+              ${li('Final producción', sel.endProduction)}${li('Volumen', sel.volume)}${li('Cilindros', sel.cylinders)}${li('Detalle cilindros', sel.cylDetail)}${li('Precio lista', sel.price)}
+            </ul>
+          </div>
+          <div class="detail-card">
+            <h3>Receta y componentes</h3>
+            <div class="recipe-raw">${esc(sel.recipeRaw || '—')}</div>
+            <table class="inner-table">
+              <thead><tr><th>Slot</th><th>Clave</th><th>Código</th><th>Cantidad</th></tr></thead>
+              <tbody>${(sel.components || []).map((c) => `<tr><td>${esc(c.slot)}</td><td>${esc(c.clave)}</td><td>${esc(c.codigo || '—')}</td><td>${esc(c.cantidad || '—')}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>`;
+      return {
+        scope: 'data-v-51158b52',
+        html: `
+        <div class="omova-page">
+          <div class="toolbar">
+            <div class="title-block"><h1>Omova Hub</h1> <p>Carga, valida, corrobora y confirma recetarios masivos.</p></div>
+            <div class="toolbar-actions">
+              ${(currentImport.issues || []).length ? `<a href="javascript:void(0)" class="secondary-button" onclick="HubViewsHub.downloadIssuesCsv(${currentImport.id})">DESCARGAR ISSUES</a>` : ''}
+              <label class="upload-button"><input type="file" accept=".xlsx" onchange="HubViewsHub.handleFileUpload(this.files[0])"> <span>SUBIR ARCHIVO</span></label>
+            </div>
+          </div>
+          ${hubState.message ? `<div class="message">${esc(hubState.message)}</div>` : ''}
+          <div class="summary-grid">
+            ${[['Total filas', currentImport.totalRows], ['Válidas', currentImport.validRows], ['Inválidas', currentImport.invalidRows], ['Con warning', currentImport.withWarningRows], ['Errores', currentImport.errorsCount], ['Warnings', currentImport.warningsCount], ['Estatus', currentImport.status]]
+              .map(([l, v]) => `<div class="summary-card"><span>${l}</span> <strong>${esc(v)}</strong></div>`).join('')}
+          </div>
+          ${statusBanner.replace('<code>Recetas Omova Hub</code>', '`Recetas Omova Hub`')}
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Corroboración</h2>
+              <div class="table-controls">
+                <div class="filters">${[['all', 'Todas'], ['afz', 'Automotriz (AFZ)'], ['ocf', 'Fibra y Resina (OCF)']].map(([v, l]) => btn(hubState.hubLineFilter === v, l, `HubViewsHub.setHubLineFilter('${v}')`)).join('')}</div>
+                <div class="filters">${[['all', 'Todas'], ['valid', 'Válidas'], ['invalid', 'Inválidas'], ['warning', 'Con warning']].map(([v, l]) => btn(hubState.rowFilter === v, l, `HubViewsHub.setRowFilter('${v}')`)).join('')}</div>
+                <label class="per-page-control">Mostrar ${perPage([25, 50, 100], hubState.rowsPerPage, 'HubViewsHub.setRowsPerPage(this.value)')} filas</label>
+              </div>
+            </div>
+            <table class="data-table">
+              <thead><tr><th>Fila</th><th>ID Omova</th><th>Clasificación</th><th>Transmisión</th><th>${ocfLine ? 'Tejido / Resina' : 'Marca'}</th><th>${ocfLine ? 'Color' : 'Modelo'}</th><th>Precio</th><th>Componentes</th><th>Errores</th><th>Warnings</th><th>Estatus</th></tr></thead>
+              <tbody>${pageRows.map((r) => `<tr class="${sel && sel.rowNumber === r.rowNumber ? 'selected' : ''}" onclick="HubViewsHub.selectRow(${r.rowNumber})">
+                <td>${r.rowNumber}</td><td>${esc(r.idOmova || '—')}</td><td>${esc(r.classification || '—')}</td><td>${esc(r.transmission || '—')}</td><td>${esc(r.brand || '—')}</td>
+                <td>${esc(r.model || '—')}${r.isOcf && size(r) ? `<small class="ocf-size">${size(r)}</small>` : ''}</td>
+                <td>${esc(r.price || '—')}</td><td>${(r.components || []).length}</td><td>${r.errorsCount || 0}</td><td>${r.warningsCount || 0}</td>
+                <td><span class="${r.status === 'OK' ? 'ok' : 'error'}">${r.status === 'OK' ? 'OK' : 'ERROR'}</span></td>
+              </tr>`).join('')}</tbody>
+            </table>
+            ${filteredRows.length ? pager(`Mostrando ${startRow + 1}–${startRow + pageRows.length} de ${filteredRows.length} filas`, hubState.rowsPage, totalRowPages, 'HubViewsHub.setRowsPage') : ''}
+          </div>
+          ${detail}
+          ${(currentImport.issues || []).length ? `<div class="panel">
+            <div class="panel-header"><h2>Issues</h2><div class="filters">${[['all', 'Todos'], ['error', 'Errores'], ['warning', 'Warnings']].map(([v, l]) => btn(hubState.issueFilter === v, l, `HubViewsHub.setIssueFilter('${v}')`)).join('')}</div></div>
+            <table class="data-table">
+              <thead><tr><th>Fila</th><th>Severidad</th><th>Rule</th><th>Campo</th><th>Mensaje</th><th>Valor raw</th></tr></thead>
+              <tbody>${filteredIssues.map((i) => `<tr><td>${i.row || '—'}</td><td><span class="${i.severity === 'warning' ? 'warning' : 'error'}">${esc(String(i.severity).toUpperCase())}</span></td><td>${esc(i.rule || '—')}</td><td>${esc(i.field || '—')}</td><td>${esc(i.message)}</td><td>${esc(i.raw || '—')}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>` : ''}
+          <div class="panel">
+            <div class="panel-header"><h2>Historial de importaciones</h2><label class="per-page-control">Mostrar ${perPage([10, 25, 50, 100], hubState.importsPerPage, 'HubViewsHub.setImportsPerPage(this.value)')} por página</label></div>
+            <table class="data-table">
+              <thead><tr><th>ID</th><th>Archivo</th><th>Estatus</th><th>Válidas</th><th>Inválidas</th><th>Warnings</th><th>Creado</th><th></th></tr></thead>
+              <tbody>${pageImports.map((m) => `<tr><td>${m.id}</td><td>${esc(m.fileName)}</td><td>${esc(m.status)}</td><td>${m.validRows}</td><td>${m.invalidRows}</td><td>${m.withWarningRows || 0}</td><td>${esc(m.createdAt)}</td><td><button type="button" class="link-button" onclick="HubViewsHub.selectImport(${m.id})">Ver</button></td></tr>`).join('')}</tbody>
+            </table>
+            ${imports.length ? pager(`Mostrando ${startImp + 1}–${startImp + pageImports.length} de ${imports.length} importaciones`, hubState.importsPage, totalImpPages, 'HubViewsHub.setImportsPage') : ''}
+          </div>
+        </div>`
+      };
+    }
+
     return {
-      scope: 'data-v-9aff52a8',
+      scope: 'data-v-51158b52',
       html: `
         <div class="omova-page">
           <div class="toolbar">
@@ -981,6 +1070,7 @@
   }
 
   function renderNovaIndex(cfg, baseRoute) {
+    const sortSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="14" viewBox="0 0 8 14" class="ml-2 flex-no-shrink"><path class="fill-60" d="M1.707 4.707a1 1 0 0 1-1.414-1.414l3-3a1 1 0 0 1 1.414 0l3 3a1 1 0 0 1-1.414 1.414L4 2.414z"></path><path class="fill-60" d="M6.293 9.293a1 1 0 0 1 1.414 1.414l-3 3a1 1 0 0 1-1.414 0l-3-3a1 1 0 0 1 1.414-1.414L4 11.586z"></path></svg>';
     const q = hubState.novaQuery.trim().toLowerCase();
     const filtered = cfg.items.filter((it) => !q || it.cells.join(' ').toLowerCase().includes(q));
     const totalPages = Math.max(1, Math.ceil(filtered.length / hubState.novaPerPage));
@@ -990,21 +1080,20 @@
 
     return `
       <div>
-        <div class="flex items-center mb-3">
-          <h1 class="text-90 font-normal text-2xl">${esc(cfg.title)}</h1>
-        </div>
-        <div class="flex mb-6 items-center justify-between flex-wrap" style="gap:0.75rem;">
-          <div class="relative h-9 flex items-center" style="min-width:260px;">
+        <div class="mb-3"></div>
+        <h1 class="mb-3 text-90 font-normal text-2xl">${esc(cfg.title)}</h1>
+        <div class="flex">
+          <div class="relative h-9 flex-no-shrink mb-6">
             ${searchSvg}
             <input id="nova-resource-search" type="search" placeholder="Buscar" value="${esc(hubState.novaQuery)}" class="appearance-none form-search w-search pl-search shadow" oninput="HubViewsHub.setNovaQuery(this.value)">
           </div>
-          <div class="flex items-center">
+          <div class="w-full flex items-center mb-6"><div class="flex-no-shrink ml-auto">
             <a href="#${baseRoute}/new" class="btn btn-default btn-primary no-underline">${esc(cfg.createLabel)}</a>
-          </div>
+          </div></div>
         </div>
 
         <div class="card">
-          ${cfg.key === 'recipes' && cfg.recipeCounts
+          ${HubDB.state.requestedChangesEnabled && cfg.key === 'recipes' && cfg.recipeCounts
             ? `<div class="ocf-nova-filterbar">
                 <div class="ocf-segmented">
                   <button type="button" class="${hubState.novaLineFilter === 'all' ? 'active' : ''}" onclick="HubViewsHub.setNovaLineFilter('all')">Todas (${cfg.recipeCounts.all})</button>
@@ -1026,23 +1115,22 @@
                   : ''}
               </div>`
             : ''}
-          <div class="py-3 flex items-center border-b border-50 px-4">
-            <div class="flex items-center" dusk="select-all-dropdown">
+          <div class="flex items-center py-3 border-b border-50">
+            <div class="flex items-center px-3" dusk="select-all-dropdown">
               <input type="checkbox" class="checkbox mr-2" aria-label="Seleccionar todo">
               ${arrowDownSvg}
             </div>
-            <div class="ml-auto flex items-center" dusk="filter-selector">
-              ${filterSvg}
-              ${arrowDownSvg}
+            <div class="flex items-center ml-auto px-3" dusk="filter-selector">
+              <div class="dropdown-trigger h-dropdown-trigger flex items-center cursor-pointer select-none bg-30 px-3 border-2 border-30 rounded">${filterSvg}${arrowDownSvg}</div>
             </div>
           </div>
 
-          <div class="nova-table-scroll">
-            <table class="table w-full" cellpadding="0" cellspacing="0">
+          <div class="overflow-hidden overflow-x-auto relative">
+            <table class="table w-full table-default" cellpadding="0" cellspacing="0">
               <thead>
                 <tr>
                   <th class="w-16">&nbsp;</th>
-                  ${cfg.columns.map((c) => `<th class="text-left"><span>${esc(c)}</span></th>`).join('')}
+                  ${cfg.columns.map((c) => `<th class="text-left"><span class="cursor-pointer inline-flex items-center">${esc(c)}${sortSvg}</span></th>`).join('')}
                   <th>&nbsp;</th>
                 </tr>
               </thead>
@@ -1052,7 +1140,7 @@
                       .map(
                         (it) => `<tr>
                           <td class="w-16"><input type="checkbox" class="checkbox"></td>
-                          ${it.cells.map((c) => `<td>${c}</td>`).join('')}
+                          ${it.cells.map((raw) => String(raw).replace(/^\s*<strong>([\s\S]*)<\/strong>\s*$/, '$1')).map((c, n) => `<td><div class="text-left">${n === 0 && !/^\s*</.test(String(c)) ? `<a href="#${baseRoute}/${it.id}" class="no-underline dim text-primary font-bold">${c}</a>` : /^\s*</.test(String(c)) ? c : `<span class="whitespace-no-wrap">${c}</span>`}</div></td>`).join('')}
                           <td class="td-fit text-right pr-6 align-middle">
                             <div class="inline-flex items-center">
                               <a href="#${baseRoute}/${it.id}" title="Ver" class="nova-icon-btn mr-2">${eyeSvg}</a>

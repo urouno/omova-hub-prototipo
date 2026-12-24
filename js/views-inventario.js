@@ -22,6 +22,18 @@
   const chevronSvg =
     '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>';
 
+  // Fecha como la muestra el HUB en línea: 24 Dec 2026, 15:43
+  const fmtDate = (v) => {
+    const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/);
+    if (!m) return String(v || '—');
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
+    return `${Number(m[3])} ${mon} ${m[1]}${m[4] ? `, ${m[4]}` : ''}`;
+  };
+  const partDesc = (db, np) => {
+    const p = ((db.derived && db.derived.numerosDeParte) || []).find((x) => x.np === np);
+    return p ? p.desc : '';
+  };
+
   const invState = {
     listadosTab: 'Entidades fiscales',
     editingListingId: null,
@@ -111,30 +123,28 @@
             <option value="customer">Cliente</option>
             <option value="supplier">Proveedor</option>
           </select>
-          <button type="submit" class="upload">Agregar</button>
+          <button type="submit" class="upload">${invState.editingListingId ? 'Guardar cambios' : 'Agregar'}</button>
+          ${invState.editingListingId ? '<button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>' : ''}
         </form>`;
       headers = ['RFC', 'NOMBRE / RAZÓN SOCIAL', 'RELACIÓN', 'ESTADO', ''];
       const relLabel = { own: 'Entidad propia', customer: 'Cliente', supplier: 'Proveedor' };
       rowsHtml = list.length
         ? list
             .map((it) => {
-              const isEdit = invState.editingListingId === it.id;
               return `<tr>
                 <td><strong>${esc(it.rfc)}</strong></td>
-                <td>${isEdit ? `<input id="edit-list-name" value="${esc(it.name)}" style="padding:6px 8px;border:1px solid #93c5fd;border-radius:6px;width:100%;">` : esc(it.name)}</td>
+                <td><span>${esc(it.name)}</span></td>
                 <td><span>${esc(relLabel[it.relationship] || it.relationship)}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  ${isEdit
-                    ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
-                    : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Entidades fiscales', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('fiscalEntities', ${it.id}, 'Entidades fiscales')">Eliminar</button>`}
+                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" onclick="HubDB.actions.toggleListing('Entidades fiscales', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('fiscalEntities', ${it.id}, 'Entidades fiscales')">Eliminar</button>
                 </td>
               </tr>`;
             })
             .join('')
-        : '<tr><td colspan="5" class="empty">Sin entidades fiscales registradas.</td></tr>';
+        : '<tr><td colspan="5" class="empty">Aún no hay registros.</td></tr>';
     } else if (tab === 'Proveedores') {
       const list = d.suppliers || [];
       formHtml = `
@@ -146,88 +156,92 @@
             <option value="Internacional">Internacional</option>
           </select>
           <input name="col4" placeholder="Condiciones">
-          <button type="submit" class="upload">Agregar</button>
+          <button type="submit" class="upload">${invState.editingListingId ? 'Guardar cambios' : 'Agregar'}</button>
+          ${invState.editingListingId ? '<button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>' : ''}
         </form>`;
       headers = ['ID FISCAL', 'PROVEEDOR', 'ORIGEN', 'CONDICIONES', 'ESTADO', ''];
       rowsHtml = list.length
         ? list
             .map((it) => {
-              const isEdit = invState.editingListingId === it.id;
               return `<tr>
                 <td><strong>${esc(it.taxId)}</strong></td>
-                <td>${isEdit ? `<input id="edit-list-name" value="${esc(it.name)}" style="padding:6px 8px;border:1px solid #93c5fd;border-radius:6px;width:100%;">` : esc(it.name)}</td>
-                <td><span class="relationship-badge ${it.origin === 'Internacional' ? 'international' : 'national'}">${esc(it.origin)}</span></td>
-                <td>${esc(it.terms || '—')}</td>
+                <td><span>${esc(it.name)}</span></td>
+                <td><span>${esc(it.origin)}</span></td>
+                <td><span>${esc(it.terms || '—')}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  ${isEdit
-                    ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
-                    : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Proveedores', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('suppliers', ${it.id}, 'Proveedores')">Eliminar</button>`}
+                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" onclick="HubDB.actions.toggleListing('Proveedores', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('suppliers', ${it.id}, 'Proveedores')">Eliminar</button>
                 </td>
               </tr>`;
             })
             .join('')
-        : '<tr><td colspan="6" class="empty">Sin proveedores registrados.</td></tr>';
+        : '<tr><td colspan="6" class="empty">Aún no hay registros.</td></tr>';
     } else if (tab === 'Almacenes') {
       const list = d.warehouses || [];
       formHtml = `
-        <form class="import-number-form" style="grid-template-columns:1fr 2fr auto;" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
+        <form class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="Clave" required>
           <input name="col2" placeholder="Nombre del almacén" required>
-          <button type="submit" class="upload">Agregar</button>
+          <button type="submit" class="upload">${invState.editingListingId ? 'Guardar cambios' : 'Agregar'}</button>
+          ${invState.editingListingId ? '<button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>' : ''}
         </form>`;
       headers = ['CLAVE', 'ALMACÉN', 'ESTADO', ''];
       rowsHtml = list.length
         ? list
             .map((it) => {
-              const isEdit = invState.editingListingId === it.id;
               return `<tr>
                 <td><strong>${esc(it.code)}</strong></td>
-                <td>${isEdit ? `<input id="edit-list-name" value="${esc(it.name)}" style="padding:6px 8px;border:1px solid #93c5fd;border-radius:6px;width:100%;">` : esc(it.name)}</td>
+                <td><span>${esc(it.name)}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  ${isEdit
-                    ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
-                    : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Almacenes', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('warehouses', ${it.id}, 'Almacenes')">Eliminar</button>`}
+                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" onclick="HubDB.actions.toggleListing('Almacenes', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('warehouses', ${it.id}, 'Almacenes')">Eliminar</button>
                 </td>
               </tr>`;
             })
             .join('')
-        : '<tr><td colspan="4" class="empty">Sin almacenes registrados.</td></tr>';
+        : '<tr><td colspan="4" class="empty">Aún no hay registros.</td></tr>';
     } else {
       const list = d.importNumbers || [];
       formHtml = `
-        <form class="import-number-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
+        <form class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="Número de importación" required>
           <input name="col2" placeholder="Pedimento" required>
           <input name="col3" placeholder="Descripción">
-          <button type="submit" class="upload">Agregar</button>
+          <button type="submit" class="upload">${invState.editingListingId ? 'Guardar cambios' : 'Agregar'}</button>
+          ${invState.editingListingId ? '<button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>' : ''}
         </form>`;
       headers = ['NÚMERO DE IMPORTACIÓN', 'PEDIMENTO', 'DESCRIPCIÓN', 'ESTADO', ''];
       rowsHtml = list.length
         ? list
             .map((it) => {
-              const isEdit = invState.editingListingId === it.id;
               return `<tr>
                 <td><strong>${esc(it.number)}</strong></td>
-                <td>${esc(it.pedimento)}</td>
-                <td>${isEdit ? `<input id="edit-list-name" value="${esc(it.description)}" style="padding:6px 8px;border:1px solid #93c5fd;border-radius:6px;width:100%;">` : esc(it.description || '—')}</td>
+                <td><span>${esc(it.pedimento || '—')}</span></td>
+                <td><span>${esc(it.description || '—')}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  ${isEdit
-                    ? `<button type="button" onclick="HubViewsInv.saveEditListing(${it.id})">Guardar</button><button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>`
-                    : `<button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" class="${it.active ? '' : 'reactivate'}" onclick="HubDB.actions.toggleListing('Números de importación', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('importNumbers', ${it.id}, 'Números de importación')">Eliminar</button>`}
+                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" onclick="HubDB.actions.toggleListing('Números de importación', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('importNumbers', ${it.id}, 'Números de importación')">Eliminar</button>
                 </td>
               </tr>`;
             })
             .join('')
-        : '<tr><td colspan="5" class="empty">Sin números de importación registrados.</td></tr>';
+        : '<tr><td colspan="5" class="empty">Aún no hay registros.</td></tr>';
+    }
+
+    // Al editar, los valores aparecen en el formulario de arriba
+    const editKeys = { 'Entidades fiscales': ['fiscalEntities', 'rfc', 'name', 'relationship'], Proveedores: ['suppliers', 'taxId', 'name', 'origin', 'terms'], Almacenes: ['warehouses', 'code', 'name'], 'Números de importación': ['importNumbers', 'number', 'pedimento', 'description'] }[tab];
+    const editing = editKeys && (d[editKeys[0]] || []).find((x) => x.id === invState.editingListingId);
+    if (editing) {
+      editKeys.slice(1).forEach((key, idx) => {
+        const val = esc(editing[key] || '');
+        formHtml = formHtml.replace(`name="col${idx + 1}"`, `name="col${idx + 1}" value="${val}"`).replace(`<option value="${val}">`, `<option value="${val}" selected>`);
+      });
     }
 
     return `
@@ -459,23 +473,23 @@
                         const qtyTxt = m.qty > 0 ? `+${m.qty}` : `${m.qty}`;
                         return `<tr>
                           <td><strong>${esc(m.id)}</strong></td>
-                          <td>${esc(m.date)}</td>
+                          <td>${fmtDate(m.date)}</td>
                           <td><b class="status-badge movement-type ${cls}">${esc(m.type)}</b></td>
-                          <td><strong>${esc(m.np)}</strong></td>
-                          <td><strong>${esc(m.entryNumber)}</strong><small>${esc(m.owner)}</small></td>
+                          <td><strong>${esc(m.np)}</strong><small>${esc(partDesc(db, m.np))}</small></td>
+                          <td>${esc(m.entryNumber)}<small>${esc(m.owner)} · ${esc(String(m.condition || 'Nuevo').toLowerCase())}</small></td>
                           <td>${esc(m.wh)}</td>
                           <td class="${m.qty >= 0 ? 'positive' : 'negative'}">${qtyTxt}</td>
                           <td>${m.balanceBefore} → <b>${m.balanceAfter}</b></td>
                           <td>${esc(m.origin)}</td>
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openMovDetail('${esc(m.id)}')">Detalle</button>
-                            <button type="button" onclick="HubViewsInv.openTrace('${esc(m.entryNumber)}')">Trazabilidad</button>
+                            ${m.entryNumber ? `<button type="button" onclick="HubViewsInv.openTrace('${esc(m.entryNumber)}')">Trazabilidad</button>` : ''}
                             ${reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
                           </td>
                         </tr>`;
                       })
                       .join('')
-                  : '<tr><td colspan="10" class="empty">Sin movimientos registrados.</td></tr>'}
+                  : '<tr><td colspan="10" class="empty">Aún no hay movimientos.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -558,25 +572,11 @@
           </div>
         </header>
 
-        <section class="catalog-card initial-import-card" style="margin-bottom:18px;">
-          <form class="catalog-controls" style="flex-wrap:wrap;" onsubmit="event.preventDefault(); HubViewsInv.validateInitialFile(this);">
-            <label style="display:grid;gap:5px;font-size:12px;font-weight:700;color:#60718a;">Archivo
-              <select name="type">
-                <option value="Releases · Hoja 6 (Base inicial)">Releases · Hoja 6 (Base inicial)</option>
-                <option value="Números de parte">Números de parte</option>
-                <option value="Recetario">Recetario</option>
-                <option value="Existencias iniciales">Existencias iniciales</option>
-              </select>
-            </label>
-            <label style="display:grid;gap:5px;font-size:12px;font-weight:700;color:#60718a;">Archivo XLSX
-              <input name="file" type="file" accept=".xlsx,.csv" required style="padding:7px;border:1px solid #dbe3ec;border-radius:8px;background:#fff;">
-            </label>
-            <button type="submit" class="upload">Validar archivo</button>
-          </form>
-          <p class="hint">Esta etapa solo lee, detecta encabezados y muestra una vista previa. No importa datos.</p>
+        <section class="catalog-card initial-import-card">
+          <form onsubmit="event.preventDefault(); HubViewsInv.validateInitialFile(this);"><label>Archivo<select name="type"><option value="Releases · Hoja 6 (Base inicial)">Releases · Hoja 6 (Base inicial)</option><option value="Números de parte">Números de parte</option><option value="Recetario">Recetario</option><option value="Existencias iniciales">Existencias iniciales</option></select></label><label>Archivo XLSX<input name="file" type="file" accept=".xlsx" required></label><button type="submit" class="upload">Validar archivo</button></form>
+          <p class="hint">Esta etapa solo lee, detecta encabezados y muestra una vista previa. No importa datos. Puedes volver a subir el archivo actualizado: las filas que ya se cargaron se omiten y solo entra lo nuevo.</p>
           ${db.requestedChangesEnabled ? `<p class="hint">Existencias iniciales siempre se capturan en unidad base (cm², g, pza): no aplica la conversión de compra.</p>` : ''}
         </section>
-
         ${previewHtml}
 
         <section class="catalog-card">
@@ -589,9 +589,10 @@
                     (f) => `<tr>
                       <td><strong>${esc(f.fileName)}</strong></td>
                       <td>${esc(f.type)}</td>
-                      <td><span class="status-badge movement-type">${esc(f.status)}</span></td>
+                      <td>${esc(f.status)}</td>
                       <td>${f.rows}</td>
-                      <td>${esc(f.date)}</td>
+                      <td>${esc(String(f.date || '').replace(' ', 'T'))}${f.date ? ':00-06:00' : ''}</td>
+                      <td></td>
                     </tr>`
                   )
                   .join('')}
@@ -606,7 +607,7 @@
   // 5. ÓRDENES Y RELEASES (/inventario/ordenes-de-compra)
   // =========================================================================
   function renderOrdenes(db) {
-    const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
+    const reqEnabled = true; const showPendingChanges = !!db.requestedChangesEnabled;
     const orders = (db.derived && db.derived.ordenes) || [];
     const releases = (db.derived && db.derived.releases) || [];
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
@@ -648,93 +649,56 @@
             const monto = o.lines.reduce((a, l) => a + l.authorized * l.costMxn, 0);
             const pending = o.lines.reduce((a, l) => a + Math.max(0, l.authorized - l.ordered - l.closedShort), 0);
             const isExp = !!invState.expandedOrders[o.id];
-            const statusCls = o.status === 'ABIERTA' ? 'preauthorized' : o.status === 'PARCIAL' ? 'partial' : 'consumed';
-
+            
+            const toRequest = pending;
+            const dash = (n) => (n ? n : '—');
             const detailRow = isExp
-              ? `<tr class="entry-row"><td colspan="10" style="padding:16px 24px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;">
-                    <strong style="font-size:12px;color:#475569;text-transform:uppercase;">Partidas de la orden (${o.lines.length})</strong>
-                    ${reqEnabled
-                      ? ''
+              ? `<tr class="entry-row"><td colspan="10"><div class="purchase-order-form"><div class="lines full"><table>
+                  <thead><tr><th>Partida</th><th class="num">Autorizadas</th><th class="num">Costo neto</th><th class="num">Importe</th><th class="num">Pedidas</th><th class="num">Por pedir</th><th class="num">Faltante cerrado</th></tr></thead>
+                  <tbody>${o.lines.map((l) => `<tr><td><strong>${esc(l.np)}</strong></td><td class="num">${l.authorized}</td><td class="num">${l.costMxn ? money(l.costMxn) : '—'}</td><td class="num">${l.costMxn ? money(l.authorized * l.costMxn) : '—'}</td><td class="num">${l.ordered}</td><td class="num">${Math.max(0, l.authorized - l.ordered - l.closedShort)}</td><td class="num">${dash(l.closedShort)}</td></tr>`).join('')}</tbody>
+                </table></div></div>
+                ${o.notes ? `<div><strong>Notas:</strong> ${esc(o.notes)}</div>` : ''}
+                ${o.closedReason ? `<div class="closed-order-note"><strong>Cerrada</strong>${o.closedAt ? ` el ${fmtDate(o.closedAt)}` : ''}: ${esc(o.closedReason)}</div>` : ''}
+                ${oRels
+                  .map((r) => `<div><strong>Release ${esc(r.number)}</strong> · ${esc(r.supplier || 'Sin proveedor')} · ${r.stage === 'complete' ? 'COMPLETO' : r.stage === 'to_ingress' ? 'POR INGRESAR' : 'POR RECIBIR'} · pedidas ${r.lines.reduce((a, x) => a + x.ordered, 0).toLocaleString('es-MX')} · ingresadas ${r.lines.reduce((a, x) => a + x.ingressed, 0).toLocaleString('es-MX')}
+                    ${!r.arrivedAt && r.lines.every((x) => x.ingressed === 0) ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
+                    ${showPendingChanges && !r.pendingAdjust && r.lines.some((x) => x.ordered > x.ingressed) ? `<button type="button" class="hub-btn-sm" onclick="HubViewsInv.openAdjustModal(${r.id})">− Ajustar</button>` : ''}
+                    ${showPendingChanges && r.pendingAdjust
+                      ? `<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;color:#9a3412;"><strong>Ajuste por confirmar:</strong> ${r.pendingAdjust.lines.map((l) => `${esc(l.np)} −${l.qty}`).join(', ')} · ${esc(r.pendingAdjust.reason)} · solicitó ${esc(r.pendingAdjust.by)} <button type="button" class="hub-btn-sm primary" style="margin-left:8px;" onclick="HubViewsInv.openResolveAdjustModal(${r.id})">Revisar</button></div>`
                       : ''}
-                  </div>
-                  <div class="table-wrap" style="margin-bottom:10px;">
-                    <table style="min-width:600px;">
-                      <thead><tr><th>Partida</th><th>Autorizadas</th><th>Costo neto</th><th>Importe</th><th>Pedidas</th><th>Por pedir</th><th>Faltante cerrado</th></tr></thead>
-                      <tbody>
-                        ${o.lines
-                          .map(
-                            (l) => `<tr>
-                              <td><strong>${esc(l.np)}</strong></td>
-                              <td>${l.authorized}</td>
-                              <td>${money(l.costMxn)}</td>
-                              <td>${money(l.authorized * l.costMxn)}</td>
-                              <td>${l.ordered}</td>
-                              <td>${Math.max(0, l.authorized - l.ordered - l.closedShort)}</td>
-                              <td>${l.closedShort}</td>
-                            </tr>`
-                          )
-                          .join('')}
-                      </tbody>
-                    </table>
-                  </div>
-                  ${o.notes ? `<p style="margin:6px 0;"><strong>Notas:</strong> ${esc(o.notes)}</p>` : ''}
-                  ${o.closedReason ? `<p style="margin:6px 0;color:#b45309;"><strong>Motivo de cierre:</strong> ${esc(o.closedReason)}</p>` : ''}
-                  <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;">
-                    ${oRels.length
-                      ? oRels
-                          .map(
-                            (r) => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                              <span><strong>Release ${esc(r.number)}</strong> · ${esc(r.supplier)} · ${esc(r.stage === 'complete' ? 'COMPLETO' : r.stage === 'to_ingress' ? 'POR INGRESAR' : 'POR RECIBIR')} · pedidas ${r.lines.reduce((a, x) => a + x.ordered, 0)} · ingresadas ${r.lines.reduce((a, x) => a + x.ingressed, 0)}</span>
-                              ${!r.arrivedAt && r.lines.every((x) => x.ingressed === 0) ? `<button type="button" class="delete-record" style="padding:2px 7px;font-size:11px;border:1px solid #f1c4c4;border-radius:6px;background:#fff;" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
-                              ${pending && !r.pendingAdjust && r.lines.some((x) => x.ordered > x.ingressed) ? `<button type="button" class="hub-btn-sm" onclick="HubViewsInv.openAdjustModal(${r.id})">− Ajustar</button>` : ''}
-                              ${pending && r.pendingAdjust
-                                ? `<span style="flex-basis:100%;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;color:#9a3412;">
-                                    <strong>Ajuste por confirmar:</strong> ${r.pendingAdjust.lines.map((l) => `${esc(l.np)} −${l.qty}`).join(', ')} · ${esc(r.pendingAdjust.reason)} · solicitó ${esc(r.pendingAdjust.by)}
-                                    <button type="button" class="hub-btn-sm primary" style="margin-left:8px;" onclick="HubViewsInv.openResolveAdjustModal(${r.id})">Revisar</button>
-                                  </span>`
-                                : ''}
-                              ${pending && (r.adjustments || []).length
-                                ? `<span style="flex-basis:100%;font-size:12px;color:#64748b;">${r.adjustments.map((a) => `Ajuste ${a.status === 'CONFIRMADO' ? 'confirmado' : 'rechazado'}: ${a.lines.map((l) => `${esc(l.np)} −${l.qty}`).join(', ')} · solicitó ${esc(a.by)} · ${a.status === 'CONFIRMADO' ? 'confirmó' : 'rechazó'} ${esc(a.resolvedBy)} · ${esc(a.resolvedAt)}`).join('<br>')}</span>`
-                                : ''}
-                            </div>`
-                          )
-                          .join('')
-                      : '<span style="color:#64748b;font-size:12px;">Sin releases generados aún.</span>'}
-                  </div>
+                    ${showPendingChanges && (r.adjustments || []).length
+                      ? `<div style="font-size:12px;color:#64748b;">${r.adjustments.map((a) => `Ajuste ${a.status === 'CONFIRMADO' ? 'confirmado' : 'rechazado'}: ${a.lines.map((l) => `${esc(l.np)} −${l.qty}`).join(', ')} · solicitó ${esc(a.by)} · ${a.status === 'CONFIRMADO' ? 'confirmó' : 'rechazó'} ${esc(a.resolvedBy)} · ${esc(a.resolvedAt)}`).join('<br>')}</div>`
+                      : ''}
+                  </div>`)
+                  .join('')}
                 </td></tr>`
               : '';
-
             return `<tr>
               <td>
                 <strong class="order-number">${esc(o.oc)}</strong>
                 <small>${o.op ? esc(o.op) : 'Sin orden de pago'}</small>
-                ${!o.op
-                  ? `<span class="add-number">
-                      ${!o.op ? `<button type="button" onclick="HubDB.actions.assignOrderNumber(${o.id}, 'op')">＋ OP</button>` : ''}
-                    </span>`
-                  : ''}
+                ${!o.op && o.status !== 'CERRADA' ? `<span class="add-number"><button type="button" onclick="HubDB.actions.assignOrderNumber(${o.id}, 'op')">＋ OP</button></span>` : ''}
               </td>
               <td>${esc(o.supplier)}</td>
               <td>${esc(o.owner)}</td>
-              <td>${o.lines.slice(0, 5).map((l) => `<div>${esc(l.np)}</div>`).join('')}${o.lines.length > 5 ? `<small style="color:#64748b;font-weight:700;">+${o.lines.length - 5} partidas más</small>` : ''}</td>
-              <td class="numeric">${auth}</td>
-              <td class="numeric">${ped}</td>
-              <td class="numeric">${ing}</td>
-              <td class="numeric">${money(monto)}</td>
-              <td><span class="purchase-order-status ${statusCls}">${esc(o.status)}</span>${pending && oRels.some((r) => r.pendingAdjust) ? '<small style="display:block;color:#c2410c;font-weight:700;">Ajuste por confirmar</small>' : ''}</td>
+              <td>${[...new Set(o.lines.map((l) => l.np))].map((np) => `<div>${esc(np)}</div>`).join('')}</td>
+              <td>${auth.toLocaleString('es-MX')}</td>
+              <td>${ped.toLocaleString('es-MX')}</td>
+              <td>${ing.toLocaleString('es-MX')}</td>
+              <td>${monto ? money(monto) : 'Sin costo'}</td>
+              <td><span class="purchase-order-status">${esc(o.status)}</span>${showPendingChanges && oRels.some((r) => r.pendingAdjust) ? '<small style="display:block;color:#c2410c;font-weight:700;">Ajuste por confirmar</small>' : ''}</td>
               <td class="row-actions">
                 <button type="button" onclick="HubViewsInv.toggleOrderDetail(${o.id})">${isExp ? 'Cerrar' : 'Detalle'}</button>
+                ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openNewReleaseModal(${o.id})">Release</button>` : ''}
                 ${o.status !== 'CERRADA' ? `<button type="button" title="Agregar partidas sin editar las anteriores" onclick="HubViewsInv.openAmendModal(${o.id})">＋ Ampliar</button>` : ''}
-                ${reqEnabled ? `<button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>` : ''}
-                ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openNewReleaseModal(${o.id})">Nuevo release</button>` : ''}
-                ${pending > 0 && o.status !== 'CERRADA' && o.status !== 'CONSUMIDA' ? `<button type="button" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
+                <button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>
+                ${o.status !== 'CERRADA' && o.status !== 'CONSUMIDA' ? `<button type="button" title="Lo que falta ya no llegará" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
                 <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('orders', ${o.id})">Eliminar</button>
               </td>
             </tr>${detailRow}`;
           })
           .join('')
-      : '<tr><td colspan="10" class="empty">Sin órdenes registradas con los filtros actuales.</td></tr>';
+      : `<tr><td colspan="10" class="empty">${orders.length ? 'No hay órdenes con esta búsqueda o filtros.' : 'Aún no hay órdenes.'}</td></tr>`;
 
     return `
       <main class="inventory-page">
@@ -836,16 +800,16 @@
       return mStage && mOwner && mQuery;
     });
 
-    const useIngPagination = !isReception;
+    const useIngPagination = !isReception || filtered.length > (invState.ingressPerPage || 25);
     const ingPerPage = invState.ingressPerPage || 25;
     const ingTotalPages = Math.max(1, Math.ceil(filtered.length / ingPerPage));
     if (invState.ingressPage > ingTotalPages) invState.ingressPage = ingTotalPages;
     const ingStart = useIngPagination ? (invState.ingressPage - 1) * ingPerPage : 0;
     const pageReleases = useIngPagination ? filtered.slice(ingStart, ingStart + ingPerPage) : filtered;
 
-    const stageLabels = { to_receive: 'POR RECIBIR', to_ingress: 'POR INGRESAR', complete: 'COMPLETO' };
-    const stageCls = { to_receive: 'abierto', to_ingress: 'parcial', complete: 'completo' };
+    const stageLabels = { to_receive: 'Por recibir', to_ingress: 'Por ingresar', complete: 'Completo' };
 
+    const condLabel = (c) => c || 'Nuevo';
     const rowsHtml = pageReleases.length
       ? pageReleases
           .map((r) => {
@@ -853,87 +817,42 @@
             const ing = r.lines.reduce((a, l) => a + l.ingressed, 0);
             const pend = Math.max(0, ped - ing);
             const relEntries = entries.filter((e) => e.releaseNumber === r.number);
-            const isExp = !!invState.expandedReleases[r.id];
-
-            const subRows = isExp
-              ? `${r.arrivedAt
-                  ? `<tr class="entry-row">
-                      <td colspan="9">
-                        <strong>Recepción</strong> · ${esc(r.arrivedAt)} · Almacén ${esc(r.warehouse)} · ${r.pedimento ? `Pedimento ${esc(r.pedimento)}` : `Folio ${esc(r.invoiceFolio || 'N/A')}`}
-                        ${r.closedWithShortage ? '<span class="amended-tag">Cerrado con faltante</span>' : ''}
-                      </td>
-                    </tr>`
-                  : `<tr class="entry-row">
-                      <td colspan="9">
-                        <strong>Release por recibir</strong> · Orden ${esc(r.oc)} · ${r.importNumber ? `Importación ${esc(r.importNumber)}` : 'Compra nacional'} ${r.pedimento ? `· Pedimento ${esc(r.pedimento)}` : ''} · Fecha confirmada ${esc(r.confirmedAt || '—')}
-                      </td>
-                    </tr>`}
-                ${!relEntries.length && r.lines.length
-                  ? `<tr class="entry-row"><td colspan="9" style="padding:10px 24px;">
-                      <table class="nested-table">
-                        <thead><tr><th>Partida</th><th>Pedidas</th><th>Ingresadas</th><th>Pendientes</th><th>Costo neto MXN</th></tr></thead>
-                        <tbody>
-                          ${r.lines.map((l) => `<tr>
-                            <td><strong>${esc(l.np)}</strong></td>
-                            <td class="numeric">${l.ordered}</td>
-                            <td class="numeric">${l.ingressed}</td>
-                            <td class="numeric">${Math.max(0, l.ordered - l.ingressed)}</td>
-                            <td class="numeric">${money(l.costMxn)}</td>
-                          </tr>`).join('')}
-                        </tbody>
-                      </table>
-                    </td></tr>`
-                  : ''}
-                ${relEntries
-                  .map(
-                    (e) => `<tr class="entry-row">
-                      <td><strong>${esc(e.entryNumber)}</strong></td>
-                      <td>${esc(e.oc)} · ${esc(e.owner)}</td>
-                      <td>${esc(e.supplier)}</td>
-                      <td>${esc(e.np)} (${esc(e.condition)})</td>
-                      <td class="numeric">${e.qtyInitial}</td>
-                      <td class="numeric">${e.status === 'CANCELADA' ? 'CANCELADA' : `Disponible ${e.stock.AZ + e.stock.FULL + e.stock.DEV}`}</td>
-                      <td class="numeric">${money(e.costMxn)}</td>
-                      <td><span class="purchase-order-status ${e.status === 'CANCELADA' ? 'consumed' : 'completo'}">${e.status === 'CANCELADA' ? 'CANCELADA' : 'INGRESADA'}</span></td>
-                      <td class="row-actions">
-                        ${e.status === 'CANCELADA'
-                          ? (reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.purgeEntry(${e.id}, '${esc(e.entryNumber)}')">Eliminar</button>` : '')
-                          : `<button type="button" onclick="HubViewsInv.openEditEntryModal(${e.id})">Editar</button>
-                             <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('entries', ${e.id})">Eliminar</button>`}
-                      </td>
-                    </tr>`
-                  )
-                  .join('')}`
+            const recRow = r.arrivedAt
+              ? `<tr class="entry-row"><td>Recepción</td><td colspan="8">${esc(r.arrivedAt)} · ${esc(r.warehouse)} · ${r.pedimento ? `Pedimento ${esc(r.pedimento)}` : r.invoiceFolio ? `Folio ${esc(r.invoiceFolio)}` : 'Sin folio'}</td></tr>`
               : '';
-
-            return `<tr class="release-row ${isExp ? 'is-expanded' : ''}">
-              <td>
-                <b>${esc(r.number)}</b>
-                <small>${esc(String(r.orderedAt || r.date || r.createdAt || r.arrivedAt || '').slice(0, 10))}</small>
-              </td>
+            const entryRows = relEntries
+              .map((e) => `<tr class="entry-row">
+                  <td>${esc(e.entryNumber)}</td>
+                  <td colspan="2">${esc(e.np)} · ${esc(r.warehouse || 'AZ')} · ${esc(condLabel(e.condition))}</td>
+                  <td>${esc(e.receivedAt)}</td>
+                  <td>${e.qtyInitial.toLocaleString('es-MX')}</td>
+                  <td>${money(e.costMxn)}</td>
+                  <td colspan="2">${e.status === 'CANCELADA' ? 'CANCELADA' : `Disponible ${(e.stock.AZ + e.stock.FULL + e.stock.DEV).toLocaleString('es-MX')}`}</td>
+                  <td class="row-actions">
+                    ${e.status !== 'CANCELADA' ? `<button type="button" onclick="HubViewsInv.openEditEntryModal(${e.id})">Editar</button>` : ''}
+                    <button type="button" class="delete-record" onclick="HubViewsInv.${e.status === 'CANCELADA' ? `purgeEntry(${e.id}, '${esc(e.entryNumber)}')` : `confirmRemove('entries', ${e.id})`}">Eliminar</button>
+                  </td>
+                </tr>`)
+              .join('');
+            return `<tr>
+              <td><b>${esc(r.number)}</b><small>${esc(String(r.confirmedAt || r.orderedAt || r.date || r.arrivedAt || '').slice(0, 10))}</small></td>
               <td>${esc(r.oc)} · ${esc(r.owner)}</td>
-              <td>${esc(r.supplier)}</td>
-              <td>${r.lines.slice(0, 5).map((l) => `<div>${esc(l.np)}</div>`).join('')}${r.lines.length > 5 ? `<small style="color:#64748b;font-weight:700;">+${r.lines.length - 5} partidas más</small>` : ''}</td>
-              <td class="numeric">${ped}</td>
-              <td class="numeric">${ing}</td>
-              <td class="numeric">${pend}</td>
-              <td><span class="purchase-order-status ${stageCls[r.stage] || 'abierto'}">${stageLabels[r.stage] || esc(r.stage)}</span></td>
+              <td>${esc(r.supplier || '—')}${r.importNumber ? `<small>Importación ${esc(r.importNumber)}</small>` : ''}</td>
+              <td>${r.lines.map((l) => `<div>${esc(l.np)}</div>`).join('')}</td>
+              <td>${ped.toLocaleString('es-MX')}</td>
+              <td>${ing.toLocaleString('es-MX')}</td>
+              <td>${pend.toLocaleString('es-MX')}</td>
+              <td><span class="purchase-order-status">${stageLabels[r.stage] || esc(r.stage)}</span></td>
               <td class="row-actions">
-                ${isReception && r.stage === 'to_receive'
-                  ? `<button type="button" class="upload confirm" onclick="HubViewsInv.openReceiveModal(${r.id})">Recibir</button>`
-                  : !isReception && r.stage === 'to_ingress'
-                  ? `<button type="button" class="upload confirm" onclick="HubViewsInv.openIngressModal(${r.id})">Ingresar</button>`
-                  : `<button type="button" onclick="HubViewsInv.toggleRelease(${r.id})">${isExp ? 'Ocultar' : 'Ver detalle'}</button>`}
-                ${r.arrivedAt && !relEntries.some((e) => e.status !== 'CANCELADA')
-                  ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('receptions', ${r.id})">Quitar recepción</button>`
-                  : !r.arrivedAt && !relEntries.length
-                  ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>`
-                  : ''}
+                ${r.stage === 'to_receive' ? `<button type="button" onclick="HubViewsInv.openReceiveModal(${r.id})">Recibir</button>` : ''}
+                ${r.stage === 'to_ingress' ? `<button type="button" onclick="HubViewsInv.openIngressModal(${r.id})">Ingresar</button>` : ''}
+                ${r.arrivedAt && !relEntries.length ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('receptions', ${r.id})">Quitar recepción</button>` : ''}
+                ${!r.arrivedAt && !relEntries.length ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
               </td>
-            </tr>${subRows}`;
+            </tr>${recRow}${entryRows}`;
           })
           .join('')
-      : `<tr><td colspan="9" class="empty">Sin releases en esta etapa.</td></tr>`;
+      : `<tr><td colspan="9" class="empty">${iq ? 'No hay releases con esta búsqueda.' : 'No hay releases en esta etapa.'}</td></tr>`;
 
     return `
       <main class="inventory-page ingress-page">
@@ -1051,10 +970,10 @@
                           (e) => `<tr>
                             <td><strong>${esc(e.entryNumber)}</strong>${e.isFirstFifo ? '<span class="next-entry-badge">Primera para tomar</span>' : ''}</td>
                             <td>${esc(e.receivedAt)}</td>
-                            <td>AZ: <b>${ocf ? ocf.formatNumberSmart(e.stock.AZ) : e.stock.AZ} ${esc(uShort)}</b> · FULL: <b>${ocf ? ocf.formatNumberSmart(e.stock.FULL) : e.stock.FULL} ${esc(uShort)}</b> · DEV: <b>${ocf ? ocf.formatNumberSmart(e.stock.DEV) : e.stock.DEV} ${esc(uShort)}</b></td>
+                            <td>${['AZ', 'FULL', 'DEV'].filter((c) => e.stock[c] > 0).map((c) => `${c} ${ocf ? ocf.formatNumberSmart(e.stock[c]) : e.stock[c]}`).join(' · ')}</td>
                             <td>${esc(e.condition)}</td>
                             <td>${esc(e.supplier)}</td>
-                            <td class="numeric"><strong>${ocf ? ocf.formatNumberSmart(e.total) : e.total} ${esc(uShort)}</strong></td>
+                            <td>${ocf ? ocf.formatNumberSmart(e.total) : e.total}</td>
                             <td><button type="button" onclick="HubViewsInv.openTrace('${esc(e.entryNumber)}')">Trazabilidad</button></td>
                           </tr>`
                         )
@@ -1075,7 +994,7 @@
             </tr>${subRows}`;
           })
           .join('')
-      : '<tr><td colspan="7" class="empty">Sin existencias para los filtros seleccionados.</td></tr>';
+      : '<tr><td colspan="7" class="empty">No hay existencias para este filtro.</td></tr>';
 
     return `
       <main class="inventory-page stock-page">
@@ -1169,13 +1088,13 @@
           .map(
             (t) => `<tr class="${t.cancelled ? 'is-cancelled' : ''}">
               <td><strong>${esc(t.code)}</strong>${t.cancelled ? '<small>CANCELADO</small>' : ''}</td>
-              <td>${esc(t.date)}</td>
-              <td><strong>${esc(t.np)}</strong></td>
+              <td>${fmtDate(t.date)}</td>
+              <td><strong>${esc(t.np)}</strong><small>${esc(partDesc(db, t.np))}</small></td>
               <td>${esc(t.from)} → ${esc(t.to)}</td>
-              <td class="numeric"><strong>${t.qty}</strong></td>
+              <td>${t.qty.toLocaleString('es-MX')}</td>
               <td>${esc(t.entriesText)}</td>
               <td>${esc(t.reason)}</td>
-              <td>${esc(t.user)}</td>
+              <td>${esc(t.user || '—')}</td>
               <td class="row-actions">
                 ${t.cancelled ? '' : `<button type="button" class="delete-record" onclick="HubViewsInv.cancelTransfer(${t.id}, '${esc(t.code)}', '${esc(t.from)}')">Cancelar</button>`}
                 ${reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
@@ -1183,7 +1102,7 @@
             </tr>`
           )
           .join('')
-      : '<tr><td colspan="9" class="empty">Sin traslados registrados.</td></tr>';
+      : '<tr><td colspan="9" class="empty">Aún no hay traslados.</td></tr>';
 
     return `
       <main class="inventory-page">
@@ -1323,12 +1242,8 @@
               <h2>Validación de archivo</h2>
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
-            <div style="padding:18px 22px;">
-              <p style="margin:0 0 10px 0;"><strong>${esc(fileName)}</strong>: ${rows.length} fila(s) listas para importar.</p>
-              <ul style="margin:0;padding-left:18px;max-height:220px;overflow:auto;font-size:13px;color:#334155;">
-                ${rows.slice(0, 20).map((r) => `<li><strong>${esc(r.np)}</strong> · ${esc(r.desc)}</li>`).join('')}
-              </ul>
-            </div>
+            <p>${rows.length} fila(s) listas para importar.</p>
+            <ul>${rows.slice(0, 20).map((r) => `<li>${esc(r.np)} · ${(d.numerosDeParte || []).some((x) => x.np === r.np) ? 'actualizar' : 'crear'}</li>`).join('')}</ul>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
               <button type="button" class="upload" onclick="HubViewsInv.confirmPartsImport()">Confirmar importación</button>
@@ -1350,13 +1265,12 @@
               <label>Parte<strong>${esc(m.np)}</strong></label>
               <label>Entrada<strong>${esc(m.entryNumber)}</strong></label>
               <label>Propietario<strong>${esc(m.owner)}</strong></label>
-              <label>Condición<strong>${esc(m.condition || 'Nuevo')}</strong></label>
+              <label>Condición<strong>${esc(String(m.condition || 'Nuevo').toLowerCase())}</strong></label>
               <label>Origen<strong>${esc(m.origin)}</strong></label>
               <label>Proveedor<strong>${esc(m.supplier || '—')}</strong></label>
-              <label class="full">Motivo<strong>${esc(m.reason || '—')}</strong></label>
+              <label>Motivo<strong>${esc(m.reason || '—')}</strong></label>
               <label>Usuario<strong>${esc(m.user || 'GOD')}</strong></label>
             </div>
-            <footer><button type="button" onclick="HubViewsInv.closeModal()">Cerrar</button></footer>
           </section>
         </div>`;
     }
@@ -1376,26 +1290,26 @@
             </header>
             <div class="trace-body">
               <ol class="trace-chain">
-                <li><span>Orden</span><strong>${esc(entry.oc)}</strong><small>${esc(entry.owner)}</small></li>
-                <li><span>Release</span><strong>${esc(entry.releaseNumber)}</strong><small>${esc(rel.confirmedAt || entry.receivedAt)}</small></li>
-                <li><span>Recepción</span><strong>${esc(entry.pedimento || 'N/A')}</strong><small>${esc(entry.supplier)}</small></li>
-                <li><span>Entrada</span><strong>${esc(entry.entryNumber)}</strong><small>${entry.qtyInitial} pzs · ${money(entry.costMxn)}</small></li>
-                <li><span>Salidas</span><strong>${salesCount} pzs vendidas</strong><small>Disp: ${entry.stock.AZ + entry.stock.FULL + entry.stock.DEV}</small></li>
-              </ol>
-              <div class="table-wrap">
+                  <li><span>Orden</span><strong>${esc(entry.oc)}</strong><small>${esc(entry.owner)} · costo ${money(entry.costMxn)}</small></li>
+                  <li><span>Release</span><strong>${esc(entry.releaseNumber)}</strong><small>${esc(entry.supplier || 'Sin proveedor')}${rel.importNumber ? ` · Imp. ${esc(rel.importNumber)}` : ''}</small><small>Confirmado ${esc(rel.confirmedAt || entry.receivedAt)}</small></li>
+                  <li><span>Recepción</span><strong>${esc(rel.arrivedAt || entry.receivedAt)} · ${esc(rel.warehouse || 'AZ')}</strong><small>${rel.pedimento ? `Pedimento ${esc(rel.pedimento)}` : rel.invoiceFolio ? `Folio ${esc(rel.invoiceFolio)}` : 'Sin folio'}</small></li>
+                  <li><span>Entrada</span><strong>${esc(entry.entryNumber)} · ${esc(entry.np)}</strong><small>${entry.qtyInitial.toLocaleString('es-MX')} pz · disponible ${(entry.stock.AZ + entry.stock.FULL + entry.stock.DEV).toLocaleString('es-MX')} · ${esc(entry.condition || 'Nuevo')}</small><small>Costo ${money(entry.costMxn)} · ${['AZ', 'FULL', 'DEV'].filter((c) => entry.stock[c] > 0).map((c) => `${c} ${entry.stock[c]}`).join(' · ')}</small></li>
+                  <li><span>Salidas</span><strong>${salesCount.toLocaleString('es-MX')} vendidas</strong></li>
+                </ol>
+                <div class="table-wrap">
                 <table>
                   <thead><tr><th>MOVIMIENTO</th><th>FECHA</th><th>TIPO</th><th>ALMACÉN</th><th>CANTIDAD</th><th>REFERENCIA</th><th>USUARIO</th></tr></thead>
                   <tbody>
                     ${movs
                       .map(
                         (m) => `<tr>
-                          <td><strong>${esc(m.id)}</strong></td>
-                          <td>${esc(m.date)}</td>
-                          <td><b class="status-badge movement-type">${esc(m.type)}</b></td>
+                          <td>${esc(m.id)}</td>
+                          <td>${fmtDate(m.date)}</td>
+                          <td>${esc(m.type)}</td>
                           <td>${esc(m.wh)}</td>
                           <td class="${m.qty >= 0 ? 'positive' : 'negative'}">${m.qty > 0 ? `+${m.qty}` : m.qty}</td>
                           <td>${esc(m.origin)}</td>
-                          <td>${esc(m.user)}</td>
+                          <td>${esc(m.user || '—')}</td>
                         </tr>`
                       )
                       .join('')}
@@ -1403,7 +1317,6 @@
                 </table>
               </div>
             </div>
-            <footer><button type="button" onclick="HubViewsInv.closeModal()">Cerrar</button></footer>
           </section>
         </div>`;
     }
@@ -1433,6 +1346,7 @@
               </label>
               <label>Propietario *
                 <select name="owner" required>
+                    <option value="">Selecciona…</option>
                   ${owners.map((o) => `<option value="${esc(o.rfc)}">${esc(o.rfc)} · ${esc(o.name)}</option>`).join('')}
                 </select>
               </label>
@@ -1451,7 +1365,7 @@
                             });
                           }
                           return `<tr>
-                          <td>
+                          <td class="part-cell">
                             ${true && global.HubPartPicker
                               ? HubPartPicker.render({ id: `ord-line-${i}`, value: l.np, compact: true })
                               : `<select onchange="HubViewsInv.updateTempLine(${i}, 'np', this.value)">
@@ -1461,7 +1375,7 @@
                           <td><input type="number" min="1" value="${l.authorized}" oninput="HubViewsInv.updateTempLine(${i}, 'authorized', this.value)"></td>
                           <td><input type="number" min="0" step="0.01" value="${l.costMxn}" oninput="HubViewsInv.updateTempLine(${i}, 'costMxn', this.value)"></td>
                           <td class="num">${money(l.authorized * l.costMxn)}</td>
-                          <td>${invState.tempLines.length > 1 ? `<button type="button" onclick="HubViewsInv.removeTempLine(${i})">Quitar</button>` : ''}</td>
+                          <td>${invState.tempLines.length > 1 ? `<button type="button" onclick="HubViewsInv.removeTempLine(${i})">×</button>` : ''}</td>
                         </tr>`;
                         }
                       )
@@ -1471,7 +1385,7 @@
                     <tr><td colspan="3" class="num">Monto total MXN (calculado)</td><td class="num">${money(invState.tempLines.reduce((a, l) => a + l.authorized * l.costMxn, 0))}</td><td></td></tr>
                   </tfoot>
                 </table>
-                <button type="button" style="margin-top:8px;" onclick="HubViewsInv.addTempLine()">＋ Agregar partida</button>
+                <button type="button" onclick="HubViewsInv.addTempLine()">＋ Agregar partida</button>
               </div>
               
             </div>
@@ -1498,7 +1412,7 @@
               <p class="full hint">Agrega partidas nuevas. Las partidas anteriores no se modifican.</p>
               <div class="full lines">
                 <table>
-                  <thead><tr><th class="part-cell">Número de parte *</th><th>Piezas autorizadas *</th><th>Costo neto MXN *</th><th class="num">Importe</th></tr></thead>
+                  <thead><tr><th>Número de parte *</th><th class="num">Cantidad autorizada *</th><th class="num">Costo neto MXN (por pieza, m² o kg) *</th><th class="num">Importe</th><th></th></tr></thead>
                   <tbody>
                     ${invState.tempLines
                       .map(
@@ -1510,7 +1424,7 @@
                             });
                           }
                           return `<tr>
-                          <td>
+                          <td class="part-cell">
                             ${true && global.HubPartPicker
                               ? HubPartPicker.render({ id: `amend-line-${i}`, value: l.np, compact: true })
                               : `<select onchange="HubViewsInv.updateTempLine(${i}, 'np', this.value)">
@@ -1520,15 +1434,16 @@
                           <td><input type="number" min="1" value="${l.authorized}" oninput="HubViewsInv.updateTempLine(${i}, 'authorized', this.value)"></td>
                           <td><input type="number" min="0" step="0.01" value="${l.costMxn}" oninput="HubViewsInv.updateTempLine(${i}, 'costMxn', this.value)"></td>
                           <td class="num">${money(l.authorized * l.costMxn)}</td>
+                        <td>${invState.tempLines.length > 1 ? `<button type="button" onclick="HubViewsInv.removeTempLine(${i})">×</button>` : ''}</td>
                         </tr>`;
                         }
                       )
                       .join('')}
                   </tbody>
+                  <tfoot><tr><td colspan="3" class="num">Monto de la ampliación MXN (calculado)</td><td class="num">${money(invState.tempLines.reduce((a, l) => a + l.authorized * l.costMxn, 0))}</td><td></td></tr></tfoot>
                 </table>
-                <button type="button" style="margin-top:8px;" onclick="HubViewsInv.addTempLine()">＋ Agregar partida</button>
+                <button type="button" onclick="HubViewsInv.addTempLine()">＋ Agregar partida</button>
               </div>
-              <label class="full">Monto de la ampliación MXN (calculado)<input readonly value="${money(invState.tempLines.reduce((a, l) => a + l.authorized * l.costMxn, 0))}"></label>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
@@ -1551,14 +1466,14 @@
             </header>
             <div class="purchase-order-form">
               <p class="full hint">Ajusta el costo unitario neto en MXN de cada partida. Los releases que aún no se ingresan usan el costo nuevo.</p>
-              <div class="full lines" style="max-height:360px;overflow:auto;">
+              <div class="full lines">
                 <table>
                   <thead>
                     <tr>
-                      <th class="part-cell">Partida</th>
-                      <th>Autorizadas</th>
-                      <th>Costo actual</th>
-                      <th>Costo neto MXN (por pieza, m² o kg) *</th>
+                      <th>Partida</th>
+                      <th class="num">Autorizadas</th>
+                      <th class="num">Costo actual</th>
+                      <th class="num">Costo neto MXN (por pieza, m² o kg) *</th>
                       <th class="num">Importe</th>
                     </tr>
                   </thead>
@@ -1569,25 +1484,24 @@
                         return `<tr>
                           <td>
                             <strong>${esc(l.np)}</strong>
-                            ${partObj ? `<small style="display:block;color:#64748b;font-weight:400;">${esc(partObj.desc)}</small>` : ''}
                           </td>
-                          <td>${l.authorized}</td>
-                          <td>${money(l.oldCostMxn)}</td>
+                          <td class="num">${l.authorized}</td>
+                          <td class="num">${money(l.oldCostMxn)}</td>
                           <td><input id="ord-cost-${i}" type="number" min="0" step="0.01" required value="${l.costMxn}" oninput="HubViewsInv.updateTempOrderCost(${i}, this.value)"></td>
-                          <td class="num"><strong id="ord-cost-sub-${i}">${money(l.authorized * l.costMxn)}</strong></td>
+                          <td class="num" id="ord-cost-sub-${i}">${money(l.authorized * l.costMxn)}</td>
                         </tr>`;
                       })
                       .join('')}
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colspan="4">Monto total MXN (calculado)</td>
-                      <td class="num"><strong id="ord-cost-total">${money(totalNew)}</strong></td>
+                      <td colspan="4" class="num">Monto total MXN (calculado)</td>
+                      <td class="num" id="ord-cost-total">${money(totalNew)}</td>
                     </tr>
                   </tfoot>
                 </table>
               </div>
-              <label class="full checkbox-line" style="margin-top:4px;">
+              <label class="full checkbox-line">
                 <input type="checkbox" id="sync-entry-costs">
                 Aplicar también a las entradas ya ingresadas de esta orden
               </label>
@@ -1620,27 +1534,28 @@
               <p class="full hint">Pedido formal: se registra cuando el proveedor confirma.</p>
               <label>Proveedor *
                 <select name="supplier" required onchange="HubViewsInv.changeReleaseSupplier(this.value)">
-                  ${sups.map((s) => `<option value="${esc(s.name)}" ${s.name === selectedSupName ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+                  ${sups.map((s) => `<option value="${esc(s.name)}" ${s.name === selectedSupName ? 'selected' : ''}>${esc(s.taxId)} · ${esc(s.name)}</option>`).join('')}
                 </select>
               </label>
               <label>Tipo de proveedor<input readonly value="${esc(supObj.origin || 'Nacional')}"></label>
               <label>Número de importación
                 <select name="importNumber" ${isIntl ? '' : 'disabled'}>
-                  <option value="">${isIntl ? 'Selecciona importación…' : 'Solo proveedor Internacional'}</option>
-                  ${imps.map((i) => `<option value="${esc(i.number)}">${esc(i.number)} · ${esc(i.pedimento)}</option>`).join('')}
+                  <option value="">${isIntl ? 'Sin definir' : 'Solo para internacionales'}</option>
+                  ${imps.map((i) => `<option value="${esc(i.number)}">${esc(i.number)}</option>`).join('')}
                 </select>
               </label>
               <label>Fecha de confirmación del proveedor *<input type="date" name="confirmedAt" required value="${new Date().toISOString().slice(0, 10)}"></label>
               <div class="full lines">
                 <table>
-                  <thead><tr><th>Partida</th><th>Por pedir</th><th>Cantidad a pedir en este release *</th></tr></thead>
+                  <thead><tr><th>Partida de la OC</th><th class="num">Autorizadas</th><th class="num">Ya pedidas</th><th class="num">Cantidad de pedido</th></tr></thead>
                   <tbody>
                     ${o.lines
                       .map((l) => {
                         const rem = Math.max(0, l.authorized - l.ordered - l.closedShort);
                         return `<tr>
                           <td><strong>${esc(l.np)}</strong></td>
-                          <td>${rem}</td>
+                          <td class="num">${l.authorized}</td>
+                          <td class="num">${l.ordered}</td>
                           <td><input type="number" name="qty_${esc(l.np)}" min="0" max="${rem}" value="${rem}"></td>
                         </tr>`;
                       })
@@ -1703,6 +1618,7 @@
 
     if (type === 'close_order') {
       const o = payload;
+      const received = (np) => (d.releases || []).filter((r) => r.oc === o.oc).reduce((t, r) => t + r.lines.filter((x) => x.np === np).reduce((a, x) => a + x.ingressed, 0), 0);
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
           <form class="purchase-order-modal" onsubmit="event.preventDefault(); HubViewsInv.submitCloseOrder(this, ${o.id});">
@@ -1714,15 +1630,15 @@
               <p class="full hint">Lo que no se ha recibido queda como faltante y la orden ya no admite releases ni ampliaciones. Lo ya ingresado no cambia.</p>
               <div class="full lines">
                 <table>
-                  <thead><tr><th>Partida</th><th>Autorizadas</th><th>Pedidas</th><th>Faltante</th></tr></thead>
+                  <thead><tr><th>Partida</th><th class="num">Autorizadas</th><th class="num">Recibidas</th><th class="num">Quedan como faltante</th></tr></thead>
                   <tbody>
                     ${o.lines
-                      .map((l) => `<tr><td>${esc(l.np)}</td><td>${l.authorized}</td><td>${l.ordered}</td><td>${Math.max(0, l.authorized - l.ordered)}</td></tr>`)
+                      .map((l) => `<tr><td><strong>${esc(l.np)}</strong></td><td class="num">${l.authorized}</td><td class="num">${received(l.np)}</td><td class="num">${Math.max(0, l.authorized - received(l.np))}</td></tr>`)
                       .join('')}
                   </tbody>
                 </table>
               </div>
-              <label class="full">Motivo del cierre *<textarea name="reason" rows="2" minlength="3" required placeholder="Ej. Proveedor sin saldo para surtir resto"></textarea></label>
+              <label class="full">Motivo del cierre *<textarea name="reason" rows="2" minlength="3" required placeholder="Ej. el proveedor ya no surtirá el resto"></textarea></label>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
@@ -1748,9 +1664,10 @@
             <div class="purchase-order-form">
               <label class="full">Release *
                 <select name="releaseId" required onchange="HubViewsInv.openReceiveModal(Number(this.value))">
+                  <option value="">Selecciona…</option>
                   ${toReceive.length
-                    ? toReceive.map((r) => `<option value="${r.id}" ${rel && r.id === rel.id ? 'selected' : ''}>${esc(r.number)} · ${esc(r.oc)} · ${esc(r.supplier)} · ${esc(r.importNumber || 'nacional')}</option>`).join('')
-                    : '<option value="">Sin releases por recibir</option>'}
+                    ? toReceive.map((r) => `<option value="${r.id}" ${rel && r.id === rel.id ? 'selected' : ''}>${esc(r.number)} · ${esc(r.oc)} · ${esc(r.supplier)} · ${r.importNumber ? 'importación' : 'nacional'}</option>`).join('')
+                    : ''}
                 </select>
               </label>
               <label>Almacén *
@@ -1762,11 +1679,10 @@
               ${isIntl
                 ? `<label class="full">Pedimento *<input name="pedimento" required value="${esc(rel && rel.pedimento ? rel.pedimento : '')}" placeholder="Ej. 261618616003697"></label>`
                 : `<label class="full">Folio de factura o remisión<input name="invoiceFolio" placeholder="Ej. F4025"></label>`}
-              <label class="full checkbox-line"><input type="checkbox" name="closeWithShortage"> Cerrar con faltante: ya no llegará el resto de este release (lo que falte vuelve a quedar por pedir en la orden)</label>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
-              <button type="submit" class="upload" ${!rel ? 'disabled' : ''}>Confirmar recepción</button>
+              <button type="submit" class="upload">Confirmar recepción</button>
             </footer>
           </form>
         </div>`;
@@ -1787,8 +1703,8 @@
               <label class="full">Release recibido *
                 <select name="releaseId" required onchange="HubViewsInv.openIngressModal(Number(this.value))">
                   ${toIngress.length
-                    ? toIngress.map((r) => `<option value="${r.id}" ${rel && r.id === rel.id ? 'selected' : ''}>${esc(r.number)} · ${esc(r.oc)} · ${esc(r.supplier)}</option>`).join('')
-                    : '<option value="">Sin releases por ingresar</option>'}
+                    ? toIngress.map((r) => `<option value="${r.id}" ${rel && r.id === rel.id ? 'selected' : ''}>${esc(r.number)} · ${esc(r.supplier || 'Sin proveedor')} · por ingresar ${r.lines.reduce((a, l) => a + Math.max(0, l.ordered - l.ingressed), 0).toLocaleString('es-MX')}</option>`).join('')
+                    : '<option value="">Selecciona…</option>'}
                 </select>
               </label>
               ${rel
@@ -1808,7 +1724,7 @@
                       : ''}
                     <div class="full lines">
                       <table>
-                        <thead><tr><th>Partida</th><th>Cantidad${hasAnyConv ? ' (unidad de compra)' : ''}</th><th>Almacén</th><th>Condición</th><th>Costo MXN${hasAnyConv ? ' (por unidad compra)' : ''}</th></tr></thead>
+                        <thead><tr><th>Número de parte</th><th>Por ingresar</th><th>Cantidad${hasAnyConv ? ' (unidad de compra)' : ''}</th><th>Almacén destino</th><th>Condición</th><th>Costo (de la OC)</th><th></th></tr></thead>
                         <tbody>
                           ${rel.lines
                             .map((l) => {
@@ -1825,11 +1741,10 @@
                                     ? `<div style="font-size:11px;color:#0369a1;margin-top:2px;">${esc(cfg.purchase_unit)} × ${cfg.purchase_factor.toLocaleString('es-MX')} → ${esc(cfg.stock_unit_short)}${esc(widthNote)}</div>`
                                     : ''}
                                 </td>
+                                <td>${initQty.toLocaleString('es-MX')}</td>
                                 <td>
-                                  <div style="display:flex;align-items:center;gap:5px;">
-                                    <input type="number" name="qty_${esc(l.np)}" min="${useConv ? '0.001' : '1'}" step="${useConv ? '0.001' : '1'}" value="${initQty}" ${useConv ? `oninput="HubViewsInv.updateIngressPreview(this, '${esc(l.np)}')"` : ''} style="width:92px;">
-                                    <small style="color:#475569;font-weight:700;">${esc(useConv ? cfg.purchase_unit_short : (cfg ? cfg.stock_unit_short : 'pza'))}</small>
-                                  </div>
+                                                                      <input type="number" name="qty_${esc(l.np)}" min="${useConv ? '0.001' : '1'}" step="${useConv ? '0.001' : '1'}" value="${initQty}" ${useConv ? `oninput="HubViewsInv.updateIngressPreview(this, '${esc(l.np)}')"` : ''} >
+                                    ${useConv ? `<small class=\"unit-hint\">${esc(cfg.purchase_unit_short)}</small>` : ''}
                                   ${useConv
                                     ? `<div id="ing-qty-prev-${esc(l.np)}" style="font-size:11px;color:#15803d;font-weight:700;margin-top:3px;">= ${ocf.formatNumberSmart(stockPreview)} ${esc(cfg.stock_unit_short)}</div>`
                                     : ''}
@@ -1849,17 +1764,18 @@
                                   </select>
                                 </td>
                                 <td>
-                                  <input type="number" step="0.01" name="cost_${esc(l.np)}" value="${l.costMxn}" ${useConv ? `oninput="HubViewsInv.updateIngressCostPreview(this, '${esc(l.np)}')"` : ''} style="width:96px;">
                                   ${useConv
-                                    ? `<div id="ing-cost-prev-${esc(l.np)}" style="font-size:11px;color:#475569;margin-top:3px;">= $${costPreview.toFixed(6)} / ${esc(cfg.stock_unit_short)}</div>`
-                                    : ''}
+                                    ? `<input type="number" step="0.01" name="cost_${esc(l.np)}" value="${l.costMxn}" oninput="HubViewsInv.updateIngressCostPreview(this, '${esc(l.np)}')"><div id="ing-cost-prev-${esc(l.np)}" class="unit-hint">= $${costPreview.toFixed(6)} / ${esc(cfg.stock_unit_short)}</div>`
+                                    : `${money(l.costMxn)}<input type="hidden" name="cost_${esc(l.np)}" value="${l.costMxn}">`}
                                 </td>
+                                <td><button type="button" onclick="HubViewsInv.splitIngressRow(this)">＋ almacén</button></td>
                               </tr>`;
                             })
                             .join('')}
                         </tbody>
                       </table>
-                    </div>`;
+                    </div>
+                    <label class="full checkbox-line"><input type="checkbox" name="closeWithShortage"> Cerrar con faltante: ya no llegará el resto de este release (lo que falte vuelve a quedar por pedir en la orden)</label>`;
                   })()
                 : ''}
             </div>
@@ -1893,31 +1809,29 @@
             <div class="purchase-order-form">
               <p class="full hint">Para un release que existía antes del HUB. Para muchas filas usa Carga inicial → Hoja 6.</p>
               ${errHtml}
-              <label>Propietario *<select name="owner" required>${owners.map((o) => `<option value="${esc(o.rfc)}">${esc(o.rfc)}</option>`).join('')}</select></label>
-              <label>Proveedor<select name="supplier">${sups.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}</select></label>
-              ${true && global.HubPartPicker
-                ? `<div class="full" style="display:grid;gap:7px;">
-                     <span style="color:#60718a;font-size:12px;font-weight:700;">Número de parte *</span>
-                     ${HubPartPicker.render({ id: 'hist-part', value: invState.historicPartNp })}
-                     <input type="hidden" name="np" value="${esc(invState.historicPartNp)}">
-                   </div>`
-                : `<label class="full">Número de parte *<select name="np" required>${parts.map((p) => `<option value="${esc(p.np)}">${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}</select></label>`}
-              ${true
-                ? `<label>Piezas recibidas *<input type="number" name="qtyReceived" min="1" required value="10"></label>
-                   <label>Piezas disponibles *<input type="number" name="qtyAvailable" min="0" required value="10"></label>
-                   <label>Almacén *<select name="warehouse" required>${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)}</option>`).join('')}</select></label>
-                   <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
-                   <label>Costo neto MXN *<input type="number" step="0.01" min="0" name="costMxn" required value="100"></label>
-                   <label>Pedimento / Folio<input name="pedimento" placeholder="Ej. 261618616003697 o F-001"></label>
-                   <label>Fecha recepción<input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}"></label>
-                   <p class="full hint">Si ya se vendieron piezas antes de entrar al HUB, captura en <strong>Disponibles</strong> el saldo real actual (≤ Recibidas).</p>`
-                : `<label>Cantidad *<input type="number" name="qty" min="1" required value="10"></label>
-                   <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
-                   <label>Fecha recepción<input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}"></label>`}
+              <label>Propietario *<select name="owner" required><option value="">Selecciona…</option>${owners.map((o) => `<option value="${esc(o.rfc)}">${esc(o.rfc)}</option>`).join('')}</select></label>
+              <label>Proveedor<select name="supplier"><option value="">Sin proveedor</option>${sups.map((s) => `<option value="${esc(s.name)}">${esc(s.taxId)} · ${esc(s.name)}</option>`).join('')}</select></label>
+              <label>Fecha de recepción *<input type="date" name="date" required value="${new Date().toISOString().slice(0, 10)}"></label>
+              <label>Almacén *<select name="warehouse" required><option value="">Selecciona…</option>${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></label>
+              <label class="full">Pedimento / Folio<input name="pedimento" maxlength="100" placeholder="Ej. 261618616003697 o F-001"></label>
+              <p class="full hint">Las piezas <strong>disponibles</strong> son las que siguen en el almacén; la diferencia con las <strong>recibidas</strong> queda como salidas previas (vendidas antes del HUB), igual que en la Hoja 6.</p>
+              <fieldset class="full historical-line">
+                <legend>Partida 1</legend>
+                <div class="full">
+                  <label class="full">Número de parte *</label>
+                  ${HubPartPicker.render({ id: 'historic', value: invState.historicPartNp, placeholder: 'Escribe la clave o descripción…' })}
+                  <input type="hidden" name="np" value="${esc(invState.historicPartNp)}">
+                </div>
+                <label>Piezas recibidas *<input type="number" name="qtyReceived" min="1" required></label>
+                <label>Piezas disponibles *<input type="number" name="qtyAvailable" min="0" required></label>
+                <label>Costo neto MXN *<input type="number" step="0.0001" min="0" name="costMxn" required></label>
+                <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
+              </fieldset>
+              <button type="button" onclick="HubViewsInv.addHistoricLine()">＋ Agregar partida</button>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
-              <button type="submit" class="upload">Guardar carga histórica</button>
+              <button type="submit" class="upload">Guardar</button>
             </footer>
           </form>
         </div>`;
@@ -1941,6 +1855,7 @@
                 </select>
               </label>
               <label>Costo USD por pieza<input type="number" step="0.01" name="costUsd" value="${e.costUsd}"></label>
+              <p class="full hint">Proveedor, costo MXN y pedimento o folio vienen de la orden, el release y la recepción.</p>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
@@ -1971,21 +1886,11 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
-              ${true && global.HubPartPicker
-                ? `<div class="part-picker" style="display:grid;gap:7px;">
-                     <span style="color:#60718a;font-size:12px;font-weight:700;">Número de parte *</span>
-                     ${HubPartPicker.render({ id: 'transfer-part', value: invState.partPickerSelected })}
-                   </div>`
-                : `<div class="part-picker">
-                     <label>Número de parte *
-                       <input id="transfer-part-input" required placeholder="Escribe la clave o descripción…" value="${esc(invState.partPickerSelected || invState.partPickerQuery)}" oninput="HubViewsInv.filterTransferPart(this.value)">
-                     </label>
-                     <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;">
-                       ${matchedParts.map((p) => `<button type="button" class="hub-btn-sm ${invState.partPickerSelected === p.np ? 'primary' : ''}" onclick="HubViewsInv.pickTransferPart('${esc(p.np)}')">${esc(p.np)}</button>`).join('')}
-                     </div>
-                   </div>`}
-              <label>De *<select name="from">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'AZ' ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}</select></label>
-              <label>A *<select name="to">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'FULL' ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}</select></label>
+              <label class="full">Número de parte *
+                ${HubPartPicker.render({ id: 'transfer', value: invState.partPickerSelected, placeholder: 'Escribe la clave o descripción…' })}
+              </label>
+              <label>De *<select name="from">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'AZ' ? 'selected' : ''}>${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></label>
+              <label>A *<select name="to">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'FULL' ? 'selected' : ''}>${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></label>
               <label>Piezas *<input type="number" name="qty" min="1" required value="1"></label>
               <label>Propietario
                 <select name="owner">
@@ -2063,6 +1968,16 @@
     setListadosTab(t) { invState.listadosTab = t; invState.editingListingId = null; HubApp.render(); },
     submitListing(form) {
       const fd = new FormData(form);
+      const editId = invState.editingListingId;
+      if (editId) {
+        const keys = { 'Entidades fiscales': ['rfc', 'name', 'relationship'], Proveedores: ['taxId', 'name', 'origin', 'terms'], Almacenes: ['code', 'name'], 'Números de importación': ['number', 'pedimento', 'description'] }[invState.listadosTab];
+        const patch = {};
+        keys.forEach((k, idx) => { patch[k] = fd.get(`col${idx + 1}`); });
+        invState.editingListingId = null;
+        HubDB.actions.updateListing(invState.listadosTab, editId, patch);
+        HubApp.render();
+        return;
+      }
       HubDB.actions.addListing(invState.listadosTab, {
         col1: fd.get('col1'),
         col2: fd.get('col2'),
@@ -2389,10 +2304,30 @@
         condition: fd.get(`cond_${l.np}`),
         costMxn: fd.get(`cost_${l.np}`)
       }));
+      const short = form.querySelector('input[name="closeWithShortage"]');
+      const rec = HubDB.state.ops.releases.find((r) => r.id === relId);
+      if (rec && short && short.checked) rec.closedWithShortage = true;
+      // Las filas agregadas con "＋ almacén"
+      form.querySelectorAll('tr[data-split]').forEach((tr) => {
+        const np = tr.getAttribute('data-split');
+        items.push({ np, qty: tr.querySelector('input[type="number"]').value, warehouse: tr.querySelector('select[name^="wh_"]').value, condition: tr.querySelector('select[name^="cond_"]').value, costMxn: fd.get(`cost_${np}`) });
+      });
       HubDB.actions.ingressRelease(relId, items);
       invState.modal = null;
       HubApp.render();
     },
+    splitIngressRow(btn) {
+      const tr = btn.closest('tr');
+      const np = tr.querySelector('strong').textContent;
+      const copy = tr.cloneNode(true);
+      copy.setAttribute('data-split', np);
+      copy.children[1].textContent = '';
+      copy.querySelector('input[type="number"]').value = '';
+      copy.querySelectorAll('input[type="hidden"]').forEach((x) => x.remove());
+      copy.lastElementChild.innerHTML = '<button type="button" onclick="this.closest(\'tr\').remove()">×</button>';
+      tr.after(copy);
+    },
+    addHistoricLine() { window.alert('El prototipo guarda una partida por carga; en línea se pueden agregar varias.'); },
     openHistoricIngressModal() {
       invState.historicPartNp = (HubDB.state.derived.numerosDeParte[0] && HubDB.state.derived.numerosDeParte[0].np) || 'OMF-006';
       invState.modalError = '';

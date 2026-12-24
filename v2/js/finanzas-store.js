@@ -19,6 +19,7 @@
         validateOrder: true,
         authorizeOrder: true,
         createRelease: false,
+        adjustReal: true,
         receiveIngress: false,
         registerPayment: true,
         uploadFiscalDoc: true,
@@ -40,6 +41,7 @@
         validateOrder: true,
         authorizeOrder: true,
         createRelease: false,
+        adjustReal: true,
         receiveIngress: false,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -61,6 +63,7 @@
         validateOrder: true,
         authorizeOrder: true,
         createRelease: false,
+        adjustReal: true,
         receiveIngress: false,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -82,6 +85,7 @@
         validateOrder: false,
         authorizeOrder: false,
         createRelease: true,
+        adjustReal: false,
         receiveIngress: false,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -103,6 +107,7 @@
         validateOrder: false,
         authorizeOrder: false,
         createRelease: false,
+        adjustReal: false,
         receiveIngress: true,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -873,6 +878,23 @@
     return { isCommitted, paid, total, balance, baseDate, dueDate, daysLeft, finStatus, finClass, bucket };
   }
 
+  // --- Planeado vs. real ---
+  // El planeado se congela antes del primer cambio a una orden autorizada; el real es el último ajuste.
+  function getAdjust(folio) {
+    return (state.adjustments || {})[folio] || null;
+  }
+
+  function computeTotals(lines, meta, extras) {
+    const subtotalRaw = lines.reduce((s, l) => s + l.lineSubtotal, 0);
+    const discountAmt = +(subtotalRaw * (Number(meta.discountPct || 0) / 100)).toFixed(2);
+    const afterDiscount = +(subtotalRaw - discountAmt).toFixed(2);
+    const ivaAmt = +(afterDiscount * (Number(meta.ivaRate || 0) / 100)).toFixed(2);
+    return { subtotalRaw, discountAmt, ivaAmt, total: +(afterDiscount + ivaAmt + extras).toFixed(2) };
+  }
+
+  // Demo: fechas de emisión de las órdenes base que no traen fecha.
+  const DEMO_ISSUE_OFFSETS = { 'OC-000003': -33, 'OC-000004': -21, 'OC-000005': -52, 'OC-000006': -6 };
+
   // Normalizar una orden de inventario (de HubDB o extraInvOrders) al formato unificado
   function normalizeInvOrder(o) {
     const hasOrdered = (o.lines || []).some((l) => Number(l.ordered || 0) > 0);
@@ -882,7 +904,7 @@
       requester: 'Armando Lara',
       currency: o.supplierOrigin === 'Internacional' ? 'USD' : 'MXN',
       exchangeRateMxn: o.supplierOrigin === 'Internacional' ? 19.85 : 1,
-      issueDate: isoOffset(-10),
+      issueDate: o.createdAt || o.latestDate || isoOffset(DEMO_ISSUE_OFFSETS[o.oc] || -10),
       invoiceDate: isoOffset(-8),
       receivedDate: '',
       etaDate: isoOffset(10),
@@ -906,22 +928,27 @@
     // Calcular importes (descontando faltante cerrado closedShort para no cobrar piezas canceladas en CXP)
     const isSeedUsdConversion = o.oc === 'OC-000001' && meta.currency === 'USD';
     const tc = Number(meta.exchangeRateMxn || 19.85);
-    const lines = (o.lines || []).map((l) => {
-      const unitCost = isSeedUsdConversion ? +(Number(l.costMxn || 0) / tc).toFixed(2) : Number(l.costMxn || 0);
-      const effectiveQty = Math.max(0, Number(l.authorized || 0) - Number(l.closedShort || 0));
+    const adj = getAdjust(o.oc);
+    const last = adj && adj.history[0];
+    const lines = (o.lines || []).map((l, i) => {
+      const currentCost = isSeedUsdConversion ? +(Number(l.costMxn || 0) / tc).toFixed(2) : Number(l.costMxn || 0);
+      const real = last && last.lines[i];
+      const planned = adj ? adj.planned.lines[i] : null;
+      const authorized = real ? real.qty : Number(l.authorized || 0);
+      const unitCost = real ? real.unitCost : currentCost;
+      const effectiveQty = Math.max(0, authorized - Number(l.closedShort || 0));
       return {
         ...l,
+        authorized,
         effectiveQty,
         unitCost,
+        plannedQty: adj ? (planned ? planned.qty : 0) : authorized,
+        plannedUnitCost: adj ? (planned ? planned.unitCost : 0) : unitCost,
         lineSubtotal: +(effectiveQty * unitCost).toFixed(2)
       };
     });
-    const subtotalRaw = lines.reduce((s, l) => s + l.lineSubtotal, 0);
-    const discountAmt = +(subtotalRaw * (Number(meta.discountPct || 0) / 100)).toFixed(2);
-    const afterDiscount = +(subtotalRaw - discountAmt).toFixed(2);
-    const ivaAmt = +(afterDiscount * (Number(meta.ivaRate || 0) / 100)).toFixed(2);
-    const extras = Number(meta.shippingCost || 0) + Number(meta.otherCosts || 0);
-    const total = +(afterDiscount + ivaAmt + extras).toFixed(2);
+    const extras = last ? last.extras : Number(meta.shippingCost || 0) + Number(meta.otherCosts || 0);
+    const { subtotalRaw, discountAmt, ivaAmt, total } = computeTotals(lines, meta, extras);
 
     const unified = {
       source: 'inventario',
@@ -946,8 +973,10 @@
       dueBase: meta.dueBase || 'Factura',
       discountPct: Number(meta.discountPct || 0),
       ivaRate: Number(meta.ivaRate || 0),
-      shippingCost: Number(meta.shippingCost || 0),
-      otherCosts: Number(meta.otherCosts || 0),
+      shippingCost: last ? extras : Number(meta.shippingCost || 0),
+      otherCosts: last ? 0 : Number(meta.otherCosts || 0),
+      plannedTotal: adj ? adj.planned.total : total,
+      adjustments: adj ? adj.history : [],
       importNumber: meta.importNumber || '',
       incoterm: meta.incoterm || '',
       opStatus: meta.opStatus || 'Autorizada',
@@ -966,12 +995,25 @@
   }
 
   function normalizeExpenseOrder(e) {
-    const subtotalRaw = (e.items || []).reduce((s, it) => s + Number(it.qty || 1) * Number(it.unitPrice || 0), 0);
-    const ivaAmt = (e.items || []).reduce(
-      (s, it) => s + Number(it.qty || 1) * Number(it.unitPrice || 0) * (Number(it.ivaRate || 0) / 100),
-      0
-    );
-    const total = +(subtotalRaw + ivaAmt).toFixed(2);
+    const adj = getAdjust(e.folio);
+    const last = adj && adj.history[0];
+    const items = (e.items || []).map((it, i) => {
+      const real = last && last.lines[i];
+      const planned = adj ? adj.planned.lines[i] : null;
+      const qty = real ? real.qty : Number(it.qty || 1);
+      const unitPrice = real ? real.unitCost : Number(it.unitPrice || 0);
+      return {
+        ...it,
+        qty,
+        unitPrice,
+        plannedQty: adj ? (planned ? planned.qty : 0) : qty,
+        plannedUnitCost: adj ? (planned ? planned.unitCost : 0) : unitPrice
+      };
+    });
+    const extras = last ? last.extras : 0;
+    const subtotalRaw = items.reduce((s, it) => s + it.qty * it.unitPrice, 0);
+    const ivaAmt = items.reduce((s, it) => s + it.qty * it.unitPrice * (Number(it.ivaRate || 0) / 100), 0);
+    const total = +(subtotalRaw + ivaAmt + extras).toFixed(2);
     const unified = {
       source: 'gastos',
       id: e.id,
@@ -994,8 +1036,10 @@
       dueBase: e.dueBase || 'Factura',
       discountPct: 0,
       ivaRate: 16,
-      shippingCost: 0,
+      shippingCost: extras,
       otherCosts: 0,
+      plannedTotal: adj ? adj.planned.total : total,
+      adjustments: adj ? adj.history : [],
       importNumber: e.linkedImport || '',
       linkedOc: e.linkedOc || '',
       incoterm: '',
@@ -1005,7 +1049,7 @@
       discountAmt: 0,
       ivaAmt: +ivaAmt.toFixed(2),
       total,
-      items: e.items || [],
+      items,
       payments: e.payments || [],
       documents: e.documents || [],
       logs: e.logs || [],
@@ -1091,22 +1135,91 @@
       saveState();
     },
     transitionOrderStatus(folio, nextStatus, note) {
-      const t = getMutableTarget(folio);
-      const role = getRole();
-      if (nextStatus === 'Autorizada' && role.id !== 'direccion' && t.meta.requester === role.person) {
-        alert('Regla de separación de funciones: quien creó esta solicitud no puede autorizarla. Cambia al rol Validador / Autorizador o Dirección para autorizar.');
+      const o = findUnifiedByFolio(global.HubDB.state, folio);
+      if (!o) return false;
+      const res = global.HubViewsFlujo.evaluar(o, nextStatus);
+      if (!res.ok) {
+        global.HubViewsFlujo.mostrarBloqueo(o, nextStatus, res.motivos);
         return false;
       }
-      const prev = t.meta.opStatus;
+      const t = getMutableTarget(folio);
       t.meta.opStatus = nextStatus;
       t.meta.logs = t.meta.logs || [];
       t.meta.logs.unshift({
         date: nowStamp(),
-        user: role.person,
-        action: `Cambió estatus operativo de ${prev} → ${nextStatus}${note ? ` (${note})` : ''}.`
+        user: getRole().person,
+        action: `Cambió estatus operativo de ${o.opStatus} → ${nextStatus}${note ? ` (${note})` : ''}.`
       });
       saveState();
       return true;
+    },
+    // Congela el planeado antes del primer cambio posterior a la autorización.
+    freezePlanned(folio) {
+      const o = findUnifiedByFolio(global.HubDB.state, folio);
+      if (!o || !o.fin.isCommitted) return;
+      state.adjustments = state.adjustments || {};
+      if (state.adjustments[folio]) return;
+      const src = o.source === 'inventario' ? o.lines : o.items;
+      state.adjustments[folio] = {
+        planned: {
+          total: o.total,
+          extras: o.shippingCost + o.otherCosts,
+          lines: src.map((l) => ({
+            qty: o.source === 'inventario' ? l.authorized : l.qty,
+            unitCost: o.source === 'inventario' ? l.unitCost : l.unitPrice
+          }))
+        },
+        history: []
+      };
+    },
+    adjustReal(folio, { lines, extras, reason }) {
+      const before = findUnifiedByFolio(global.HubDB.state, folio);
+      if (!before) return { ok: false, error: 'Orden no encontrada.' };
+      if (!can('adjustReal')) return { ok: false, error: 'Tu rol no puede ajustar la información real. Usa Finanzas, Validador o Dirección.' };
+      if (!before.fin.isCommitted) return { ok: false, error: `Solo se ajusta lo real en órdenes autorizadas. Esta está en "${before.opStatus}".` };
+      if (!String(reason || '').trim()) return { ok: false, error: 'El motivo del cambio es obligatorio.' };
+      if (lines.some((l) => !(l.qty >= 0) || !(l.unitCost >= 0)) || !(extras >= 0)) return { ok: false, error: 'Cantidades y montos deben ser números de 0 en adelante.' };
+      const src = before.source === 'inventario' ? before.lines : before.items;
+      if (before.source === 'inventario') {
+        const low = src.findIndex((l, i) => lines[i].qty < Number(l.ordered || 0) + Number(l.closedShort || 0));
+        if (low >= 0) return { ok: false, error: `${src[low].np}: la cantidad real no puede ser menor a lo ya pedido o cerrado (${Number(src[low].ordered || 0) + Number(src[low].closedShort || 0)}).` };
+      }
+      const changed =
+        extras !== before.shippingCost + before.otherCosts ||
+        src.some((l, i) => lines[i].qty !== (before.source === 'inventario' ? l.authorized : l.qty) || lines[i].unitCost !== (before.source === 'inventario' ? l.unitCost : l.unitPrice));
+      if (!changed) return { ok: false, error: 'No hay ningún cambio que registrar.' };
+
+      const had = !!getAdjust(folio);
+      actions.freezePlanned(folio);
+      const entry = { date: nowStamp(), user: getRole().person, reason: String(reason).trim(), lines, extras, totalBefore: before.total };
+      state.adjustments[folio].history.unshift(entry);
+      const after = findUnifiedByFolio(global.HubDB.state, folio);
+      if (after.total + 0.01 < after.fin.paid) {
+        state.adjustments[folio].history.shift();
+        if (!had) delete state.adjustments[folio];
+        return { ok: false, error: `El total real no puede quedar por debajo de lo ya pagado (${moneyFmt(before.fin.paid, before.currency)} ${before.currency}).` };
+      }
+      entry.totalAfter = after.total;
+      const t = getMutableTarget(folio);
+      t.meta.logs = t.meta.logs || [];
+      t.meta.logs.unshift({
+        date: entry.date,
+        user: entry.user,
+        action: `Ajustó información real: ${moneyFmt(before.total, before.currency)} → ${moneyFmt(after.total, after.currency)} ${after.currency}. Motivo: ${entry.reason}.`
+      });
+      saveState();
+      return { ok: true };
+    },
+    // Una orden creada en v2 pasa a la base del HUB al registrar su primer release,
+    // para que Recepción e Ingresos puedan trabajarla.
+    promoteToBase(folio) {
+      const i = (state.extraInvOrders || []).findIndex((o) => o.oc === folio);
+      if (i < 0) return;
+      const [ord] = state.extraInvOrders.splice(i, 1);
+      const { meta, ...base } = ord;
+      state.orderMeta[folio] = meta;
+      global.HubDB.state.ops.orders.unshift(base);
+      saveState();
     },
     setBaseDate(folio, dateStr, reason) {
       const t = getMutableTarget(folio);
@@ -1189,14 +1302,13 @@
       saveState();
     },
     createInvOrder(orderPayload) {
-      if (!state.seq.op) state.seq.op = 12;
       const withOc = orderPayload.withOc !== false;
       const withOp = !!orderPayload.withOp;
       const oc = withOc
         ? 'OC-' + String(state.seq.oc++).padStart(6, '0')
-        : 'OP-' + String(state.seq.op++).padStart(6, '0');
-      const linkedOp = withOc && withOp ? 'OP-' + String(state.seq.op++).padStart(6, '0') : '';
-      const id = 9200 + state.seq.oc + state.seq.op;
+        : 'ODP-' + String(state.seq.odp++).padStart(6, '0');
+      const linkedOp = withOc && withOp ? 'ODP-' + String(state.seq.odp++).padStart(6, '0') : '';
+      const id = 9200 + state.seq.oc + state.seq.odp;
       state.extraInvOrders.unshift({
         id,
         oc,
@@ -1246,6 +1358,7 @@
       return oc;
     },
     amendExtraOrder(folio, newLines) {
+      actions.freezePlanned(folio);
       const ext = (state.extraInvOrders || []).find((o) => o.oc === folio);
       if (!ext) return false;
       (newLines || []).forEach((l) => {

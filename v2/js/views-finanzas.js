@@ -24,6 +24,8 @@
     fromDate: '',
     toDate: '',
     showMoreFilters: false,
+    number: '',
+    dir: 'desc',
     supplier: '',
     category: '',
     opStatus: '',
@@ -39,6 +41,22 @@
     compOther: 0,
     priceSearch: ''
   };
+
+  function sortByDate(list, dir) {
+    const sign = dir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => sign * (String(a.issueDate || '').localeCompare(String(b.issueDate || '')) || String(a.folio).localeCompare(String(b.folio))));
+  }
+
+  function sortHeader(label) {
+    return `<button type="button" class="fin-sort" title="Cambiar orden por fecha" onclick="HubViewsFin.toggleSort()">${label} ${fState.dir === 'desc' ? '↓' : '↑'}</button>`;
+  }
+
+  // Diferencia planeado vs. real (solo si hubo cambios).
+  function varianceHtml(o) {
+    const diff = +(o.total - o.plannedTotal).toFixed(2);
+    if (!diff && !o.adjustments.length) return '';
+    return `<small class="fin-variance ${diff > 0 ? 'is-over' : diff < 0 ? 'is-under' : ''}">Planeado: ${FinStore.moneyFmt(o.plannedTotal, o.currency)}<br>Real ${diff >= 0 ? '+' : '−'}${FinStore.moneyFmt(Math.abs(diff), o.currency)}</small>`;
+  }
 
   function exportXlsx(filename, headers, rows) {
     if (typeof XLSX !== 'undefined') {
@@ -102,6 +120,7 @@
           </div>
           <span class="fin-no-conversion-tag" title="Los totales nunca se suman entre monedas distintas">⚠ Importes sin conversión</span>
         `}
+        <input id="fin-number-input" type="search" placeholder="Número ODC / ODP" aria-label="Número de orden" value="${esc(fState.number)}" oninput="HubViewsFin.setFilter('number', this.value)">
         <input type="date" title="Desde" value="${esc(fState.fromDate)}" onchange="HubViewsFin.setFilter('fromDate', this.value)">
         <input type="date" title="Hasta" value="${esc(fState.toDate)}" onchange="HubViewsFin.setFilter('toDate', this.value)">
         <button type="button" class="fin-btn" onclick="HubViewsFin.toggleMoreFilters()">⚙ Filtros ${fState.showMoreFilters ? '▴' : '▾'}</button>
@@ -117,7 +136,7 @@
             </select>
             <select onchange="HubViewsFin.setFilter('opStatus', this.value)">
               <option value="">Estatus operativo (todos)</option>
-              ${['Borrador', 'Solicitada', 'En validación', 'Autorizada', 'Enviada', 'Recepción parcial', 'Recibida', 'Cancelada'].map((s) => `<option value="${s}" ${fState.opStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
+              ${HubViewsFlujo.ESTATUS.map((s) => `<option value="${s}" ${fState.opStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
             <select onchange="HubViewsFin.setFilter('finStatus', this.value)">
               <option value="">Estatus financiero (todos)</option>
@@ -127,15 +146,19 @@
               <option value="">Condición de pago (todas)</option>
               ${['Contado', 'Crédito', 'Anticipo + saldo', 'Tarjeta'].map((c) => `<option value="${c}" ${fState.condition === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
-            <button type="button" class="fin-btn" onclick="HubViewsFin.clearFilters()">Limpiar filtros</button>
           </div>
         ` : ''}
+        <button type="button" class="fin-btn" onclick="HubViewsFin.clearFilters()">Limpiar filtros</button>
       </div>`;
   }
 
   function applyFilters(list, enforceCurrency) {
     const q = fState.query.trim().toLowerCase();
-    return list.filter((o) => {
+    const num = fState.number.trim().toLowerCase();
+    return sortByDate(list, fState.dir).filter((o) => {
+      const folios = `${o.folio} ${o.linkedOp || ''} ${o.linkedOc || ''}`;
+      const allFolios = `${folios} ${Terminologia.t(folios)}`.toLowerCase();
+      if (num && !allFolios.includes(num)) return false;
       if (enforceCurrency && o.currency !== fState.currency) return false;
       if (fState.owner && o.owner !== fState.owner) return false;
       if (fState.supplier && o.supplier !== fState.supplier) return false;
@@ -143,10 +166,10 @@
       if (fState.opStatus && o.opStatus !== fState.opStatus) return false;
       if (fState.finStatus && o.fin.finStatus !== fState.finStatus) return false;
       if (fState.condition && o.paymentCondition !== fState.condition) return false;
-      if (fState.fromDate && o.issueDate && o.issueDate < fState.fromDate) return false;
-      if (fState.toDate && o.issueDate && o.issueDate > fState.toDate) return false;
+      if (fState.fromDate && !(o.issueDate >= fState.fromDate)) return false;
+      if (fState.toDate && !(o.issueDate && o.issueDate <= fState.toDate)) return false;
       if (q) {
-        const hay = `${o.folio} ${o.linkedOp || ''} ${o.supplier} ${o.category} ${o.area} ${o.requester} ${o.notes} ${o.importNumber || ''}`.toLowerCase();
+        const hay = `${allFolios} ${o.supplier} ${o.category} ${o.area} ${o.requester} ${o.notes} ${o.importNumber || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -304,7 +327,7 @@
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>FOLIO</th><th>TIPO</th><th>PROVEEDOR</th><th>PROPIETARIO</th><th>EMISIÓN</th><th>TOTAL</th><th>OPERATIVO</th><th>FINANCIERO</th><th></th></tr>
+                <tr><th>FOLIO</th><th>TIPO</th><th>PROVEEDOR</th><th>PROPIETARIO</th><th>${sortHeader('EMISIÓN')}</th><th>TOTAL</th><th>OPERATIVO</th><th>FINANCIERO</th><th></th></tr>
               </thead>
               <tbody>
                 ${all.length ? all.slice(0, 12).map((o) => `<tr>
@@ -313,7 +336,7 @@
                   <td>${esc(o.supplier)}</td>
                   <td>${esc(o.owner)}</td>
                   <td>${esc(o.issueDate)}</td>
-                  <td><strong>${FinStore.moneyFmt(o.total, o.currency)}</strong> <span class="fin-currency-chip">${esc(o.currency)}</span></td>
+                  <td><strong>${FinStore.moneyFmt(o.total, o.currency)}</strong> <span class="fin-currency-chip">${esc(o.currency)}</span>${varianceHtml(o)}</td>
                   <td>${opBadge(o.opStatus)}</td>
                   <td><span class="fin-badge ${o.fin.finClass}">${esc(o.fin.finStatus)}</span></td>
                   <td><button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(o.folio)}')">Expediente</button></td>
@@ -335,9 +358,6 @@
     const list = applyFilters(filteredByTab, false);
 
     const canDraft = FinStore.can('createDraft');
-    const canSubmit = FinStore.can('submitOrder');
-    const canValidate = FinStore.can('validateOrder');
-    const canAuthorize = FinStore.can('authorizeOrder');
 
     return `
       <main class="inventory-page">
@@ -371,7 +391,7 @@
                   <th>PROVEEDOR</th>
                   <th>ÁREA / SOLICITANTE</th>
                   <th>PROPIETARIO</th>
-                  <th>EMISIÓN</th>
+                  <th>${sortHeader('EMISIÓN')}</th>
                   <th>TOTAL (MONEDA)</th>
                   <th>OPERATIVO</th>
                   <th>FINANCIERO</th>
@@ -390,15 +410,13 @@
                   <td>${esc(o.area)}<div style="font-size:11px;color:#64748b;">${esc(o.requester)}</div></td>
                   <td>${esc(o.owner)}</td>
                   <td>${esc(o.issueDate)}</td>
-                  <td><strong>${FinStore.moneyFmt(o.total, o.currency)}</strong><span class="fin-currency-chip">${esc(o.currency)}</span></td>
+                  <td><strong>${FinStore.moneyFmt(o.total, o.currency)}</strong><span class="fin-currency-chip">${esc(o.currency)}</span>${varianceHtml(o)}</td>
                   <td>${opBadge(o.opStatus)}</td>
                   <td><span class="fin-badge ${o.fin.finClass}">${esc(o.fin.finStatus)}</span></td>
                   <td class="fin-actions">
                     <button type="button" class="fin-btn primary" onclick="HubViewsFin.openExpediente('${esc(o.folio)}')">Expediente</button>
-                    ${o.opStatus === 'Borrador' ? `<button type="button" class="fin-btn" ${canSubmit ? '' : 'disabled'} onclick="FinStore.actions.transitionOrderStatus('${esc(o.folio)}','Solicitada')">Solicitar</button>` : ''}
-                    ${o.opStatus === 'Solicitada' ? `<button type="button" class="fin-btn" ${canValidate ? '' : 'disabled'} onclick="FinStore.actions.transitionOrderStatus('${esc(o.folio)}','En validación')">Validar</button>` : ''}
-                    ${['Solicitada', 'En validación'].includes(o.opStatus) ? `<button type="button" class="fin-btn success" ${canAuthorize ? '' : 'disabled'} onclick="FinStore.actions.transitionOrderStatus('${esc(o.folio)}','Autorizada')">Autorizar</button>` : ''}
-                    ${!['Cancelada', 'Recibida'].includes(o.opStatus) ? `<button type="button" class="fin-btn danger" ${canAuthorize ? '' : 'disabled'} onclick="FinStore.actions.transitionOrderStatus('${esc(o.folio)}','Cancelada')">Cancelar</button>` : ''}
+                    ${HubViewsFlujo.botones(o)}
+                    ${o.fin.isCommitted ? `<button type="button" class="fin-btn" onclick="HubViewsFin.openAdjustModal('${esc(o.folio)}')">✎ Ajustar real</button>` : ''}
                   </td>
                 </tr>`).join('') : '<tr><td colspan="10" class="empty">Sin solicitudes con los filtros seleccionados.</td></tr>'}
               </tbody>
@@ -478,6 +496,7 @@
                   <th>FOLIO / TIPO</th>
                   <th>PROVEEDOR</th>
                   <th>PROPIETARIO</th>
+                  <th>${sortHeader('EMISIÓN')}</th>
                   <th>CONDICIÓN / FECHA BASE</th>
                   <th>FECHA LÍMITE</th>
                   <th>TOTAL</th>
@@ -492,12 +511,13 @@
                   <td><strong>${esc(o.folio)}</strong><div style="margin-top:2px;">${typePill(o.category)}</div></td>
                   <td><strong>${esc(o.supplier)}</strong></td>
                   <td>${esc(o.owner)}</td>
+                  <td>${esc(o.issueDate)}</td>
                   <td>${esc(o.paymentCondition)} · ${o.creditDays}d<div style="font-size:11px;color:#64748b;">Base: ${esc(o.dueBase)} (${esc(o.fin.baseDate || 'pendiente')})</div></td>
                   <td>
                     <strong>${esc(o.fin.dueDate || 'Sin fecha')}</strong>
                     ${o.fin.daysLeft != null && o.fin.balance > 0.01 ? `<div style="font-size:11px;color:${o.fin.daysLeft < 0 ? '#b91c1c' : o.fin.daysLeft <= 7 ? '#b45309' : '#64748b'};">${o.fin.daysLeft < 0 ? `Vencido hace ${Math.abs(o.fin.daysLeft)}d` : `En ${o.fin.daysLeft}d`}</div>` : ''}
                   </td>
-                  <td><strong>${FinStore.moneyFmt(o.total, cur)}</strong></td>
+                  <td><strong>${FinStore.moneyFmt(o.total, cur)}</strong>${varianceHtml(o)}</td>
                   <td style="color:#15803d;">${FinStore.moneyFmt(o.fin.paid, cur)}</td>
                   <td><strong style="color:${o.fin.balance > 0.01 ? '#0f172a' : '#15803d'};">${FinStore.moneyFmt(o.fin.balance, cur)}</strong></td>
                   <td><span class="fin-badge ${o.fin.finClass}">${esc(o.fin.finStatus)}</span></td>
@@ -506,7 +526,7 @@
                     ${o.fin.balance > 0.01 ? `<button type="button" class="fin-btn primary" ${canPay ? '' : 'disabled title="Solo Finanzas / CXP registra pagos"'} onclick="HubViewsFin.openPaymentModal('${esc(o.folio)}')">＋ Pago / anticipo</button>` : ''}
                     <button type="button" class="fin-btn" ${canDoc ? '' : 'disabled title="Solo Finanzas / CXP sube facturas"'} onclick="HubViewsFin.openUploadDocModal('${esc(o.folio)}')">Subir PDF/XML</button>
                   </td>
-                </tr>`).join('') : `<tr><td colspan="10" class="empty">Sin compromisos en ${esc(cur)} con los filtros seleccionados.</td></tr>`}
+                </tr>`).join('') : `<tr><td colspan="11" class="empty">Sin compromisos en ${esc(cur)} con los filtros seleccionados.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -737,7 +757,11 @@
     const canDoc = FinStore.can('uploadFiscalDoc') || FinStore.can('createDraft');
 
     let tabHtml = '';
-    if (tab === 'resumen') {
+    if (tab === 'flujo') {
+      tabHtml = HubViewsFlujo.panel(o);
+    } else if (tab === 'ajustes') {
+      tabHtml = adjustmentsHtml(o);
+    } else if (tab === 'resumen') {
       const itemsRows = o.source === 'inventario'
         ? (o.lines || []).map((l) => `<tr><td><strong>${esc(l.np)}</strong></td><td>${l.authorized}</td><td>${FinStore.moneyFmt(l.unitCost, o.currency)}</td><td><strong>${FinStore.moneyFmt(l.lineSubtotal, o.currency)}</strong></td></tr>`).join('')
         : (o.items || []).map((it) => `<tr><td><strong>${esc(it.concept)}</strong></td><td>${it.qty}</td><td>${FinStore.moneyFmt(it.unitPrice, o.currency)} (IVA ${it.ivaRate}%)</td><td><strong>${FinStore.moneyFmt(it.qty * it.unitPrice, o.currency)}</strong></td></tr>`).join('');
@@ -845,12 +869,102 @@
           ['resumen', '1. Resumen'],
           ['pagos', `2. Pagos (${(o.payments || []).length})`],
           ['documentos', `3. Documentos (${(o.documents || []).length})`],
-          ['movimientos', `4. Movimientos (${(o.logs || []).length})`]
+          ['movimientos', `4. Movimientos (${(o.logs || []).length})`],
+          ['flujo', '5. Etapas'],
+          ['ajustes', `6. Planeado vs. real (${o.adjustments.length})`]
         ].map(([k, lbl]) => `<button type="button" class="fin-exp-tab ${tab === k ? 'is-active' : ''}" onclick="HubViewsFin.openExpediente('${esc(o.folio)}','${k}')">${lbl}</button>`).join('')}
       </div>
       ${tabHtml}`,
       'fin-modal-wide'
     );
+  }
+
+  const itemsOf = (o) =>
+    (o.source === 'inventario' ? o.lines : o.items).map((l) => ({
+      label: l.np || l.concept,
+      qty: Number(o.source === 'inventario' ? l.authorized : l.qty),
+      cost: Number(o.source === 'inventario' ? l.unitCost : l.unitPrice),
+      plannedQty: l.plannedQty,
+      plannedCost: l.plannedUnitCost
+    }));
+
+  function adjustmentsHtml(o) {
+    const m = (v) => FinStore.moneyFmt(v, o.currency);
+    const diff = +(o.total - o.plannedTotal).toFixed(2);
+    return `
+      <div class="fin-exp-summary-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+        <div class="fin-exp-kv"><span>MONTO PLANEADO</span><strong>${m(o.plannedTotal)}</strong></div>
+        <div class="fin-exp-kv"><span>MONTO REAL</span><strong>${m(o.total)}</strong></div>
+        <div class="fin-exp-kv"><span>DIFERENCIA</span><strong style="color:${diff > 0 ? '#b91c1c' : '#15803d'};">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${m(Math.abs(diff))}</strong></div>
+      </div>
+      <div class="table-wrap"><table style="width:100%;font-size:12.5px;">
+        <thead><tr><th>CONCEPTO / PARTE</th><th>CANT. PLANEADA</th><th>CANT. REAL</th><th>COSTO PLANEADO</th><th>COSTO REAL</th></tr></thead>
+        <tbody>${itemsOf(o).map((l) => `<tr class="${l.qty !== l.plannedQty || l.cost !== l.plannedCost ? 'fin-row-changed' : ''}"><td><strong>${esc(l.label)}</strong></td><td>${l.plannedQty}</td><td><strong>${l.qty}</strong></td><td>${m(l.plannedCost)}</td><td><strong>${m(l.cost)}</strong></td></tr>`).join('')}</tbody>
+      </table></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;">
+        <strong style="font-size:13px;">Historial de ajustes</strong>
+        <button type="button" class="fin-btn primary" onclick="HubViewsFin.openAdjustModal('${esc(o.folio)}')">✎ Ajustar real</button>
+      </div>
+      <div class="table-wrap"><table style="width:100%;font-size:12.5px;">
+        <thead><tr><th>FECHA</th><th>USUARIO</th><th>MOTIVO</th><th>MONTO ANTES</th><th>MONTO DESPUÉS</th></tr></thead>
+        <tbody>${o.adjustments.length ? o.adjustments.map((a) => `<tr><td>${esc(a.date)}</td><td>${esc(a.user)}</td><td>${esc(a.reason)}</td><td>${m(a.totalBefore)}</td><td><strong>${m(a.totalAfter)}</strong></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Sin ajustes: lo real es igual a lo planeado.</td></tr>'}</tbody>
+      </table></div>`;
+  }
+
+  function openAdjustModal(folio) {
+    const o = FinStore.findUnifiedByFolio(HubDB.state, folio);
+    if (!o) return;
+    const blocked = !o.fin.isCommitted
+      ? `Solo se ajusta lo real en órdenes autorizadas. Esta está en "${o.opStatus}".`
+      : !FinStore.can('adjustReal')
+      ? 'Tu rol no puede ajustar la información real. Usa Finanzas, Validador o Dirección.'
+      : '';
+    if (blocked) {
+      HubViews.showModal(`No se puede ajustar · ${o.folio}`, `<p style="margin-top:0;font-size:13px;">${esc(blocked)}</p>`);
+      return;
+    }
+    const lock = o.rawOrder && o.rawOrder.status === 'CERRADA' ? 'readonly title="Orden cerrada: las cantidades ya no cambian"' : '';
+    HubViews.showModal(
+      `Ajustar información real · ${o.folio}`,
+      `<form onsubmit="event.preventDefault(); HubViewsFin.submitAdjustForm(this, '${esc(o.folio)}');">
+        <p style="margin-top:0;font-size:12.5px;color:#475569;">El valor planeado se conserva. Captura lo que realmente ocurrirá (${esc(o.currency)}, sin IVA).</p>
+        <div class="table-wrap"><table style="width:100%;font-size:12.5px;">
+          <thead><tr><th>CONCEPTO / PARTE</th><th>PLANEADO</th><th>CANTIDAD REAL</th><th>COSTO UNIT. REAL</th></tr></thead>
+          <tbody>${itemsOf(o).map((l, i) => `<tr>
+            <td><strong>${esc(l.label)}</strong></td>
+            <td>${l.plannedQty} × ${FinStore.moneyFmt(l.plannedCost, o.currency)}</td>
+            <td><input name="qty_${i}" type="number" min="0" step="any" required value="${l.qty}" ${lock} class="fin-adj-input"></td>
+            <td><input name="cost_${i}" type="number" min="0" step="any" required value="${l.cost}" class="fin-adj-input"></td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+        <div class="fin-form-grid" style="margin-top:12px;">
+          <label>Envío y otros cargos reales<input name="extras" type="number" min="0" step="any" required value="${o.shippingCost + o.otherCosts}"></label>
+          <label class="full">Motivo del cambio *<textarea name="reason" required placeholder="Ej. El proveedor subió el precio; flete urgente no presupuestado"></textarea></label>
+        </div>
+        <p style="font-size:11.5px;color:#64748b;">Se registrará como ${esc(FinStore.getRole().person)} con la fecha y hora actuales.</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(o.folio)}','ajustes')">Cancelar</button>
+          <button type="submit" class="fin-btn primary">Guardar ajuste</button>
+        </div>
+      </form>`,
+      'fin-modal-wide'
+    );
+  }
+
+  function submitAdjustForm(form, folio) {
+    const o = FinStore.findUnifiedByFolio(HubDB.state, folio);
+    if (!o) return;
+    const fd = new FormData(form);
+    const res = FinStore.actions.adjustReal(folio, {
+      lines: itemsOf(o).map((l, i) => ({ qty: Number(fd.get('qty_' + i)), unitCost: Number(fd.get('cost_' + i)) })),
+      extras: Number(fd.get('extras')),
+      reason: fd.get('reason')
+    });
+    if (!res.ok) {
+      alert(res.error);
+      return;
+    }
+    openExpediente(folio, 'ajustes');
   }
 
   function openPaymentModal(folio) {
@@ -1247,6 +1361,11 @@
     renderPrecios,
     renderFacturacion,
     openExpediente,
+    openAdjustModal,
+    submitAdjustForm,
+    sortByDate,
+    varianceHtml,
+    toggleSort() { fState.dir = fState.dir === 'desc' ? 'asc' : 'desc'; HubAppV2.render(); },
     openPaymentModal,
     submitPaymentForm,
     openUploadDocModal,

@@ -131,7 +131,7 @@
       before: 'Hoy en producción al hacer clic en "＋ OP" se genera e inserta un folio consecutivo OP-XXXXXX al instante sin preguntar.',
       after: 'Al hacer clic en "＋ OP" se abre un modal de confirmación donde se revisa o captura el folio OP-XXXXXX a vincular y se puede ir directo a la pestaña Pagos del Expediente.',
       specs: [
-        'Convención de series (F-D10): OP-XXXXXX es folio de orden de pago ligada a una OC de inventario; ODP-XXXXXX es orden de pago independiente de servicios/fletes/aduanas.'
+        'Convención de series (F-D10, actualizada en E2-15): las órdenes de pago usan un solo consecutivo ODP-XXXXXX, estén ligadas a una ODC o sean independientes.'
       ],
       cta: 'Probar modal ＋ OP ↗'
     },
@@ -231,7 +231,12 @@
         'Incluye espacio reservado "Facturación y conciliación (Fase 2C)".'
       ],
       cta: 'Probar Comparador ↗'
-    }
+    },
+    {"id": "E2-15", "cat": "Inventario", "kind": "Órdenes", "title": "Terminología homologada: ODC y ODP", "route": "/inventario/ordenes-de-compra", "before": "Las órdenes de compra se llaman OC y las de pago OP u ODP.", "after": "Todo se muestra como ODC (orden de compra) y ODP (orden de pago): pantallas, filtros, mensajes y descargas.", "specs": ["Las ODP ligadas a una ODC y las independientes comparten un solo consecutivo ODP- (reemplaza F-D10).", "Los folios ya guardados (OC-, OP-) se conservan internamente y se muestran como ODC- / ODP-. En producción hay que decidir si se renombran en la base."], "cta": "Ir a Órdenes ↗"},
+    {"id": "E2-16", "cat": "Inventario", "kind": "Órdenes", "title": "Listados ordenados por fecha de emisión", "route": "/inventario/ordenes-de-compra", "before": "Las órdenes salen en el orden en que están en la base.", "after": "Por defecto primero las más recientes; el encabezado FECHA / EMISIÓN cambia el orden.", "specs": ["Aplica en Órdenes y releases, Órdenes de pago y gastos, Cuentas por pagar y Resumen."], "cta": "Ir a Órdenes ↗"},
+    {"id": "E2-17", "cat": "Inventario", "kind": "Órdenes", "title": "Filtros combinables con \"Limpiar filtros\"", "route": "/inventario/ordenes-de-compra", "before": "Solo búsqueda general y algunos selectores.", "after": "Filtros por rango de fechas, tipo, número ODC/ODP, proveedor, estatus, financiero, propietario y moneda.", "specs": ["La descarga XLSX respeta los filtros y el orden."], "cta": "Ir a Órdenes ↗"},
+    {"id": "E2-18", "cat": "Inventario", "kind": "Órdenes", "title": "Flujo por etapas y reglas de estatus", "route": "/inventario/ordenes-de-compra", "before": "Los botones aparecen o se deshabilitan sin explicar por qué.", "after": "Cada orden muestra etapa y siguiente paso; el Expediente tiene la pestaña \"Etapas\" con requisitos y reglas; al intentar algo no permitido se explica qué falta.", "specs": ["Solo se avanza una etapa a la vez. Recibida y Cancelada son finales. Cancelar pide motivo.", "PENDIENTE: validar nombres, transiciones y reglas contra el sistema de Perla. Se configuran en v2/js/flujo-ordenes.js."], "cta": "Ir a Órdenes ↗"},
+    {"id": "E2-19", "cat": "Inventario", "kind": "Órdenes", "title": "Ajuste de información real (planeado vs. real)", "route": "/inventario/ordenes-de-compra", "before": "Cambiar costo o cantidad sobrescribe el valor original.", "after": "En órdenes autorizadas, \"✎ Ajustar real\" registra cantidad, costo y cargos reales con motivo, usuario y fecha, conservando lo planeado.", "specs": ["No permite cantidad menor a lo ya pedido ni total menor a lo ya pagado.", "Cuentas por pagar usa el total real.", "PENDIENTE: definir si el costo real debe actualizar releases sin ingresar y el costo PEPS (hoy no los cambia)."], "cta": "Ir a Órdenes ↗"}
   ];
 
   // 14 Dudas técnicas y casos borde anticipados al estilo Luis Eric (ya resueltos con regla recomendada)
@@ -346,15 +351,15 @@
     },
     {
       id: 'F-D10',
-      ref: 'E2-07 / E2-12',
-      title: '¿Cuál es la diferencia exacta entre el folio "OP-XXXXXX" (en OC) y "ODP-XXXXXX" (en Órdenes de pago y gastos)?',
-      context: 'Hoy en producción las OC tienen un botón "+ OP" que genera OP-XXXXXX, y Etapa 2 suma la pantalla "Órdenes de pago y gastos".',
+      ref: 'E2-07 / E2-12 / E2-15',
+      title: '¿Las órdenes de pago ligadas a una ODC y las independientes llevan series distintas?',
+      context: 'Se pidió homologar la terminología a ODP y ODC.',
       options: [
-        'Mantener las series claras: OC- (compra inventario), OP- (folio de orden de pago vinculado a una OC), ODP- (gasto independiente: flete/aduana/servicio), IND- (material indirecto), EXT- (extraordinaria).',
-        'Unificar OP- y ODP- en un solo consecutivo compartido.'
+        'Una sola serie ODP- para todas las órdenes de pago.',
+        'Series separadas según estén o no ligadas a una ODC.'
       ],
       recommended: 0,
-      resolution: 'Series separadas para evitar choques con folios existentes en producción: OP-XXXXXX sigue siendo el folio de pago ligado a una OC (ahora con modal de confirmación), mientras ODP-/IND-/EXT- identifican solicitudes independientes que no pasan por almacén.'
+      resolution: 'Una sola serie ODP-. ODC- identifica compras de inventario; IND- y EXT- se mantienen para material indirecto y compras extraordinarias.'
     },
     {
       id: 'F-D11',
@@ -611,7 +616,7 @@
     } else {
       bodyHtml = `
         <div class="v2-guide-toolbar">
-          <span style="font-size:12.5px;color:#334155;"><strong>14 casos borde anticipados</strong> (migración, sobrepagos, cierres con faltante, múltiples recepciones/facturas, series OP/ODP y PEPS). Todas ya tienen decisión recomendada y aplicada en el prototipo.</span>
+          <span style="font-size:12.5px;color:#334155;"><strong>14 casos borde anticipados</strong> (migración, sobrepagos, cierres con faltante, múltiples recepciones/facturas, series de folios y PEPS). Todas ya tienen decisión recomendada y aplicada en el prototipo.</span>
           <button type="button" class="fin-btn primary" onclick="HubGuideV2.copyDoubts(this)">📋 Copiar respuestas para Luis</button>
         </div>
         <div class="v2-guide-list">

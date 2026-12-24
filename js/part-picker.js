@@ -196,7 +196,7 @@
             autocomplete="off"
             spellcheck="false"
             data-current="${esc(value || '')}"
-            placeholder="${esc(placeholder || 'Buscar por clave, OEM o descripción…')}"
+            placeholder="${esc(placeholder || 'Escribe la clave o descripción…')}"
             value="${esc(displayText)}"
             onfocus="HubPartPicker.onFocus('${esc(id)}', this)"
             oninput="HubPartPicker.onInput('${esc(id)}', this.value)"

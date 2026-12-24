@@ -58,7 +58,7 @@
   const salesState = {
     // Cargar ventas
     channel: 'mercado_libre',
-    ownerId: '1',
+    ownerId: '',
     saleNumber: '',
     full: false,
     deliveryDate: initDt.date,
@@ -80,6 +80,8 @@
     exceptionModal: null, // { editId, requestedNp, acceptedCode, ruleType, durationType, validFrom, validUntil, reason, error }
     // Panel de surtido
     surtidoPill: 'all',
+    surtidoPage: 1,
+    surtidoPerPage: 12,
     surtidoChannel: '',
     surtidoType: '',
     printerFormat: 'tspl',
@@ -311,14 +313,9 @@
       scope: 'data-v-7fbad023',
       html: `
         <div class="sales-page">
-          <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
-            <div>
-              <h1>Carga de ventas diarias</h1>
-              <p>Carga, valida, corrobora y confirma ventas de cualquier canal.</p>
-            </div>
-            ${reqEnabled
-              ? `<span class="req-change-badge" style="padding:6px 12px;font-size:11px;">Modo con cambios solicitados activo</span>`
-              : `<span class="badge" style="padding:6px 12px;font-size:11px;">Modo actual en línea</span>`}
+          <header>
+            <h1>Carga de ventas diarias</h1>
+            <p>Carga, valida, corrobora y confirma ventas de cualquier canal.</p>
           </header>
 
           <section class="card load-form">
@@ -348,11 +345,11 @@
                     <span class="switch-slider"></span>
                     <span>Full</span>
                   </label>
-                  <small>ⓘ Solo Mercado Libre.${reqEnabled ? ' Se mantiene encendido tras cada carga hasta apagarlo o cambiar de canal.' : ''}</small>
+                  <small>ⓘ Solo Mercado Libre.</small>
                 </div>
               </div>
               ${salesState.saleNumberError ? `<small class="field-error">${esc(salesState.saleNumberError)}</small>` : ''}
-              <small>ⓘ Solo números, tal como aparece en el canal.${reqEnabled ? ' Se permite repetir si la venta previa está cancelada.' : ''}</small>
+              <small>ⓘ Solo números, tal como aparece en el canal.</small>
 
               <label>FECHA Y HORA DE ENTREGA <b>*</b></label>
               <div class="date-fields">
@@ -361,13 +358,12 @@
               </div>
               ${reqEnabled
                 ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                     <small style="color:#15803d;">✓ Fecha y hora actuales prellenadas automáticamente.</small>
                    </div>`
                 : '<small>ⓘ En línea debes llenar fecha y hora manualmente en cada carga.</small>'}
             </div>
 
             <div class="form-column">
-              <label>PUBLICACIONES RELACIONADAS <b>*</b></label>
+              <label>PUBLICACIONES RELACIONADAS</label>
               ${salesState.pubs
                 .map((pub, idx) => {
                   const err = salesState.pubErrors[idx];
@@ -378,8 +374,8 @@
                     : [];
 
                   return `
-                    <div class="publication">
-                      <div class="publication-field" style="flex:1;">
+                    <div class="publication-field">
+                      <div class="publication">
                         <input id="sale-pub-${idx}" class="${err ? 'has-error' : ''}" inputmode="${chObj.inputMode}" placeholder="${esc(chObj.pubPh)}" value="${esc(pub)}" oninput="HubViewsVentas.setPub(${idx}, this.value)">
                         ${err ? `<small class="field-error">${esc(err)}</small>` : ''}
                         ${reqEnabled && matched
@@ -395,16 +391,16 @@
                             </div>`
                           : ''}
                       </div>
-                      ${salesState.pubs.length > 1
-                        ? `<button type="button" class="icon-button" title="Quitar publicación" onclick="HubViewsVentas.removePub(${idx})">
-                            <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+                      ${true
+                        ? `<button type="button" class="icon-button" title="Eliminar publicación" ${salesState.pubs.length > 1 ? '' : 'disabled'} onclick="HubViewsVentas.removePub(${idx})">
+                            <svg viewBox="0 0 24 24"><path d="M7 3.5h6m-8.5 2h11m-9.5 0 .7 10.5h6.6L14 5.5M8.5 8v5.5m3-5.5v5.5"></path></svg>
                           </button>`
                         : ''}
                     </div>`;
                 })
                 .join('')}
 
-              <div class="recipes-note">
+              <div class="recipes-note" ${pending ? '' : 'hidden'}>
                 ${(() => {
                   const recs = d.recetas || [];
                   const r0 = recs[0] || {};
@@ -431,7 +427,6 @@
           </section>
 
           <section class="table-actions">
-            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
               <button type="button" class="secondary" ${selectedIds.length ? '' : 'disabled'} onclick="HubViewsVentas.sendToFulfillment()">
                 🛒 Mandar a surtir <span class="selection-count">(${selectedIds.length})</span>
               </button>
@@ -444,7 +439,7 @@
                   </button>`
                 : ''}
               <span>${selectedIds.length ? `${selectedIds.length} venta(s) seleccionada(s).` : 'Selecciona ventas para habilitar la acción.'}</span>
-            </div>
+            
           </section>
 
           <section class="card table-wrap">
@@ -515,8 +510,11 @@
     const shown = getSurtidoShown(db);
     const reqOrder = reqEnabled;
 
+    const surtPages = Math.max(1, Math.ceil(shown.length / salesState.surtidoPerPage));
+    const surtPage = Math.min(salesState.surtidoPage, surtPages);
+    const surtRows = shown.slice((surtPage - 1) * salesState.surtidoPerPage, surtPage * salesState.surtidoPerPage);
     const listHtml = shown.length
-      ? shown
+      ? surtRows
           .map((s, listIdx) => {
             const first = s.items[0] || {};
             const urgency = getSaleUrgency(s, reqEnabled);
@@ -534,7 +532,7 @@
                   <em>${esc(s.deliveryAt)}</em>
                   <small># Venta: ${esc(s.number)}</small>
                   <small># Publicación: ${esc(first.pubCode || '—')}</small>
-                  ${reqOrder ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;">Posición en lista: ${listIdx + 1} de ${shown.length}</small>` : ''}
+                  
                   ${db.requestedChangesEnabled && s.reactivatedAt ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">↺ Reactivada: ${esc(s.reactivatedAt)}${s.firstPickedAt ? ` · 1.er surtido: ${esc(s.firstPickedAt)}` : ''}</small>` : ''}
                 </div>
 
@@ -598,7 +596,7 @@
               <div class="printer-picker">
                 <div class="printer-picker-heading">
                   <span>IMPRESORA DE COMANDAS</span>
-                  <button type="button" title="Actualizar impresoras" onclick="HubViewsVentas.testPrint()">Actualizar impresoras</button>
+                  <button type="button" title="Actualizar impresoras" onclick="HubViewsVentas.testPrint()"><svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2"><path d="M20 7v5h-5M4 17v-5h5M6.1 8.5A7 7 0 0 1 18.5 7M17.9 15.5A7 7 0 0 1 5.5 17"></path></svg></button>
                 </div>
                 <div class="printer-select-row">
                   <span class="qz-status-dot connected"></span>
@@ -619,10 +617,10 @@
           </header>
 
           <section class="metrics-grid">
-            <article class="metric-card"><span>TOTAL POR SURTIR</span><strong>${allInFulfillment.length}</strong></article>
-            <article class="metric-card urgent"><span>URGENTES</span><strong>${urgentCount}</strong></article>
-            <article class="metric-card"><span>COMANDAS IMPRESAS HOY</span><strong>${printedToday}</strong></article>
-            <article class="metric-card success"><span>VENTAS SURTIDAS HOY</span><strong>${fulfilledToday.length}</strong></article>
+            <article class="metric-card"><span>TOTAL POR SURTIR</span><strong>${allInFulfillment.length}</strong><svg viewBox="0 0 24 24" class="metric-icon"><path d="M9 11l2 2 4-4M19 12a7 7 0 1 1-4-6.3 M16 3h5v5"></path></svg></article>
+            <article class="metric-card urgent"><span>URGENTES</span><strong>${urgentCount}</strong><svg viewBox="0 0 24 24" class="metric-icon"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v6M12 17h.01"></path></svg></article>
+            <article class="metric-card"><span>COMANDAS IMPRESAS HOY</span><strong>${printedToday}</strong><svg viewBox="0 0 24 24" class="metric-icon"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"></path></svg></article>
+            <article class="metric-card success"><span>VENTAS SURTIDAS HOY</span><strong>${fulfilledToday.length}</strong><svg viewBox="0 0 24 24" class="metric-icon"><circle cx="12" cy="12" r="8.5"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg></article>
           </section>
 
           <section class="card fulfillment-filters">
@@ -661,6 +659,14 @@
           </section>
 
           <section class="fulfillment-list">${listHtml}</section>
+
+          <nav class="fulfillment-pagination">
+            <button type="button" class="pagination-side" ${surtPage <= 1 ? 'disabled' : ''} onclick="HubViewsVentas.setField('surtidoPage', ${surtPage - 1})">Anterior</button>
+            <div class="pagination-center">
+              <label class="per-page-control">Mostrar <select onchange="HubViewsVentas.setField('surtidoPerPage', Number(this.value))">${[5, 12, 15, 25].map((n) => `<option value="${n}" ${salesState.surtidoPerPage === n ? 'selected' : ''}>${n}</option>`).join('')}</select> por página</label>
+            </div>
+            <button type="button" class="pagination-side" ${surtPage >= surtPages ? 'disabled' : ''} onclick="HubViewsVentas.setField('surtidoPage', ${surtPage + 1})">Siguiente</button>
+          </nav>
 
           ${renderScanModal(db)}
           ${renderSalesModal(db)}
@@ -761,9 +767,9 @@
               .map((it) => {
                 const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                 return `<div class="review-component-group">
-                  <small>${esc(it.idOmova)}${it.recipeModified ? ' (ajustada)' : ''}</small>
-                  ${it.components.map((c) => `<span>${esc(c.np)} <i>${esc(fmtSaleCompQty(c.qty, c.np))}</i></span>`).join('')}
-                  ${extraLive.map((p) => `<span>${esc(p.np)} <i>${esc(fmtSaleCompQty(p.qty, p.np))}</i></span>`).join('')}
+                  ${it.recipeModified ? '<small class="recipe-modified-badge">Ajustada en venta</small>' : ''}
+                  ${it.components.map((c) => `<span><b>${esc(fmtSaleCompQty(c.qty, c.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(c.np)}</span>`).join('')}
+                  ${extraLive.map((p) => `<span><b>${esc(fmtSaleCompQty(p.qty, p.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(p.np)}</span>`).join('')}
                 </div>`;
               })
               .join('');
@@ -774,14 +780,13 @@
                   .map((it) => {
                     const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                     return `<div class="review-component-group">
-                      <small>${esc(it.idOmova)}</small>
                       ${it.components
                         .map((c) => {
                           const isMis = compMismatch(c);
                           const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
                           const pickNp = c.pickedNp || c.np;
                           return `<span${isMis ? ' class="mismatch"' : ''}>
-                            ${esc(pickNp)} <i>${esc(fmtSaleCompQty(pickQ, pickNp))}</i>
+                            <i>⊙</i> <b>${esc(fmtSaleCompQty(pickQ, pickNp).replace(/^× (.*)$/, '$1x'))}</b> ${esc(pickNp)}
                             ${c.usedException ? ` <b class="exc-badge-inline" title="${esc(c.exceptionNote || 'Regla de excepción aplicada')}">⇄ Excepción</b>` : ''}
                           </span>`;
                         })
@@ -792,9 +797,7 @@
                   .join('');
 
             let decisionHtml = '';
-            const deleteBtnHtml = reqEnabled
-              ? `<button type="button" class="review-detail-link" style="color:#b91c1c;" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar</button>`
-              : '';
+            const deleteBtnHtml = '';
             if (isCancelled) {
               decisionHtml = `
                 <span class="cancelled-status">× CANCELADA</span><span class="cancelled-reason">△ Reportada · ${esc(s.reportNote || 'Cancelada')}</span>
@@ -811,12 +814,11 @@
               decisionHtml = `
                 <span class="warehouse-exited-status">✓ Salido de almacén</span>
                 ${(s.returns || []).length ? '<span class="warehouse-exited-status" style="color:#b45309;">↩ Devolución parcial</span>' : ''}
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-                  <button type="button" class="review-detail-link" onclick="HubViewsVentas.openSaleTrace(${s.id})">Trazabilidad</button>
-                  <button type="button" class="review-detail-link" onclick="HubViewsVentas.openReturnModal(${s.id})">Devolución</button>
-                  <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
-                  ${deleteBtnHtml}
-                </div>`;
+                <div class="review-report-actions">
+                  <button type="button" onclick="HubViewsVentas.openSaleTrace(${s.id})">Trazabilidad</button>
+                  <button type="button" onclick="HubViewsVentas.openReturnModal(${s.id})">Devolución</button>
+                </div>
+                <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>`;
             } else {
               decisionHtml = `
                 <div class="review-decision">
@@ -841,13 +843,11 @@
 
             return `<tr class="${isSel ? 'is-selected' : ''} ${isCancelled ? 'reported-cancelled' : ''}">
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || s.exited ? 'disabled' : ''} onchange="HubViewsVentas.toggleReview(${s.id}, this.checked)"></td>
-              <td><button type="button" class="review-sale-id" title="${esc(s.number)}" onclick="HubViewsVentas.openDrawer(${s.id})"><strong>${esc(s.number)}</strong></button></td>
+              <td><button type="button" class="review-sale-id" title="${esc(s.number)}" onclick="HubViewsVentas.openDrawer(${s.id})">${esc(s.number)}</button></td>
               <td>
-                <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
-                  <span class="review-channel ${channelBadgeClass(s.channel)}">${esc(channelDisplayName(s.channel))}</span>${fullBadge}
-                </div>
+                <span class="review-channel ${channelBadgeClass(s.channel)}"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1 11H6L4 7Zm4 0a4 4 0 0 1 8 0"></path></svg>${esc(channelDisplayName(s.channel))}</span>${fullBadge}
               </td>
-              <td><strong>${esc(first.title || 'Venta')}</strong><small>${esc(s.owner)}${s.full ? ' · FULL' : ''}</small>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}${recipeChangedBadge}</td>
+              <td><strong>${esc(first.title || 'Venta')}</strong><b class="product-tag">${esc(first.classification || 'KF')}</b>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<span class="req-change-badge" style="display:inline-block;margin-top:4px;">Full · validar antes de descontar</span>' : ''}${recipeChangedBadge}</td>
               <td>${expectedHtml}</td>
               <td>${pickedHtml}</td>
               <td>
@@ -871,15 +871,15 @@
           </header>
 
           <section class="metrics-grid review-metrics">
-            <article class="metric-card"><span>SURTIDAS POR REVISAR</span><strong>${porRevisar}</strong></article>
-            <article class="metric-card urgent"><span>CON DISCREPANCIA</span><strong>${discrepancia}</strong></article>
-            <article class="metric-card success"><span>AUTORIZADAS</span><strong>${autorizadas}</strong></article>
-            <article class="metric-card"><span>SALIDAS MARCADAS HOY</span><strong>${salidasHoy}</strong></article>
+            <article class="metric-card"><span>SURTIDAS POR REVISAR</span><strong>${porRevisar}</strong><svg viewBox="0 0 24 24" class="metric-icon"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3 2"></path></svg></article>
+            <article class="metric-card urgent"><span>CON DISCREPANCIA</span><strong>${discrepancia}</strong><svg viewBox="0 0 24 24" class="metric-icon"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v6M12 17h.01"></path></svg></article>
+            <article class="metric-card success"><span>AUTORIZADAS</span><strong>${autorizadas}</strong><svg viewBox="0 0 24 24" class="metric-icon"><circle cx="12" cy="12" r="8.5"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg></article>
+            <article class="metric-card"><span>SALIDAS MARCADAS HOY</span><strong>${salidasHoy}</strong><svg viewBox="0 0 24 24" class="metric-icon"><path d="M5 6h2l2 10h8l2-7H8M10 20h.01M17 20h.01"></path></svg></article>
           </section>
 
           <section class="card review-filters">
             ${reqEnabled
-              ? `<input id="review-search-input" type="search" class="review-search-input" placeholder="Buscar por # de venta, publicación o SKU…" value="${esc(salesState.reviewQuery)}" oninput="HubViewsVentas.setField('reviewQuery', this.value)">`
+              ? `<input id="review-search-input" type="search" class="review-search" placeholder="Buscar por # de venta, publicación o SKU…" value="${esc(salesState.reviewQuery)}" oninput="HubViewsVentas.setField('reviewQuery', this.value)">`
               : ''}
             <select aria-label="Filtrar por canal" onchange="HubViewsVentas.setField('reviewChannel', this.value)">
               <option value="all" ${salesState.reviewChannel === 'all' ? 'selected' : ''}>Por canal</option>
@@ -921,7 +921,7 @@
           </section>
 
           <section class="card review-selection-bar">
-            <strong>${selectedIds.length ? `${selectedIds.length} seleccionada(s)` : 'Selecciona ventas para autorizar o dar salida'}</strong>
+            <strong>${selectedIds.length ? `${selectedIds.length} seleccionada(s)` : 'Ninguna venta seleccionada'}</strong>
             <div>
               <button type="button" class="review-authorize-selected" ${selectedIds.length ? '' : 'disabled'} onclick="HubViewsVentas.authorizeSelected()">⊙ Autorizar seleccionadas</button>
               <button type="button" class="review-exit-button" onclick="HubViewsVentas.markWarehouseExit()">🛒 Marcar salida de almacén</button>
@@ -932,18 +932,20 @@
             <table class="review-table">
               <thead>
                 <tr>
-                  <th></th><th>ID VENTA</th><th>CANAL</th><th>TÍTULO</th><th>RECETA (ESPERADO)</th><th>LO QUE SE SURTIÓ</th><th>FECHA Y HORA</th><th>REVISIÓN</th>
+                  <th><input type="checkbox" onchange="document.querySelectorAll('.review-table tbody input[type=checkbox]:not(:disabled)').forEach((c) => { if (c.checked !== this.checked) c.click(); })"></th><th>ID VENTA</th><th>CANAL</th><th>TÍTULO</th><th>RECETA (ESPERADO)</th><th>LO QUE SE SURTIÓ</th><th>FECHA Y HORA</th><th>REVISIÓN</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
-            <div class="catalog-pagination">
-              <button type="button" ${page <= 1 ? 'disabled' : ''} onclick="HubViewsVentas.setField('reviewPage', ${page - 1})">Anterior</button>
-              <span>Página ${page} de ${totalPages}</span>
-              <label>Mostrar <select onchange="HubViewsVentas.setField('reviewPerPage', Number(this.value))">${[5, 10, 15, 25].map((n) => `<option value="${n}" ${salesState.reviewPerPage === n ? 'selected' : ''}>${n}</option>`).join('')}</select> por página</label>
-              <button type="button" ${page >= totalPages ? 'disabled' : ''} onclick="HubViewsVentas.setField('reviewPage', ${page + 1})">Siguiente</button>
-            </div>
           </section>
+            <nav class="fulfillment-pagination review-pagination">
+              <button type="button" class="pagination-side" ${page <= 1 ? 'disabled' : ''} onclick="HubViewsVentas.setField('reviewPage', ${page - 1})">Anterior</button>
+              <div class="pagination-center">
+                <div class="page-numbers">${Array.from({ length: totalPages }, (_, i) => `<button type="button" class="${page === i + 1 ? 'active' : ''}" onclick="HubViewsVentas.setField('reviewPage', ${i + 1})">${i + 1}</button>`).join('')}</div>
+                <label class="per-page-control">Mostrar <select onchange="HubViewsVentas.setField('reviewPerPage', Number(this.value))">${[5, 10, 15, 25].map((n) => `<option value="${n}" ${salesState.reviewPerPage === n ? 'selected' : ''}>${n}</option>`).join('')}</select> por página</label>
+              </div>
+              <button type="button" class="pagination-side" ${page >= totalPages ? 'disabled' : ''} onclick="HubViewsVentas.setField('reviewPage', ${page + 1})">Siguiente</button>
+            </nav>
 
           ${renderReviewDrawer(db)}
           ${renderSalesModal(db)}
@@ -1222,9 +1224,9 @@
                   const isOcfPart = ocf.isOcfSingleScanPart(code, partsRef) || /^(CFF|CCF)-\d+$/i.test(code);
                   return isOcfPart ? ocf.formatQtyWithUnit(qty, code, partsRef) : `× ${qty}`;
                 };
-                return `<div class="review-detail-product">
+                return `<section class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
-                  <p><span class="review-channel detail">${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : ''} · ${esc(it.idOmova)} · ${esc(s.owner)}</p>
+                  <p><span class="review-channel detail ${channelBadgeClass(s.channel)}"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1 11H6L4 7Zm4 0a4 4 0 0 1 8 0"></path></svg>${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? '<span class="full-badge-pill">FULL</span>' : ''} · ${esc(s.date || s.deliveryAt || s.createdAt || '')} · <b class="product-tag">${esc(it.classification || 'KF')}</b></p>
                   ${pending && (s.reactivatedAt || s.firstPickedAt)
                     ? `<div style="margin:6px 0 10px;padding:6px 10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:0.8rem;color:#1e3a8a;">${s.reactivatedAt ? `<strong>↺ Reactivada:</strong> ${esc(s.reactivatedAt)}` : ''}${s.reactivatedAt && s.firstPickedAt ? ' · ' : ''}${s.firstPickedAt ? `<strong>1.er surtido conservado:</strong> ${esc(s.firstPickedAt)}` : ''}</div>`
                     : ''}
@@ -1234,46 +1236,46 @@
                   <div class="review-detail-columns">
                     <article>
                       <h4>RECETA (ESPERADO)</h4>
-                      ${it.components.map((c) => `<span>${esc(c.np)} <i>${esc(fmtDrawerQty(c.qty, c.np))}</i></span>`).join('')}
-                      ${extraLive.map((p) => `<span>${esc(p.np)} <i>${esc(fmtDrawerQty(p.qty, p.np))}</i></span>`).join('')}
+                      ${it.components.map((c) => `<span><b>${esc(fmtDrawerQty(c.qty, c.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(c.np)}</span>`).join('')}
+                      ${extraLive.map((p) => `<span><b>${esc(fmtDrawerQty(p.qty, p.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(p.np)}</span>`).join('')}
                     </article>
                     <article>
-                      <h4>LO QUE SE SURTIÓ</h4>
+                      <h4>${s.full ? 'SURTE MERCADO LIBRE (FULL)' : 'LO QUE SE SURTIÓ'}</h4>
                       ${it.components
                         .map((c) => {
                           const isMis = compMismatch(c);
                           const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
                           const pickNp = c.pickedNp || c.np;
-                          return `<span${pending && isMis ? ' class="mismatch"' : ''}>${esc(pickNp)} <i>${esc(fmtDrawerQty(pickQ, pickNp))}</i>${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`;
+                          return `<span${pending && isMis ? ' class="mismatch"' : ''}><i>⊙</i> <b>${esc(fmtDrawerQty(pickQ, pickNp).replace(/^× (.*)$/, '$1x'))}</b> ${esc(pickNp)}${c.usedException ? ' <b class="exc-badge-inline">⇄ Excepción</b>' : ''}</span>`;
                         })
                         .join('')}
                       ${extraLive.map((p) => `<span class="mismatch">${esc(p.np)} <i>× 0</i></span>`).join('')}
                     </article>
                   </div>
+                  </section>
                   ${hasMismatch
-                    ? `<div class="review-match is-mismatch" style="min-height:auto;margin-top:14px;">
+                    ? `<div class="review-match is-mismatch">
                         <strong>⚠ Discrepancia entre receta y surtido</strong>
                         <span>${pending ? 'Salida de almacén bloqueada mientras exista una diferencia real sin excepción autorizada.' : 'Se detectó diferencia entre lo esperado y lo surtido.'}</span>
                       </div>`
                     : showExcBanner
-                    ? `<div class="review-match is-exception" style="min-height:auto;margin-top:14px;">
+                    ? `<div class="review-match is-exception">
                         <strong>⇄ Surtido con pieza equivalente (excepción)</strong>
                         <span>Se surtió mediante regla activa de <em>Excepciones</em>: ${esc(excSummary)}.</span>
                       </div>`
-                    : `<div class="review-match" style="min-height:auto;margin-top:14px;">
+                    : `<div class="review-match">
                         <strong>✓ El surtido coincide con la receta</strong>
                         <span>Todas las piezas validadas correctamente en almacén.</span>
-                      </div>`}
-                </div>`;
+                      </div>`}`;
               })
               .join('')}
           </div>
-          <footer>
-            ${s.exited
-              ? `<span class="review-locked-note" style="grid-column:1/-1;">✓ Esta venta ya salió de almacén; su revisión ya no se puede cambiar.</span>`
-              : `<button type="button" class="reject" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected'); HubViewsVentas.closeDrawer();">No autorizar</button>
-                 <button type="button" class="authorize" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized'); HubViewsVentas.closeDrawer();">Autorizar venta</button>`}
-          </footer>
+          ${s.exited
+            ? '<footer class="review-locked-note">✓ Esta venta ya salió de almacén; su revisión ya no se puede cambiar.</footer>'
+            : `<footer>
+                <button type="button" class="reject" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected'); HubViewsVentas.closeDrawer();">No autorizar</button>
+                <button type="button" class="authorize" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized'); HubViewsVentas.closeDrawer();">Autorizar venta</button>
+              </footer>`}
         </aside>
       </div>`;
   }
@@ -1641,46 +1643,20 @@
             const partObj = parts.find((p) => String(p.np || '').toUpperCase() === String(r.requestedNp || '').toUpperCase());
             const codes = HubDB.getExceptionCodes ? HubDB.getExceptionCodes(r) : [r.acceptedCode].filter(Boolean);
 
-            const acceptedHtml = r.ruleType === 'substitute'
-              ? `<div class="exc-multi-table-list">
-                  ${codes
-                    .map((code) => {
-                      const subObj = parts.find((p) => String(p.np || '').toUpperCase() === code);
-                      const subStock = getAzStock(code);
-                      return `<div class="exc-multi-table-row">
-                        <span class="exc-chip-code">${esc(code)}</span>
-                        <small>${subObj ? `${esc(subObj.desc)} · ` : ''}Disp. AZ: <b>${subStock}</b></small>
-                      </div>`;
-                    })
-                    .join('')}
-                  <small style="color:#475569;">Al surtir cualquiera de estas claves se descuenta la pieza escaneada.</small>
-                </div>`
-              : `<strong>${esc(codes[0] || r.acceptedCode)}</strong>
-                 <small style="display:block;color:#475569;">Valida como ${esc(r.requestedNp)} y descuenta ${esc(r.requestedNp)}</small>`;
+            const acceptedHtml = codes.map((code) => `<div>${esc(code)}</div>`).join('');
 
             return `<tr>
-              <td>
-                <strong>${esc(r.requestedNp)}</strong>
-                ${partObj ? `<small style="display:block;color:#64748b;">${esc(partObj.desc)}</small>` : ''}
-              </td>
-              <td>
-                <span class="exc-type-badge ${r.ruleType === 'substitute' ? 'is-sub' : 'is-upc'}">
-                  ${r.ruleType === 'substitute' ? `⇄ Equivalencia (${codes.length})` : '▮▯ Código UPC / Alias'}
-                </span>
-              </td>
+              <td><strong>${esc(r.requestedNp)}</strong></td>
+              <td>${r.ruleType === 'substitute' ? 'Pieza equivalente' : 'Código UPC'}</td>
               <td>${acceptedHtml}</td>
+              <td>${r.durationType === 'temporary' ? `${esc(r.validFrom || '—')} → ${esc(r.validUntil || '—')}` : 'Indeterminada'}</td>
+              <td><small>${esc(r.reason || '—')}</small></td>
+              <td><span class="exception-status ${st === 'valid' ? 'active' : 'inactive'}">${stLabel}</span></td>
               <td>
-                ${r.durationType === 'temporary'
-                  ? `<strong>Por tiempo</strong><small style="display:block;color:#64748b;">${esc(r.validFrom || '—')} → ${esc(r.validUntil || '—')}</small>`
-                  : '<strong>Indeterminada</strong><small style="display:block;color:#64748b;">Hasta desactivarla</small>'}
-              </td>
-              <td style="max-width:240px;">${esc(r.reason || '—')}</td>
-              <td><span class="exc-status-pill ${stClass}">${stLabel}</span></td>
-              <td>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openExceptionModal(${r.id})">Editar</button>
-                  <button type="button" class="sale-recipe-btn" onclick="HubDB.actions.toggleException(${r.id})">${r.active ? 'Desactivar' : 'Activar'}</button>
-                  <button type="button" class="sale-recipe-btn" style="color:#b91c1c;border-color:#fecaca;" onclick="HubViewsVentas.deleteException(${r.id})">Eliminar</button>
+                <div class="row-actions-cell">
+                  <button type="button" class="sale-status-btn" onclick="HubViewsVentas.openExceptionModal(${r.id})">Editar</button>
+                  <button type="button" class="sale-status-btn" onclick="HubDB.actions.toggleException(${r.id})">${r.active ? 'Desactivar' : 'Activar'}</button>
+                  <button type="button" class="sale-status-btn danger" onclick="HubViewsVentas.deleteException(${r.id})">Eliminar</button>
                 </div>
               </td>
             </tr>`;
@@ -1692,7 +1668,7 @@
       scope: 'data-v-7fbad023',
       html: `
         <div class="sales-page">
-          <header style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+          <header class="exceptions-header">
             <div>
               <h1>Excepciones de surtido</h1>
               <p>Reglas exclusivas del escáner del Panel de surtido: admitir una pieza equivalente o el código UPC del envase. No modifican recetas ni inventario.</p>
@@ -1701,7 +1677,7 @@
           </header>
 
           <section class="card table-wrap">
-            <table>
+            <table class="exceptions-table">
               <thead>
                 <tr>
                   <th>PIDE LA RECETA</th>

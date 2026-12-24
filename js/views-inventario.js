@@ -103,7 +103,7 @@
     if (tab === 'Entidades fiscales') {
       const list = d.fiscalEntities || [];
       formHtml = `
-        <form class="fiscal-entity-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
+        <form class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="RFC (12 o 13 caracteres)" maxlength="13" required>
           <input name="col2" placeholder="Nombre o razón social" required>
           <select name="col3">
@@ -122,7 +122,7 @@
               return `<tr>
                 <td><strong>${esc(it.rfc)}</strong></td>
                 <td>${isEdit ? `<input id="edit-list-name" value="${esc(it.name)}" style="padding:6px 8px;border:1px solid #93c5fd;border-radius:6px;width:100%;">` : esc(it.name)}</td>
-                <td><span class="relationship-badge ${esc(it.relationship)}">${esc(relLabel[it.relationship] || it.relationship)}</span></td>
+                <td><span>${esc(relLabel[it.relationship] || it.relationship)}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
                   ${isEdit
@@ -288,7 +288,7 @@
             <p>Base oficial de claves operativas.</p>
           </div>
           <div class="header-actions">
-            <button type="button" class="download" onclick="HubViewsInv.exportParts()">${downloadSvg}Descargar XLSX</button>
+            <button type="button" onclick="HubViewsInv.exportParts()">${downloadSvg}Descargar XLSX</button>
             <label class="upload">
               <input type="file" accept=".xlsx,.csv" onchange="HubViewsInv.uploadPartsFile(this)">
               ↑ Subir archivo
@@ -306,7 +306,6 @@
             </select>
             <div class="filter-buttons">
               <button type="button" class="${invState.partsMode === 'all' ? 'active' : ''}" onclick="HubViewsInv.setPartsMode('all')">Todos</button>
-              <button type="button" class="${invState.partsMode === 'ocf21' ? 'active' : ''}" onclick="HubViewsInv.setPartsMode('ocf21')">Alta OCF (${ocfCount})</button>
               <button type="button" class="${invState.partsMode === 'incomplete' ? 'active' : ''}" onclick="HubViewsInv.setPartsMode('incomplete')">Por completar</button>
             </div>
             <span>${filtered.length} números de parte</span>
@@ -341,16 +340,16 @@
                           ? `<div style="margin-top:3px;font-size:11px;color:#0369a1;font-weight:600;">Compra: ${esc(pCfg.purchase_unit)} × ${pCfg.purchase_factor.toLocaleString('es-MX')} → ${esc(pCfg.stock_unit_short)}</div>`
                           : '';
                         return `<tr>
-                          <td><strong>${esc(p.np)}</strong>${isOcfP ? ' <span class="ocf-mini-tag">OCF</span>' : ''}</td>
+                          <td><strong>${esc(p.np)}</strong></td>
                           <td>${esc(p.oem)}</td>
-                          <td class="description">${esc(p.desc)}</td>
+                          <td>${esc(p.desc)}</td>
                           <td>${esc(p.cat)}</td>
-                          <td><span class="ocf-unit-pill">${esc(unitRaw)}</span>${purchaseBadge}</td>
-                          <td class="existence"><strong>${p.existencia.toLocaleString('es-MX')}</strong> <small class="ocf-unit-inline">${esc(unitTxt)}</small></td>
-                          <td class="numeric">${esc(p.r1)}</td>
-                          <td class="numeric">${esc(p.r3)}</td>
-                          <td class="numeric">${esc(p.r6)}</td>
-                          <td class="numeric">${esc(p.r12)}</td>
+                          <td>${esc(unitRaw)}${purchaseBadge}</td>
+                          <td><strong>${p.existencia.toLocaleString('es-MX')}</strong></td>
+                          <td>${esc(p.r1)}</td>
+                          <td>${esc(p.r3)}</td>
+                          <td>${esc(p.r6)}</td>
+                          <td>${esc(p.r12)}</td>
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openPartDetail('${esc(p.np)}')">Detalle</button>
                             <button type="button" onclick="HubViewsInv.openPartModal('${esc(p.np)}')">Editar</button>
@@ -482,11 +481,11 @@
           </div>
           ${reqEnabled
             ? `<div class="catalog-pagination">
-                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length} movimientos</span>
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length}</span>
+                <div>
+                  <label class="per-page-control">
                     Por página
-                    <select class="pagination-per-page" onchange="HubViewsInv.setMovPerPage(this.value)">
+                    <select onchange="HubViewsInv.setMovPerPage(this.value)">
                       ${[25, 50, 100].map((n) => `<option value="${n}" ${perPage === n ? 'selected' : ''}>${n}</option>`).join('')}
                     </select>
                   </label>
@@ -575,10 +574,7 @@
             <button type="submit" class="upload">Validar archivo</button>
           </form>
           <p class="hint">Esta etapa solo lee, detecta encabezados y muestra una vista previa. No importa datos.</p>
-          <div style="margin-top:10px;padding:10px 12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:8px;font-size:12.5px;color:#1e3a8a;line-height:1.45;">
-            <strong>Existencias iniciales — siempre en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>):</strong>
-            el cargador de <em>Existencias iniciales</em> <strong>no aplica</strong> la conversión automática de compra (<code>M LINEAL</code> / <code>KILOS</code>). Las cantidades del Excel deben venir ya en unidad base de inventario (<code>cm²</code> para fibra en rollo, <code>g</code> para fibra forjada <code>OCF-006</code>/<code>OCF-007</code> y resinas/catalizadores, <code>pza</code> para flakes y automotriz), permitiendo cargar rollos empezados o botes abiertos con exactitud.
-          </div>
+          ${db.requestedChangesEnabled ? `<p class="hint">Existencias iniciales siempre se capturan en unidad base (cm², g, pza): no aplica la conversión de compra.</p>` : ''}
         </section>
 
         ${previewHtml}
@@ -586,7 +582,7 @@
         <section class="catalog-card">
           <div class="table-wrap">
             <table>
-              <thead><tr><th>ARCHIVO</th><th>TIPO</th><th>ESTADO</th><th>FILAS</th><th>FECHA</th></tr></thead>
+              <thead><tr><th>ARCHIVO</th><th>TIPO</th><th>ESTADO</th><th>FILAS</th><th>FECHA</th><th></th></tr></thead>
               <tbody>
                 ${history
                   .map(
@@ -729,8 +725,8 @@
               <td><span class="purchase-order-status ${statusCls}">${esc(o.status)}</span>${pending && oRels.some((r) => r.pendingAdjust) ? '<small style="display:block;color:#c2410c;font-weight:700;">Ajuste por confirmar</small>' : ''}</td>
               <td class="row-actions">
                 <button type="button" onclick="HubViewsInv.toggleOrderDetail(${o.id})">${isExp ? 'Cerrar' : 'Detalle'}</button>
-                ${reqEnabled ? `<button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>` : ''}
                 ${o.status !== 'CERRADA' ? `<button type="button" title="Agregar partidas sin editar las anteriores" onclick="HubViewsInv.openAmendModal(${o.id})">＋ Ampliar</button>` : ''}
+                ${reqEnabled ? `<button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>` : ''}
                 ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openNewReleaseModal(${o.id})">Nuevo release</button>` : ''}
                 ${pending > 0 && o.status !== 'CERRADA' && o.status !== 'CONSUMIDA' ? `<button type="button" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
                 <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('orders', ${o.id})">Eliminar</button>
@@ -748,7 +744,7 @@
             <p>Control de partidas, saldos y releases por orden.</p>
           </div>
           <div class="header-actions">
-            ${reqEnabled ? `<button type="button" class="download" onclick="HubViewsInv.exportOrders()">${downloadSvg}Descargar XLSX</button>` : ''}
+            ${reqEnabled ? `<button type="button" onclick="HubViewsInv.exportOrders()">${downloadSvg}Descargar XLSX</button>` : ''}
             <button type="button" class="upload" onclick="HubViewsInv.openNewOrderModal()">＋ Nueva orden</button>
           </div>
         </header>
@@ -763,7 +759,7 @@
         <section class="catalog-card">
           ${reqEnabled
             ? `<div class="catalog-controls">
-                <input id="inv-ord-search" type="search" placeholder="Buscar por OC, OP, proveedor o parte…" value="${esc(invState.ordQuery)}" oninput="HubViewsInv.setOrdFilter('ordQuery', this.value)">
+                <input id="inv-ord-search" type="search" class="table-search" placeholder="Buscar orden, OC, OP, proveedor o número de parte" value="${esc(invState.ordQuery)}" oninput="HubViewsInv.setOrdFilter('ordQuery', this.value)">
                 <select onchange="HubViewsInv.setOrdFilter('ordStatus', this.value)">
                   <option value="">Todos los estados</option>
                   ${['ABIERTA', 'PARCIAL', 'CERRADA', 'CONSUMIDA'].map((st) => `<option value="${st}" ${invState.ordStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
@@ -787,11 +783,11 @@
           </div>
           ${reqEnabled
             ? `<div class="catalog-pagination">
-                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length} órdenes</span>
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length}</span>
+                <div>
+                  <label class="per-page-control">
                     Por página
-                    <select class="pagination-per-page" onchange="HubViewsInv.setOrdPerPage(this.value)">
+                    <select onchange="HubViewsInv.setOrdPerPage(this.value)">
                       ${[25, 50, 100].map((n) => `<option value="${n}" ${perPage === n ? 'selected' : ''}>${n}</option>`).join('')}
                     </select>
                   </label>
@@ -818,7 +814,7 @@
 
     const stageFilter = isReception ? invState.receptionStage : invState.ingressStage;
     const ownerFilter = isReception ? invState.receptionOwner : invState.ingressOwner;
-    const iq = !isReception && reqEnabled ? (invState.ingressQuery || '').trim().toLowerCase() : '';
+    const iq = reqEnabled ? (invState.ingressQuery || '').trim().toLowerCase() : '';
 
     const porRecibir = releases.filter((r) => r.stage === 'to_receive').length;
     const porIngresar = releases.filter((r) => r.stage === 'to_ingress').length;
@@ -840,7 +836,7 @@
       return mStage && mOwner && mQuery;
     });
 
-    const useIngPagination = !isReception && reqEnabled;
+    const useIngPagination = !isReception;
     const ingPerPage = invState.ingressPerPage || 25;
     const ingTotalPages = Math.max(1, Math.ceil(filtered.length / ingPerPage));
     if (invState.ingressPage > ingTotalPages) invState.ingressPage = ingTotalPages;
@@ -912,12 +908,10 @@
 
             return `<tr class="release-row ${isExp ? 'is-expanded' : ''}">
               <td>
-                <button type="button" class="release-toggle ${!r.arrivedAt && !relEntries.length && !r.lines.length ? 'is-empty' : ''}" onclick="HubViewsInv.toggleRelease(${r.id})">
-                  ${chevronSvg}
-                  <span>${esc(r.number)}</span>
-                </button>
+                <b>${esc(r.number)}</b>
+                <small>${esc(String(r.orderedAt || r.date || r.createdAt || r.arrivedAt || '').slice(0, 10))}</small>
               </td>
-              <td><strong>${esc(r.oc)}</strong><small>${esc(r.owner)}</small></td>
+              <td>${esc(r.oc)} · ${esc(r.owner)}</td>
               <td>${esc(r.supplier)}</td>
               <td>${r.lines.slice(0, 5).map((l) => `<div>${esc(l.np)}</div>`).join('')}${r.lines.length > 5 ? `<small style="color:#64748b;font-weight:700;">+${r.lines.length - 5} partidas más</small>` : ''}</td>
               <td class="numeric">${ped}</td>
@@ -953,8 +947,8 @@
           <div class="header-actions">
             ${isReception
               ? `<button type="button" class="upload" onclick="HubViewsInv.openReceiveModal()">＋ Recibir material</button>`
-              : `<button type="button" class="download" onclick="HubViewsInv.exportIngress()">${downloadSvg}Descargar XLSX</button>
-                 <button type="button" class="download" onclick="HubViewsInv.openHistoricIngressModal()">＋ Carga histórica</button>
+              : `<button type="button" onclick="HubViewsInv.exportIngress()">${downloadSvg}Descargar XLSX</button>
+                 <button type="button" onclick="HubViewsInv.openHistoricIngressModal()">＋ Carga histórica</button>
                  <button type="button" class="upload" onclick="HubViewsInv.openIngressModal()">＋ Ingresar a stock</button>`}
           </div>
         </header>
@@ -968,8 +962,8 @@
 
         <section class="catalog-card">
           <div class="catalog-controls">
-            ${useIngPagination
-              ? `<input id="inv-ing-search" type="search" placeholder="Buscar por release, orden, proveedor, pedimento o parte…" value="${esc(invState.ingressQuery)}" oninput="HubViewsInv.setIngressQuery(this.value)">`
+            ${true
+              ? `<input id="inv-ing-search" type="search" class="table-search" placeholder="Buscar release, orden, proveedor, pedimento o número de parte" value="${esc(invState.ingressQuery)}" oninput="HubViewsInv.setIngressQuery(this.value)">`
               : ''}
             <select onchange="HubViewsInv.setReleaseStage('${mode}', this.value)">
               <option value="" ${stageFilter === '' ? 'selected' : ''}>Todas las etapas</option>
@@ -993,11 +987,11 @@
           </div>
           ${useIngPagination
             ? `<div class="catalog-pagination">
-                <span>Mostrando ${filtered.length ? `${ingStart + 1}–${ingStart + pageReleases.length}` : '0'} de ${filtered.length} registros</span>
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                <span>Mostrando ${filtered.length ? `${ingStart + 1}–${ingStart + pageReleases.length}` : '0'} de ${filtered.length}</span>
+                <div>
+                  <label class="per-page-control">
                     Por página
-                    <select class="pagination-per-page" onchange="HubViewsInv.setIngressPerPage(this.value)">
+                    <select onchange="HubViewsInv.setIngressPerPage(this.value)">
                       ${[25, 50, 100].map((n) => `<option value="${n}" ${ingPerPage === n ? 'selected' : ''}>${n}</option>`).join('')}
                     </select>
                   </label>
@@ -1043,7 +1037,8 @@
             const isExp = !!invState.expandedStock[key];
             const stockUnit = ocf ? ocf.getStockUnit(s.np) : String(s.unit || 'PZA').toUpperCase();
             const uShort = ocf ? ocf.unitShort(stockUnit) : 'pza';
-            const fmtU = (v) => `${(ocf ? ocf.formatNumberSmart(v) : v.toLocaleString('es-MX'))} <small class="ocf-unit-inline">${esc(uShort)}</small>`;
+            const fmtU = (v) => (ocf ? ocf.formatNumberSmart(v) : v.toLocaleString('es-MX'));
+            const tag = uShort === 'pza' ? '' : (!db.requestedChangesEnabled && uShort === 'cm²' ? 'cm³' : uShort);
             const subRows = isExp
               ? `<tr class="entry-row"><td colspan="7">
                   <table class="nested-table">
@@ -1070,12 +1065,12 @@
               : '';
 
             return `<tr>
-              <td><strong>${esc(s.np)}</strong> <span class="ocf-unit-pill">${esc(stockUnit)}</span><small>${esc(s.desc)}</small></td>
+              <td><strong>${esc(s.np)}</strong><small>${esc(s.desc)}</small></td>
               <td>${esc(s.owner)}</td>
-              <td class="numeric">${fmtU(s.AZ)}</td>
-              <td class="numeric">${fmtU(s.FULL)}</td>
-              <td class="numeric">${fmtU(s.DEV)}</td>
-              <td class="existence"><strong>${fmtU(s.total)}</strong></td>
+              <td>${fmtU(s.AZ)}</td>
+              <td>${fmtU(s.FULL)}</td>
+              <td>${fmtU(s.DEV)}</td>
+              <td><strong>${fmtU(s.total)}</strong>${tag ? ` <small class="unit-tag">${esc(tag)}</small>` : ''}</td>
               <td><button type="button" onclick="HubViewsInv.toggleStock('${esc(key)}')">${isExp ? 'Ocultar' : 'Entradas'}</button></td>
             </tr>${subRows}`;
           })
@@ -1119,7 +1114,7 @@
               ${cats.map((c) => `<option value="${esc(c)}" ${invState.stockCat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
             </select>
           </label>
-          <span>${filtered.length} partes</span>
+          <span>${filtered.length} números de parte · ${filtered.reduce((t, x) => t + Number(x.total || 0), 0).toLocaleString('es-MX')} piezas</span>
         </section>
 
         <section class="catalog-card">
@@ -1198,7 +1193,7 @@
             <p>Mueve piezas entre AZ, FULL y DEV. Cada pieza conserva su entrada, su release y su costo.</p>
           </div>
           <div class="header-actions">
-            ${reqEnabled ? `<button type="button" class="download" onclick="HubViewsInv.exportTransfers()">${downloadSvg}Descargar XLSX</button>` : ''}
+            ${reqEnabled ? `<button type="button" onclick="HubViewsInv.exportTransfers()">${downloadSvg}Descargar XLSX</button>` : ''}
             <button type="button" class="upload" onclick="HubViewsInv.openTransferModal()">＋ Nuevo traslado</button>
           </div>
         </header>
@@ -1206,7 +1201,7 @@
         <section class="catalog-card">
           ${reqEnabled
             ? `<div class="catalog-controls">
-                <input id="inv-tr-search" type="search" placeholder="Buscar por traslado, parte, entrada, motivo o usuario…" value="${esc(invState.trQuery)}" oninput="HubViewsInv.setTrFilter('trQuery', this.value)">
+                <input id="inv-tr-search" type="search" class="table-search" placeholder="Buscar traslado, número de parte, entrada, motivo o usuario" value="${esc(invState.trQuery)}" oninput="HubViewsInv.setTrFilter('trQuery', this.value)">
                 <select onchange="HubViewsInv.setTrFilter('trWh', this.value)">
                   <option value="">Todos los almacenes</option>
                   ${activeWhs.map((w) => `<option value="${esc(w.code)}" ${invState.trWh === w.code ? 'selected' : ''}>${esc(w.code)}</option>`).join('')}
@@ -1229,11 +1224,11 @@
           </div>
           ${reqEnabled
             ? `<div class="catalog-pagination">
-                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length} traslados</span>
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;">
+                <span>Mostrando ${filtered.length ? `${start + 1}–${start + pageRows.length}` : '0'} de ${filtered.length}</span>
+                <div>
+                  <label class="per-page-control">
                     Por página
-                    <select class="pagination-per-page" onchange="HubViewsInv.setTrPerPage(this.value)">
+                    <select onchange="HubViewsInv.setTrPerPage(this.value)">
                       ${[25, 50, 100].map((n) => `<option value="${n}" ${perPage === n ? 'selected' : ''}>${n}</option>`).join('')}
                     </select>
                   </label>
@@ -1270,12 +1265,12 @@
             <div class="purchase-order-form">
               <label>Número de parte *<input name="np" required value="${esc(p.np || '')}" ${isEdit ? 'disabled' : ''}></label>
               <label>OEM number<input name="oem" value="${esc(p.oem || '')}"></label>
-              <label class="full">Descripción *<input name="desc" required value="${esc(p.desc || '')}"></label>
+              <label>Descripción *<input name="desc" required value="${esc(p.desc || '')}"></label>
               <label>Categoría<input name="cat" value="${esc(p.cat || '')}"></label>
               <label>Unidad
-                <select name="unit">
+                ${db.requestedChangesEnabled ? `<select name="unit">
                   ${[...new Set(['PZA', 'LTS', 'CM2', 'GR', 'GARRAFA', String(p.unit || p.unidad || 'PZA').toUpperCase()])].map((u) => `<option value="${esc(u)}" ${u === String(p.unit || p.unidad || 'PZA').toUpperCase() ? 'selected' : ''}>${esc(u)}${u === 'CM2' ? ' (Fibra en rollo · Largo × Alto cm²)' : u === 'GR' ? ' (Fibra forjada / Resina / Catalizador)' : u === 'PZA' ? ' (Pieza / Flakes)' : ''}</option>`).join('')}
-                </select>
+                </select>` : `<input name="unit" value="${esc(payload.unit || payload.unidad || 'PZA')}">`}
               </label>
             </div>
             ${errHtml}
@@ -1441,9 +1436,10 @@
                   ${owners.map((o) => `<option value="${esc(o.rfc)}">${esc(o.rfc)} · ${esc(o.name)}</option>`).join('')}
                 </select>
               </label>
+              <label class="full">Notas<textarea name="notes" rows="2"></textarea></label>
               <div class="full lines">
                 <table>
-                  <thead><tr><th class="part-cell">Número de parte *</th><th>Piezas autorizadas *</th><th>Costo neto MXN *</th><th class="num">Importe</th><th></th></tr></thead>
+                  <thead><tr><th>Número de parte *</th><th class="num">Cantidad autorizada *</th><th class="num">Costo neto MXN (por pieza, m² o kg) *</th><th class="num">Importe</th><th></th></tr></thead>
                   <tbody>
                     ${invState.tempLines
                       .map(
@@ -1465,19 +1461,19 @@
                           <td><input type="number" min="1" value="${l.authorized}" oninput="HubViewsInv.updateTempLine(${i}, 'authorized', this.value)"></td>
                           <td><input type="number" min="0" step="0.01" value="${l.costMxn}" oninput="HubViewsInv.updateTempLine(${i}, 'costMxn', this.value)"></td>
                           <td class="num">${money(l.authorized * l.costMxn)}</td>
-                          <td><button type="button" onclick="HubViewsInv.removeTempLine(${i})">Quitar</button></td>
+                          <td>${invState.tempLines.length > 1 ? `<button type="button" onclick="HubViewsInv.removeTempLine(${i})">Quitar</button>` : ''}</td>
                         </tr>`;
                         }
                       )
                       .join('')}
                   </tbody>
                   <tfoot>
-                    <tr><td colspan="3">Total autorizado</td><td class="num">${money(invState.tempLines.reduce((a, l) => a + l.authorized * l.costMxn, 0))}</td><td></td></tr>
+                    <tr><td colspan="3" class="num">Monto total MXN (calculado)</td><td class="num">${money(invState.tempLines.reduce((a, l) => a + l.authorized * l.costMxn, 0))}</td><td></td></tr>
                   </tfoot>
                 </table>
                 <button type="button" style="margin-top:8px;" onclick="HubViewsInv.addTempLine()">＋ Agregar partida</button>
               </div>
-              <label class="full">Notas<input name="notes" placeholder="Opcional"></label>
+              
             </div>
             ${errHtml}
             <footer>

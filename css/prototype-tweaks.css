@@ -981,85 +981,8 @@ body.hub-pending .sales-page .review-sale-id {
   white-space: nowrap;
 }
 
-.sales-page .review-filters {
-  flex-wrap: wrap;
-}
-
-.sales-page .review-search-input {
-  flex: 1 1 230px;
-  min-width: 190px;
-  border: 1px solid #d6dde7;
-  border-radius: 8px;
-  padding: 8px 12px;
-  font: inherit;
-  font-size: 13px;
-  color: #172b4d;
-  background: #ffffff;
-}
-
-.sales-page .review-search-input:focus {
-  border-color: #2864c7;
-  box-shadow: 0 0 0 2px rgba(40, 100, 199, 0.14);
-  outline: none;
-}
-
-/* Cambio #20: Venta vencida en Panel de surtido */
-.sales-page .fulfillment-sale.is-overdue {
-  border-left: 4px solid #dc2626 !important;
-  background: #fffafb;
-}
-
-/* Cambio #26: Aviso de surtido con pieza equivalente (excepción) en Ver detalle */
-.sales-page .review-match.is-exception {
-  background: #fffbeb;
-  border-color: #fcd34d;
-  color: #92400e;
-}
-
-/* Cambio #22 y #24: Selector de registros por página en tablas de Inventario */
-.inventory-page .pagination-per-page {
-  border: 1px solid #d6dde7;
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #172b4d;
-  background: #ffffff;
-  cursor: pointer;
-}
-
-/* Cambio #25: Evitar tablas cortadas a la derecha en pantallas de laptop (1280x800) */
 body.min-w-site {
   min-width: 0 !important;
-}
-
-#nova > .flex,
-#nova .content,
-[data-testid="content"],
-#hub-view-container,
-.sales-page,
-.inventory-page,
-.inventory-page .catalog-card,
-.sales-page .card {
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.inventory-page .table-wrap,
-.sales-page .table-wrap,
-.sales-page .review-table-wrap,
-.nova-table-scroll {
-  width: 100%;
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-gutter: stable;
-}
-
-.sales-page .review-table {
-  width: 100%;
-  min-width: 1180px;
 }
 
 body.hub-pending .sales-page .review-table {
@@ -1068,45 +991,6 @@ body.hub-pending .sales-page .review-table {
 
 body.hub-pending .sales-page .review-table th:nth-child(2) {
   width: 180px !important;
-}
-
-.sales-page .review-table th:nth-child(3) {
-  width: 145px !important;
-}
-
-.sales-page .review-table th:nth-child(4) {
-  width: 225px !important;
-}
-
-.sales-page .review-table th:nth-child(5),
-.sales-page .review-table th:nth-child(6) {
-  width: 170px !important;
-}
-
-.sales-page .review-table th:nth-child(7) {
-  width: 125px !important;
-}
-
-.sales-page .review-table th:nth-child(8) {
-  width: 195px !important;
-}
-
-.inventory-page .row-actions {
-  white-space: nowrap;
-}
-
-@media (max-width: 1366px) {
-  .inventory-page .table-wrap table th,
-  .inventory-page .table-wrap table td {
-    padding-left: 10px;
-    padding-right: 10px;
-  }
-  .inventory-page .row-actions {
-    white-space: normal;
-  }
-  .inventory-page .row-actions button {
-    margin-bottom: 3px;
-  }
 }
 
 /* =====================================================================

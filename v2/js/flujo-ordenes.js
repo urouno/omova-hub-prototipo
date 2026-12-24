@@ -1,6 +1,7 @@
 // Flujo por etapas de ODC / ODP: estatus, transiciones, requisitos y mensajes.
 // ÚNICA fuente de verdad de los estatus: para cambiar nombres u orden se edita ETAPAS / REGLAS.
-// PENDIENTE: validar contra el sistema de Perla (estos son los estatus que ya tenía el prototipo v2).
+// Confirmado contra el sistema de Perla: Borrador → "Pasar a Solicitada".
+// PENDIENTE: validar el resto (son los estatus que ya tenía el prototipo v2).
 (function (global) {
   'use strict';
 
@@ -30,7 +31,7 @@
   // Requisitos para ENTRAR a cada estatus.
   const REGLAS = {
     Solicitada: {
-      accion: 'Solicitar',
+      accion: 'Pasar a Solicitada',
       requisitos: () => [
         needRole('submitOrder', 'Solicitante o Finanzas'),
         { label: 'Tiene al menos una partida', ok: hasItems },

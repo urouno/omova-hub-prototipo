@@ -25,6 +25,8 @@
     toDate: '',
     showMoreFilters: false,
     number: '',
+    area: '',
+    requester: '',
     dir: 'desc',
     supplier: '',
     category: '',
@@ -106,6 +108,11 @@
     const options = opts || {};
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((e) => e.relationship === 'own');
     const suppliers = FinStore.getAllSuppliers(db);
+    const all = FinStore.getAllUnifiedOrders(db);
+    const uniqueSelect = (key, label) => `<select aria-label="${label}" onchange="HubViewsFin.setFilter('${key}', this.value)">
+              <option value="">${label}</option>
+              ${Array.from(new Set(all.map((o) => o[key]))).sort().map((x) => `<option value="${esc(x)}" ${fState[key] === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+            </select>`;
 
     return `
       <div class="fin-filter-bar">
@@ -130,6 +137,8 @@
               <option value="">Proveedor (todos)</option>
               ${suppliers.map((s) => `<option value="${esc(s.name)}" ${fState.supplier === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
             </select>
+            ${uniqueSelect('area', 'Área (todas)')}
+            ${uniqueSelect('requester', 'Solicitante (todos)')}
             <select onchange="HubViewsFin.setFilter('category', this.value)">
               <option value="">Categoría / Tipo (todas)</option>
               ${['Material directo', 'Importación', 'Material indirecto', 'Órdenes de pago', 'Compras extraordinarias'].map((c) => `<option value="${c}" ${fState.category === c ? 'selected' : ''}>${c}</option>`).join('')}
@@ -162,6 +171,8 @@
       if (enforceCurrency && o.currency !== fState.currency) return false;
       if (fState.owner && o.owner !== fState.owner) return false;
       if (fState.supplier && o.supplier !== fState.supplier) return false;
+      if (fState.area && o.area !== fState.area) return false;
+      if (fState.requester && o.requester !== fState.requester) return false;
       if (fState.category && o.category !== fState.category) return false;
       if (fState.opStatus && o.opStatus !== fState.opStatus) return false;
       if (fState.finStatus && o.fin.finStatus !== fState.finStatus) return false;
@@ -1385,7 +1396,7 @@
     setFilter(k, v) { fState[k] = v; HubAppV2.render(); },
     toggleMoreFilters() { fState.showMoreFilters = !fState.showMoreFilters; HubAppV2.render(); },
     clearFilters() {
-      fState.query = ''; fState.owner = ''; fState.fromDate = ''; fState.toDate = '';
+      fState.query = ''; fState.number = ''; fState.area = ''; fState.requester = ''; fState.owner = ''; fState.fromDate = ''; fState.toDate = '';
       fState.supplier = ''; fState.category = ''; fState.opStatus = ''; fState.finStatus = ''; fState.condition = '';
       HubAppV2.render();
     },

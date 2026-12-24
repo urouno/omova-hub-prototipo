@@ -38,6 +38,9 @@
     ordType: '',
     ordNumber: '',
     ordSupplier: '',
+    ordArea: '',
+    ordRequester: '',
+    ordCondition: '',
     ordFrom: '',
     ordTo: '',
     ordDir: 'desc',
@@ -483,6 +486,9 @@
     const list = orders.filter((o) => {
       if (st.ordType && o.category !== st.ordType) return false;
       if (st.ordSupplier && o.supplier !== st.ordSupplier) return false;
+      if (st.ordArea && o.area !== st.ordArea) return false;
+      if (st.ordRequester && o.requester !== st.ordRequester) return false;
+      if (st.ordCondition && o.paymentCondition !== st.ordCondition) return false;
       if (st.ordOpStatus && o.opStatus !== st.ordOpStatus) return false;
       if (st.ordFinStatus && o.fin.finStatus !== st.ordFinStatus) return false;
       if (st.ordOwner && o.owner !== st.ordOwner) return false;
@@ -507,7 +513,16 @@
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((e) => e.relationship === 'own');
 
     const filtered = filterOrders(orders);
-    const suppliers = Array.from(new Set(orders.map((o) => o.supplier))).sort();
+    const unique = (key) => Array.from(new Set(orders.map((o) => o[key]))).sort();
+    const suppliers = unique('supplier');
+    const extraSelects = [
+      ['ordArea', 'Área (todas)', 'area'],
+      ['ordRequester', 'Solicitante (todos)', 'requester'],
+      ['ordCondition', 'Condición de pago (todas)', 'paymentCondition']
+    ].map(([field, label, key]) => `<select aria-label="${label}" onchange="HubViewsInvV2.setOrdFilter('${field}', this.value)">
+              <option value="">${label}</option>
+              ${unique(key).map((x) => `<option value="${esc(x)}" ${st[field] === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+            </select>`).join('');
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / st.ordPerPage));
     const safePage = Math.min(st.ordPage, totalPages);
@@ -563,6 +578,7 @@
               <option value="">Proveedor (todos)</option>
               ${suppliers.map((x) => `<option value="${esc(x)}" ${st.ordSupplier === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
             </select>
+            ${extraSelects}
             <select aria-label="Estatus" onchange="HubViewsInvV2.setOrdFilter('ordOpStatus', this.value)">
               <option value="">Todos los estatus</option>
               ${HubViewsFlujo.ESTATUS.map((x) => `<option value="${x}" ${st.ordOpStatus === x ? 'selected' : ''}>${x}</option>`).join('')}
@@ -2062,7 +2078,7 @@
     setPartsPerPage(n) { st.partsPerPage = Math.max(10, Number(n) || 25); st.partsPage = 1; HubAppV2.render(); },
     setOrdFilter(k, v) { st[k] = v; st.ordPage = 1; HubAppV2.render(); },
     clearOrdFilters() {
-      Object.assign(st, { ordQuery: '', ordNumber: '', ordFrom: '', ordTo: '', ordType: '', ordSupplier: '', ordOpStatus: '', ordFinStatus: '', ordOwner: '', ordCurrency: '', ordDir: 'desc', ordPage: 1 });
+      Object.assign(st, { ordQuery: '', ordNumber: '', ordFrom: '', ordTo: '', ordType: '', ordSupplier: '', ordArea: '', ordRequester: '', ordCondition: '', ordOpStatus: '', ordFinStatus: '', ordOwner: '', ordCurrency: '', ordDir: 'desc', ordPage: 1 });
       HubAppV2.render();
     },
     toggleOrdSort() { st.ordDir = st.ordDir === 'desc' ? 'asc' : 'desc'; st.ordPage = 1; HubAppV2.render(); },

@@ -4386,6 +4386,61 @@
       notify();
       return { ok: true };
     },
+    // Cambio #40: ajuste a la baja de un release (solicitud → confirmación)
+    requestReleaseAdjust(releaseId, { lines, reason, by }) {
+      const r = state.ops.releases.find((x) => x.id === releaseId);
+      if (!r || r.pendingAdjust) return { ok: false, error: 'Este release ya tiene un ajuste por confirmar.' };
+      if (!by || !reason) return { ok: false, error: 'Indica quién solicita y el motivo.' };
+      const valid = (lines || []).filter((l) => num(l.qty) > 0);
+      if (!valid.length) return { ok: false, error: 'Indica cuántas piezas quitar.' };
+      const tooMuch = valid.find((l) => {
+        const rl = r.lines.find((x) => x.np === l.np);
+        return !rl || num(l.qty) > rl.ordered - rl.ingressed;
+      });
+      if (tooMuch) return { ok: false, error: `${tooMuch.np}: no puedes quitar más de lo pendiente por ingresar.` };
+      r.pendingAdjust = { lines: valid.map((l) => ({ np: l.np, qty: num(l.qty) })), reason, by, at: nowIsoFull().slice(0, 16) };
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    resolveReleaseAdjust(releaseId, { approve, by }) {
+      const r = state.ops.releases.find((x) => x.id === releaseId);
+      const adj = r && r.pendingAdjust;
+      if (!adj) return { ok: false, error: 'No hay ajuste por confirmar.' };
+      if (!by) return { ok: false, error: 'Indica quién confirma.' };
+      if (approve && by.trim().toLowerCase() === adj.by.trim().toLowerCase()) {
+        return { ok: false, error: 'Debe confirmar una persona distinta a quien solicitó.' };
+      }
+      if (approve) {
+        // Se revisa otra vez: pudo haber ingresos después de la solicitud
+        const stale = adj.lines.find((l) => {
+          const rl = r.lines.find((x) => x.np === l.np);
+          return !rl || l.qty > rl.ordered - rl.ingressed;
+        });
+        if (stale) return { ok: false, error: `${stale.np}: ya se ingresaron piezas y el ajuste no cabe. Recházalo y solicita uno nuevo.` };
+        const o = state.ops.orders.find((x) => x.oc === r.oc);
+        adj.lines.forEach((l) => {
+          r.lines.find((x) => x.np === l.np).ordered -= l.qty;
+          const ol = o && o.lines.find((x) => x.np === l.np);
+          if (ol) {
+            ol.ordered = Math.max(0, ol.ordered - l.qty);
+            // En una orden cerrada las piezas quitadas quedan como faltante cerrado
+            if (o.status === 'CERRADA') ol.closedShort += l.qty;
+          }
+        });
+        if (o && o.status !== 'CERRADA') {
+          o.status = o.lines.every((l) => l.ordered + l.closedShort >= l.authorized)
+            ? 'CONSUMIDA'
+            : o.lines.some((l) => l.ordered > 0) ? 'PARCIAL' : 'ABIERTA';
+        }
+        if (r.stage === 'to_ingress' && r.lines.every((l) => l.ingressed >= l.ordered)) r.stage = 'complete';
+      }
+      r.adjustments = [...(r.adjustments || []), { ...adj, status: approve ? 'CONFIRMADO' : 'RECHAZADO', resolvedBy: by, resolvedAt: nowIsoFull().slice(0, 16) }];
+      delete r.pendingAdjust;
+      saveOps();
+      notify();
+      return { ok: true };
+    },
     closeOrder(orderId, reason) {
       const o = state.ops.orders.find((x) => x.id === orderId);
       if (!o) return;

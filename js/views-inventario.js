@@ -688,9 +688,19 @@
                     ${oRels.length
                       ? oRels
                           .map(
-                            (r) => `<div style="display:flex;align-items:center;gap:10px;">
+                            (r) => `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                               <span><strong>Release ${esc(r.number)}</strong> · ${esc(r.supplier)} · ${esc(r.stage === 'complete' ? 'COMPLETO' : r.stage === 'to_ingress' ? 'POR INGRESAR' : 'POR RECIBIR')} · pedidas ${r.lines.reduce((a, x) => a + x.ordered, 0)} · ingresadas ${r.lines.reduce((a, x) => a + x.ingressed, 0)}</span>
                               ${!r.arrivedAt && r.lines.every((x) => x.ingressed === 0) ? `<button type="button" class="delete-record" style="padding:2px 7px;font-size:11px;border:1px solid #f1c4c4;border-radius:6px;background:#fff;" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
+                              ${reqEnabled && !r.pendingAdjust && r.lines.some((x) => x.ordered > x.ingressed) ? `<button type="button" class="hub-btn-sm" onclick="HubViewsInv.openAdjustModal(${r.id})">− Ajustar</button>` : ''}
+                              ${reqEnabled && r.pendingAdjust
+                                ? `<span style="flex-basis:100%;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;color:#9a3412;">
+                                    <strong>Ajuste por confirmar:</strong> ${r.pendingAdjust.lines.map((l) => `${esc(l.np)} −${l.qty}`).join(', ')} · ${esc(r.pendingAdjust.reason)} · solicitó ${esc(r.pendingAdjust.by)}
+                                    <button type="button" class="hub-btn-sm primary" style="margin-left:8px;" onclick="HubViewsInv.openResolveAdjustModal(${r.id})">Revisar</button>
+                                  </span>`
+                                : ''}
+                              ${reqEnabled && (r.adjustments || []).length
+                                ? `<span style="flex-basis:100%;font-size:12px;color:#64748b;">${r.adjustments.map((a) => `Ajuste ${a.status === 'CONFIRMADO' ? 'confirmado' : 'rechazado'}: ${a.lines.map((l) => `${esc(l.np)} −${l.qty}`).join(', ')} · solicitó ${esc(a.by)} · ${a.status === 'CONFIRMADO' ? 'confirmó' : 'rechazó'} ${esc(a.resolvedBy)} · ${esc(a.resolvedAt)}`).join('<br>')}</span>`
+                                : ''}
                             </div>`
                           )
                           .join('')
@@ -717,7 +727,7 @@
               <td class="numeric">${ped}</td>
               <td class="numeric">${ing}</td>
               <td class="numeric">${money(monto)}</td>
-              <td><span class="purchase-order-status ${statusCls}">${esc(o.status)}</span></td>
+              <td><span class="purchase-order-status ${statusCls}">${esc(o.status)}</span>${reqEnabled && oRels.some((r) => r.pendingAdjust) ? '<small style="display:block;color:#c2410c;font-weight:700;">Ajuste por confirmar</small>' : ''}</td>
               <td class="row-actions">
                 <button type="button" onclick="HubViewsInv.toggleOrderDetail(${o.id})">${isExp ? 'Cerrar' : 'Detalle'}</button>
                 ${reqEnabled ? `<button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>` : ''}
@@ -1653,6 +1663,49 @@
         </div>`;
     }
 
+    if (type === 'adjust_release' || type === 'resolve_adjust') {
+      const r = payload;
+      const isRequest = type === 'adjust_release';
+      const adj = r.pendingAdjust;
+      const rows = isRequest
+        ? r.lines.filter((l) => l.ordered > l.ingressed).map((l) => `<tr>
+            <td><strong>${esc(l.np)}</strong></td><td>${l.ordered}</td><td>${l.ingressed}</td>
+            <td><input type="number" data-np="${esc(l.np)}" min="0" max="${l.ordered - l.ingressed}" step="any" placeholder="0" style="width:90px;"> <small>máx. ${l.ordered - l.ingressed}</small></td>
+          </tr>`).join('')
+        : adj.lines.map((a) => {
+            const l = r.lines.find((x) => x.np === a.np) || { ordered: 0 };
+            return `<tr><td><strong>${esc(a.np)}</strong></td><td>${l.ordered}</td><td>−${a.qty}</td><td><strong>${l.ordered - a.qty}</strong></td></tr>`;
+          }).join('');
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
+          <form class="purchase-order-modal" oninput="this.querySelector('[data-error]').textContent=''" onsubmit="event.preventDefault(); ${isRequest ? `HubViewsInv.submitAdjust(this, ${r.id});` : `HubViewsInv.submitResolveAdjust(this, ${r.id}, true);`}">
+            <header>
+              <h2>${isRequest ? 'Ajustar' : 'Confirmar ajuste'} · ${esc(r.number)}</h2>
+              <button type="button" onclick="HubViewsInv.closeModal()">×</button>
+            </header>
+            <div class="purchase-order-form">
+              <p class="full hint">${isRequest
+                ? 'Solo para quitar piezas. No cambia nada hasta que otra persona lo confirme.'
+                : `Solicitó <strong>${esc(adj.by)}</strong> · ${esc(adj.at)} · Motivo: ${esc(adj.reason)}`}</p>
+              <div class="full lines">
+                <table>
+                  <thead><tr>${isRequest ? '<th>Número de parte</th><th>Pedidas</th><th>Ingresadas</th><th>Quitar</th>' : '<th>Número de parte</th><th>Pedidas hoy</th><th>Ajuste</th><th>Quedarán</th>'}</tr></thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+              ${isRequest ? '<label class="full">Motivo *<input name="reason" required></label>' : ''}
+              <label class="full">${isRequest ? 'Solicita' : 'Confirma o rechaza'} (nombre) *<input name="by" required></label>
+              <p class="full modal-error" data-error aria-live="polite"></p>
+            </div>
+            <footer>
+              <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
+              ${isRequest ? '' : `<button type="button" onclick="HubViewsInv.submitResolveAdjust(this.form, ${r.id}, false)">Rechazar</button>`}
+              <button type="submit" class="upload">${isRequest ? 'Enviar solicitud' : 'Confirmar ajuste'}</button>
+            </footer>
+          </form>
+        </div>`;
+    }
+
     if (type === 'close_order') {
       const o = payload;
       return `
@@ -2259,6 +2312,31 @@
       if (!res.ok) { invState.modalError = res.error; HubApp.render(); return; }
       invState.modal = null;
       HubApp.render();
+    },
+    openAdjustModal(id) { HubViewsInv.openReleaseAdjustModal(id, 'adjust_release'); },
+    openResolveAdjustModal(id) { HubViewsInv.openReleaseAdjustModal(id, 'resolve_adjust'); },
+    openReleaseAdjustModal(id, type) {
+      const r = (HubDB.state.derived.releases || []).find((x) => x.id === id);
+      if (!r) return;
+      invState.modal = { type, payload: r };
+      invState.modalError = '';
+      HubApp.render();
+    },
+    // Los errores se muestran sin volver a dibujar, para no borrar lo capturado
+    submitAdjust(form, id) {
+      const data = new FormData(form);
+      const res = HubDB.actions.requestReleaseAdjust(id, {
+        lines: [...form.querySelectorAll('input[data-np]')].map((i) => ({ np: i.dataset.np, qty: i.value })),
+        reason: String(data.get('reason') || '').trim(),
+        by: String(data.get('by') || '').trim()
+      });
+      if (!res.ok) { form.querySelector('[data-error]').textContent = res.error; return; }
+      HubViewsInv.closeModal();
+    },
+    submitResolveAdjust(form, id, approve) {
+      const res = HubDB.actions.resolveReleaseAdjust(id, { approve, by: String(new FormData(form).get('by') || '').trim() });
+      if (!res.ok) { form.querySelector('[data-error]').textContent = res.error; return; }
+      HubViewsInv.closeModal();
     },
     openCloseOrderModal(id) {
       const o = (HubDB.state.derived.ordenes || []).find((x) => x.id === id);

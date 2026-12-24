@@ -1645,3 +1645,5 @@ details[open] > summary .hub-change-chevron {
   border: 1px solid #fca5a5;
 }
 
+
+.modal-error:empty{display:none}

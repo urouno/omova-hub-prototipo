@@ -318,13 +318,13 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261228-05"></script>
+  <script src="js/sheets-db.js?v=20261228-08"></script>
   <script src="js/part-picker.js?v=20261228-04"></script>
   <script src="js/views-hub.js?v=20261228-05"></script>
-  <script src="js/views-inventario.js?v=20261228-05"></script>
-  <script src="js/views-ventas.js?v=20261228-05"></script>
+  <script src="js/views-inventario.js?v=20261228-08"></script>
+  <script src="js/views-ventas.js?v=20261228-08"></script>
   <script src="js/views.js?v=20261228-04"></script>
-  <script src="js/roles.js?v=20261228-07"></script>
+  <script src="js/roles.js?v=20261228-08"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -567,6 +567,38 @@
           'D14.4': {
             option: 'Sí, son los mismos: corregir CCF-### a CFF-### automáticamente con aviso',
             note: 'Sí, 100% confirmados como los mismos (error de captura en 17 filas: ej. CCF-006/CFF-006 en cobre, 003 verde, 007 plateado y 009 violeta). Nosotros debemos corregir en el recetario CCF-### a CFF-###.'
+          },
+          D15: {
+            option: 'En m² en todo el proceso (como D13)',
+            note: 'Confirmado en m² (1 m² = 10,000 cm²) en todo el proceso (orden, release e ingreso) porque los rollos de fibra llegan en distintos anchos y un factor fijo por metro lineal descuadraría el inventario y el costo. Fibra forjada y resinas siguen en kg (× 1,000) y Carga inicial sigue en unidad base (cm², g, pza). Se descarta el cambio a M LINEAL del cambio 36.'
+          },
+          D16: {
+            option: 'Sí, retirarlos al activar los roles (la limpieza se termina antes)',
+            note: 'Hacemos el corte de limpieza de pruebas antes de activar roles; al activarlos queda bloqueado el borrado del kardex, traslados y ventas con salida para todos, incluido Superadministrador.'
+          },
+          D17: {
+            option: 'Sí: consultar e imprimir, sin escanear',
+            note: 'Operaciones y Coordinación pueden abrir Panel de surtido para consultar pendientes/urgencias e imprimir o reimprimir comandas, pero sin permiso de escanear ni confirmar surtido (se mantiene segregación de funciones).'
+          },
+          D18: {
+            option: 'Siempre se vuelve a surtir; nadie autoriza la diferencia',
+            note: 'No abrir excepciones de cantidad. Si hay diferencia real, se regresa a Carga de ventas (cancelar o sin stock), se corrige la receta puntual de la venta si aplica y se vuelve a surtir para que coincida 100% con lo escaneado.'
+          },
+          D19: {
+            option: 'Con la receta original, avisando que cambió',
+            note: 'Congelar la receta (snapshot) desde que se carga la venta y conservarla al surtir/reactivar, protegiendo ediciones manuales puntuales. Si cambió en Omova Hub, mostrar el aviso para que Operaciones decida si la edita manualmente antes de mandarla a surtir.'
+          },
+          D20: {
+            option: 'Se registran como merma',
+            note: 'Para fibra cortada (cm²) y resina/catalizador (g) devueltos, registrar como merma sin sumarlos a existencias disponibles (ni AZ ni DEV). Los flakes (PZA) y piezas automotrices sí pueden regresar a DEV confirmando cuáles vuelven.'
+          },
+          D21: {
+            option: 'Solo Coordinación',
+            note: 'Planeación solicita el ajuste a la baja y únicamente Coordinación (además de Superadministrador) puede confirmarlo o rechazarlo, validando en el servidor que el usuario en sesión que confirma sea distinto al que solicitó.'
+          },
+          D22: {
+            option: 'Con un botón para editar el pedimento en Ingresos',
+            note: 'Permitir corregir el pedimento en Ingresos únicamente a Coordinación y Finanzas (además de Superadministrador), validando dígitos completos como texto sin notación científica (E+) y guardando registro en bitácora del valor anterior y nuevo.'
           }
         },
         getClientAnswers() {
@@ -625,7 +657,7 @@
                 <button type="button" class="hub-btn-sm primary" onclick="event.preventDefault(); event.stopPropagation(); HubApp.copyClientAnswers(this)">Copiar respuestas</button>
               </summary>
               <div class="hub-questions-body">
-                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;"><strong>Por confirmar: D15 a D22</strong> (28 de diciembre de 2026), al inicio de la lista. Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026) y D13–D14 (22 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
+                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026), D13–D14 (22 de diciembre de 2026) y <strong>D15–D22 (28 de diciembre de 2026)</strong>, ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
                 <div style="display:grid;gap:8px;">${items}</div>
               </div>
             </details>`;
@@ -1068,6 +1100,13 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar ejemplos en Ver ventas</button>
                  </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Dudas D18 y D19 confirmadas (28 de diciembre de 2026)</strong>
+                   <ul style="margin:4px 0 0;padding-left:20px;">
+                     <li><strong>D18:</strong> Siempre se vuelve a surtir; nadie autoriza diferencias de cantidad (cancelar / sin stock → editar receta puntual si aplica → resurtir).</li>
+                     <li><strong>D19:</strong> Congelar la receta desde que se carga la venta y conservarla al reactivar, avisando si cambió en Omova Hub para que Operaciones decida si la edita.</li>
+                   </ul>
+                 </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">34. Fibra y Resina (OCF): 1 solo escaneo en almacén por código de fibra/resina (la cantidad solo descuenta stock)</strong>
@@ -1105,17 +1144,19 @@
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">36. Prioridad 2 — Activar <code>purchase_unit</code> (conversión automática en Ingresos) + regla de Carga inicial</strong>
+                 <strong style="color:#1e3a8a;">36. Prioridad 2 — Activar <code>purchase_unit</code> (<code>m²</code> y <code>kg</code> en Ingresos) + regla de Carga inicial</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la función <code>toStockQty</code> ya existe en el frontend, pero todos los números de parte devuelven <code>purchase_unit: null</code>.</p>
                  <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong><code>M LINEAL</code> → <code>cm²</code> × 15,000 (ancho 1.5 m):</strong> <code>OCF-001</code>, <code>OCF-002</code>, <code>OCF-003</code>, <code>OCF-005</code>.</li>
-                   <li><strong><code>M LINEAL</code> → <code>cm²</code> × 10,000 (ancho 1.0 m):</strong> <code>OCF-004</code>, <code>OCF-008</code>, <code>OCF-009</code>, <code>OCF-010</code>, <code>OCF-011</code>.</li>
+                   <li><strong><code>M2</code> → <code>cm²</code> × 10,000 (sin depender del ancho del rollo):</strong> <code>OCF-001</code>, <code>OCF-002</code>, <code>OCF-003</code>, <code>OCF-004</code>, <code>OCF-005</code>, <code>OCF-008</code>, <code>OCF-009</code>, <code>OCF-010</code>, <code>OCF-011</code>.</li>
                    <li><strong><code>KILOS</code> → <code>g</code> × 1,000:</strong> <code>OCF-006</code>, <code>OCF-007</code>, <code>OM1</code>, <code>RN1</code>, <code>OMUV2</code> (y <code>OMV2</code>), <code>CF1</code>, <code>CFUV2</code>, <code>CN1</code>.</li>
                    <li><strong>Existencias iniciales (<code>/inventario/carga-inicial</code>):</strong> confirmado que <strong>no aplica</strong> esta conversión; siempre recibe cantidades ya en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>).</li>
                  </ul>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Probar conversión en Ingresos (REL-OCF-02)</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
+                 </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D15 confirmada (28 de diciembre de 2026):</strong> se queda en <strong><code>m²</code> en todo el proceso (como D13)</strong> porque los rollos de fibra llegan en distintos anchos. Se descarta el cambio a <code>M LINEAL</code>.
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
@@ -1153,6 +1194,9 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar en Ver ventas</button>
                  </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D20 confirmada (28 de diciembre de 2026):</strong> la fibra cortada (<code>cm²</code>) y resina/catalizador (<code>g</code>) devueltos <strong>se registran como merma</strong> sin sumarse a existencias disponibles (ni AZ ni DEV). Flakes y piezas (<code>pza</code>) sí regresan a DEV.
+                 </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">40. Ajuste a la baja de un release, con confirmación</strong>
@@ -1163,6 +1207,9 @@
                  </ul>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ordenes-de-compra');">Probar en Órdenes y releases</button>
+                 </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D21 confirmada (28 de diciembre de 2026):</strong> confirma <strong>solo Coordinación</strong> (además de Superadministrador), validando en el servidor que el usuario en sesión sea distinto a quien solicitó.
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
@@ -1199,6 +1246,9 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setReleaseStage('ingresos', ''); HubApp.go('/inventario/ingresos');">Ver pedimento dañado en Ingresos</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
+                 </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D22 confirmada (28 de diciembre de 2026):</strong> botón para editar el pedimento en <em>Ingresos</em>, permitido únicamente a <strong>Coordinación y Finanzas</strong> (más Superadministrador), validando 15 dígitos en texto sin <code>E+</code> y guardando bitácora del cambio.
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
@@ -1240,6 +1290,7 @@
                <strong>Cambio 46 · Roles y permisos</strong>
                <p>En la barra superior, enciende <strong>Simular roles</strong> y elige un perfil en <strong>Simular usuario</strong>. Apaga el mismo interruptor para volver a la vista habitual. Funciona con <strong>Cambios solicitados</strong> encendido o apagado.</p>
                <p>Usuarios está en <strong>Recursos → Other</strong>. Roles, Permisos y la matriz están en <strong>Recursos → Roles &amp; Permisos</strong> para Superadministrador y Coordinación.</p>
+               <p style="margin-top:6px;padding:6px 8px;border:1px solid #86efac;background:#f0fdf4;border-radius:6px;font-size:0.84rem;color:#14532d;"><strong>D16 y D17 confirmadas (28 dic):</strong> al activar roles se retiran los borrados temporales (cambios 10 y 15); <strong>Operaciones y Coordinación</strong> entran al Panel de surtido para consultar e imprimir comandas, sin escanear.</p>
                ${HubRoles.canVisit('/seguridad/accesos') ? `<a class="hub-btn-sm" href="#/seguridad/accesos" onclick="document.getElementById('hub-modal-root').remove()">Abrir guía y matriz</a>` : ''}
              </section>`);
           if (summary) HubRoles.applyControls(summary);

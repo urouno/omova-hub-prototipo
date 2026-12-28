@@ -155,6 +155,9 @@
   function renderListadosBase(db) {
     const d = db.derived || {};
     const tab = invState.listadosTab;
+    const listingPermission = {
+      'Entidades fiscales': 'fiscal', Proveedores: 'suppliers', Almacenes: 'warehouses', 'Números de importación': 'imports'
+    }[tab];
     const tabs = ['Entidades fiscales', 'Proveedores', 'Almacenes', 'Números de importación'];
 
     let formHtml = '';
@@ -164,7 +167,7 @@
     if (tab === 'Entidades fiscales') {
       const list = d.fiscalEntities || [];
       formHtml = `
-        <form class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
+        <form data-hub-permission="${listingPermission}" class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="RFC (12 o 13 caracteres)" maxlength="13" required>
           <input name="col2" placeholder="Nombre o razón social" required>
           <select name="col3">
@@ -186,9 +189,9 @@
                 <td><span>${esc(relLabel[it.relationship] || it.relationship)}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" onclick="HubDB.actions.toggleListing('Entidades fiscales', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('fiscalEntities', ${it.id}, 'Entidades fiscales')">Eliminar</button>
+                  <button type="button" data-hub-permission="${listingPermission}" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" data-hub-permission="fiscal" onclick="HubDB.actions.toggleListing('Entidades fiscales', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" data-hub-permission="listingDelete" onclick="HubViewsInv.confirmRemove('fiscalEntities', ${it.id}, 'Entidades fiscales')">Eliminar</button>
                 </td>
               </tr>`;
             })
@@ -197,7 +200,7 @@
     } else if (tab === 'Proveedores') {
       const list = d.suppliers || [];
       formHtml = `
-        <form class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
+        <form data-hub-permission="${listingPermission}" class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="ID fiscal" required>
           <input name="col2" placeholder="Proveedor" required>
           <select name="col3">
@@ -219,9 +222,9 @@
                 <td><span>${esc(it.terms || '—')}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" onclick="HubDB.actions.toggleListing('Proveedores', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('suppliers', ${it.id}, 'Proveedores')">Eliminar</button>
+                  <button type="button" data-hub-permission="${listingPermission}" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" data-hub-permission="suppliers" onclick="HubDB.actions.toggleListing('Proveedores', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" data-hub-permission="listingDelete" onclick="HubViewsInv.confirmRemove('suppliers', ${it.id}, 'Proveedores')">Eliminar</button>
                 </td>
               </tr>`;
             })
@@ -230,7 +233,7 @@
     } else if (tab === 'Almacenes') {
       const list = d.warehouses || [];
       formHtml = `
-        <form class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
+        <form data-hub-permission="${listingPermission}" class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="Clave" required>
           <input name="col2" placeholder="Nombre del almacén" required>
           <button type="submit" class="upload">${invState.editingListingId ? 'Guardar cambios' : 'Agregar'}</button>
@@ -245,9 +248,9 @@
                 <td><span>${esc(it.name)}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" onclick="HubDB.actions.toggleListing('Almacenes', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('warehouses', ${it.id}, 'Almacenes')">Eliminar</button>
+                  <button type="button" data-hub-permission="${listingPermission}" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" data-hub-permission="warehouses" onclick="HubDB.actions.toggleListing('Almacenes', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" data-hub-permission="listingDelete" onclick="HubViewsInv.confirmRemove('warehouses', ${it.id}, 'Almacenes')">Eliminar</button>
                 </td>
               </tr>`;
             })
@@ -256,7 +259,7 @@
     } else {
       const list = d.importNumbers || [];
       formHtml = `
-        <form class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
+        <form data-hub-permission="${listingPermission}" class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="Número de importación" required>
           <input name="col2" placeholder="Pedimento" required>
           <input name="col3" placeholder="Descripción">
@@ -273,9 +276,9 @@
                 <td><span>${esc(it.description || '—')}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
-                  <button type="button" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
-                       <button type="button" onclick="HubDB.actions.toggleListing('Números de importación', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
-                       <button type="button" title="Eliminar" class="delete-record" onclick="HubViewsInv.confirmRemove('importNumbers', ${it.id}, 'Números de importación')">Eliminar</button>
+                  <button type="button" data-hub-permission="${listingPermission}" onclick="HubViewsInv.startEditListing(${it.id})">Editar</button>
+                       <button type="button" data-hub-permission="imports" onclick="HubDB.actions.toggleListing('Números de importación', ${it.id})">${it.active ? 'Inactivar' : 'Activar'}</button>
+                       <button type="button" title="Eliminar" class="delete-record" data-hub-permission="listingDelete" onclick="HubViewsInv.confirmRemove('importNumbers', ${it.id}, 'Números de importación')">Eliminar</button>
                 </td>
               </tr>`;
             })
@@ -428,7 +431,7 @@
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openPartDetail('${esc(p.np)}')">Detalle</button>
                             <button type="button" onclick="HubViewsInv.openPartModal('${esc(p.np)}')">Editar</button>
-                            <button type="button" class="delete-record" title="Eliminar" onclick="HubViewsInv.confirmRemove('parts', '${esc(p.np)}')">Eliminar</button>
+                            <button type="button" class="delete-record" title="Eliminar" data-hub-permission="partDelete" onclick="HubViewsInv.confirmRemove('parts', '${esc(p.np)}')">Eliminar</button>
                           </td>
                         </tr>`;
                       })
@@ -728,7 +731,7 @@
                 ${o.closedReason ? `<div class="closed-order-note"><strong>Cerrada</strong>${o.closedAt ? ` el ${fmtDate(o.closedAt)}` : ''}: ${esc(o.closedReason)}</div>` : ''}
                 ${oRels
                   .map((r) => `<div><strong>Release ${esc(r.number)}</strong> · ${esc(r.supplier || 'Sin proveedor')} · ${r.stage === 'complete' ? 'COMPLETO' : r.stage === 'to_ingress' ? 'POR INGRESAR' : 'POR RECIBIR'} · pedidas ${r.lines.reduce((a, x) => a + x.ordered, 0).toLocaleString('es-MX')} · ingresadas ${r.lines.reduce((a, x) => a + x.ingressed, 0).toLocaleString('es-MX')}
-                    ${!r.arrivedAt && r.lines.every((x) => x.ingressed === 0) ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
+                    ${!r.arrivedAt && r.lines.every((x) => x.ingressed === 0) ? `<button type="button" class="delete-record" data-hub-permission="orderDelete" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
                     ${showPendingChanges && !r.pendingAdjust && r.lines.some((x) => x.ordered > x.ingressed) ? `<button type="button" class="hub-btn-sm" onclick="HubViewsInv.openAdjustModal(${r.id})">− Ajustar</button>` : ''}
                     ${showPendingChanges && r.pendingAdjust
                       ? `<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;color:#9a3412;"><strong>Ajuste por confirmar:</strong> ${r.pendingAdjust.lines.map((l) => `${esc(l.np)} −${l.qty}`).join(', ')} · ${esc(r.pendingAdjust.reason)} · solicitó ${esc(r.pendingAdjust.by)} <button type="button" class="hub-btn-sm primary" style="margin-left:8px;" onclick="HubViewsInv.openResolveAdjustModal(${r.id})">Revisar</button></div>`
@@ -744,7 +747,7 @@
               <td>
                 <strong class="order-number">${esc(o.oc)}</strong>
                 <small>${o.op ? esc(o.op) : 'Sin orden de pago'}</small>
-                ${!o.op && o.status !== 'CERRADA' ? `<span class="add-number"><button type="button" onclick="HubDB.actions.assignOrderNumber(${o.id}, 'op')">＋ OP</button></span>` : ''}
+                ${!o.op && o.status !== 'CERRADA' ? `<span class="add-number"><button type="button" data-hub-permission="orderOp" onclick="HubDB.actions.assignOrderNumber(${o.id}, 'op')">＋ OP</button></span>` : ''}
               </td>
               <td>${esc(o.supplier)}</td>
               <td>${esc(o.owner)}</td>
@@ -760,7 +763,7 @@
                 ${o.status !== 'CERRADA' ? `<button type="button" title="Agregar partidas sin editar las anteriores" onclick="HubViewsInv.openAmendModal(${o.id})">＋ Ampliar</button>` : ''}
                 <button type="button" title="Editar costo unitario por partida" onclick="HubViewsInv.openEditOrderCostsModal(${o.id})">✎ Costos</button>
                 ${o.status !== 'CERRADA' && o.status !== 'CONSUMIDA' ? `<button type="button" title="Lo que falta ya no llegará" onclick="HubViewsInv.openCloseOrderModal(${o.id})">Cerrar orden</button>` : ''}
-                <button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('orders', ${o.id})">Eliminar</button>
+                <button type="button" class="delete-record" data-hub-permission="orderDelete" onclick="HubViewsInv.confirmRemove('orders', ${o.id})">Eliminar</button>
               </td>
             </tr>${detailRow}`;
           })
@@ -921,7 +924,7 @@
                   <td colspan="2">${e.status === 'CANCELADA' ? 'CANCELADA' : `Disponible ${(e.stock.AZ + e.stock.FULL + e.stock.DEV).toLocaleString('es-MX')}`}</td>
                   <td class="row-actions">
                     ${e.status !== 'CANCELADA' ? `<button type="button" onclick="HubViewsInv.openEditEntryModal(${e.id})">Editar</button>` : ''}
-                    <button type="button" class="delete-record" onclick="HubViewsInv.${e.status === 'CANCELADA' ? `purgeEntry(${e.id}, '${esc(e.entryNumber)}')` : `confirmRemove('entries', ${e.id})`}">Eliminar</button>
+                    <button type="button" class="delete-record" data-hub-permission="${e.status === 'CANCELADA' ? 'movementDelete' : 'entryCancel'}" onclick="HubViewsInv.${e.status === 'CANCELADA' ? `purgeEntry(${e.id}, '${esc(e.entryNumber)}')` : `confirmRemove('entries', ${e.id})`}">Eliminar</button>
                   </td>
                 </tr>`)
               .join('');
@@ -937,8 +940,8 @@
               <td class="row-actions">
                 ${r.stage === 'to_receive' ? `<button type="button" onclick="HubViewsInv.openReceiveModal(${r.id})">Recibir</button>` : ''}
                 ${r.stage === 'to_ingress' ? `<button type="button" onclick="HubViewsInv.openIngressModal(${r.id})">Ingresar</button>` : ''}
-                ${r.arrivedAt && !relEntries.length ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('receptions', ${r.id})">Quitar recepción</button>` : ''}
-                ${!r.arrivedAt && !relEntries.length ? `<button type="button" class="delete-record" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
+                ${r.arrivedAt && !relEntries.length ? `<button type="button" class="delete-record" data-hub-permission="receiveRemove" onclick="HubViewsInv.confirmRemove('receptions', ${r.id})">Quitar recepción</button>` : ''}
+                ${!r.arrivedAt && !relEntries.length ? `<button type="button" class="delete-record" data-hub-permission="orderDelete" onclick="HubViewsInv.confirmRemove('releases', ${r.id})">Eliminar</button>` : ''}
               </td>
             </tr>${recRow}${entryRows}`;
           })
@@ -1770,7 +1773,7 @@
               <label>Fecha de llegada *<input type="date" name="arrivedAt" required value="${new Date().toISOString().slice(0, 10)}"></label>
               ${isIntl
                 ? `<label class="full">Pedimento *<input name="pedimento" required value="${esc(rel && rel.pedimento ? rel.pedimento : '')}" placeholder="Ej. 261618616003697">${db.requestedChangesEnabled ? '<small class="unit-hint">Captura el número completo de 15 dígitos como texto (sin notación científica E+).</small>' : ''}</label>`
-                : `<label class="full">Folio de factura o remisión<input name="invoiceFolio" placeholder="Ej. F4025"></label>`}
+                : `<label class="full">Folio de factura o remisión<input name="invoiceFolio" ${global.HubRoles?.simulating() ? 'required' : ''} placeholder="Ej. F4025"></label>`}
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
@@ -1939,14 +1942,14 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
-              <label>Condición
+              <label data-hub-permission="entryCondition">Condición
                 <select name="condition">
                   <option value="Nuevo" ${e.condition === 'Nuevo' ? 'selected' : ''}>Nuevo</option>
                   <option value="Usado" ${e.condition === 'Usado' ? 'selected' : ''}>Usado</option>
                   <option value="Remanufacturado" ${e.condition === 'Remanufacturado' ? 'selected' : ''}>Remanufacturado</option>
                 </select>
               </label>
-              <label>Costo USD por pieza<input type="number" step="0.01" name="costUsd" value="${e.costUsd}"></label>
+              <label data-hub-permission="entryCost">Costo USD por pieza<input type="number" step="0.01" name="costUsd" value="${e.costUsd}"></label>
               <p class="full hint">Proveedor, costo MXN y pedimento o folio vienen de la orden, el release y la recepción.</p>
             </div>
             <footer>
@@ -2018,6 +2021,12 @@
     renderExistencias,
     renderTraslados,
 
+    clearRoleSession() {
+      Object.assign(invState, {
+        editingListingId: null, listingError: '', initialPreview: null, modal: null, modalError: '',
+        tempLines: [], tempCostLines: [], partPickerSelected: '', historicPartNp: ''
+      });
+    },
     closeModal() { if (global.HubPartPicker) HubPartPicker.close(); invState.modal = null; invState.modalError = ''; HubApp.render(); },
     confirmRemove(entityType, idOrKey, tabName) {
       const check = HubDB.checkCanDelete(entityType, idOrKey);
@@ -2145,8 +2154,10 @@
     uploadPartsFile(input) {
       const file = input && input.files && input.files[0];
       if (!file || typeof XLSX === 'undefined') return;
+      const generation = global.HubRoles?.generation();
       const reader = new FileReader();
       reader.onload = function (e) {
+        if (generation !== global.HubRoles?.generation()) return;
         const wb = XLSX.read(e.target.result, { type: 'array' });
         const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
         const rows = json.map((r) => ({
@@ -2188,8 +2199,10 @@
       const type = form.querySelector('select[name="type"]').value;
       const file = fileInput && fileInput.files && fileInput.files[0];
       if (!file || typeof XLSX === 'undefined') return;
+      const generation = global.HubRoles?.generation();
       const reader = new FileReader();
       reader.onload = function (e) {
+        if (generation !== global.HubRoles?.generation()) return;
         const wb = XLSX.read(e.target.result, { type: 'array' });
         const sheetName = wb.SheetNames[0];
         const json = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
@@ -2394,13 +2407,18 @@
         return;
       }
       const shortInput = form.querySelector('input[name="closeWithShortage"]');
-      HubDB.actions.receiveRelease(Number(fd.get('releaseId')), {
+      const res = HubDB.actions.receiveRelease(Number(fd.get('releaseId')), {
         warehouse: fd.get('warehouse'),
         arrivedAt: fd.get('arrivedAt'),
         pedimento: ped,
         invoiceFolio: fd.get('invoiceFolio'),
         closeWithShortage: !!(shortInput && shortInput.checked)
       });
+      if (res?.ok === false) {
+        invState.modalError = res.error;
+        HubApp.render();
+        return;
+      }
       invState.modalError = '';
       invState.modal = null;
       HubApp.render();
@@ -2437,14 +2455,18 @@
         costMxn: fd.get(`cost_${l.np}`)
       }));
       const short = form.querySelector('input[name="closeWithShortage"]');
-      const rec = HubDB.state.ops.releases.find((r) => r.id === relId);
-      if (rec && short && short.checked) rec.closedWithShortage = true;
       // Las filas agregadas con "＋ almacén"
       form.querySelectorAll('tr[data-split]').forEach((tr) => {
         const np = tr.getAttribute('data-split');
         items.push({ np, qty: tr.querySelector('input[type="number"]').value, warehouse: tr.querySelector('select[name^="wh_"]').value, condition: tr.querySelector('select[name^="cond_"]').value, costMxn: fd.get(`cost_${np}`) });
       });
-      HubDB.actions.ingressRelease(relId, items);
+      const res = HubDB.actions.ingressRelease(relId, items, !!short?.checked);
+      if (res?.ok === false) {
+        invState.modalError = res.error;
+        HubApp.render();
+        return;
+      }
+      invState.modalError = '';
       invState.modal = null;
       HubApp.render();
     },
@@ -2506,7 +2528,10 @@
     },
     submitEditEntry(form, id) {
       const fd = new FormData(form);
-      HubDB.actions.updateEntry(id, { condition: fd.get('condition'), costUsd: fd.get('costUsd') });
+      HubDB.actions.updateEntry(id, {
+        ...(global.HubRoles?.allows('entryCondition') !== false ? { condition: fd.get('condition') } : {}),
+        ...(global.HubRoles?.allows('entryCost') !== false ? { costUsd: fd.get('costUsd') } : {})
+      });
       invState.modal = null;
       HubApp.render();
     },

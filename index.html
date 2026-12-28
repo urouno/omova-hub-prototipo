@@ -10,13 +10,14 @@
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/80fba7b7-7829-45ab-b092-bd3eb09d3902/vendor/nova/app.css?id=64677f827b92240de3a7">
   <link rel="stylesheet" href="css/hub-real.css?v=20261228-04">
   <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261228-04">
+  <link rel="stylesheet" href="css/roles.css?v=20261228-06">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
   <div id="nova">
     <div class="flex min-h-screen">
       <!-- SIDEBAR IZQUIERDO 1:1 CON PRODUCCIÓN -->
-      <div class="flex-none pt-header min-h-screen w-sidebar bg-grad-sidebar px-6 relative">
+      <div id="hub-sidebar" class="flex-none pt-header min-h-screen w-sidebar bg-grad-sidebar px-6 relative">
         <a href="#/dashboards/main" class="no-underline" onclick="HubApp.go('/dashboards/main'); return false;">
           <div class="absolute pin-t pin-l pin-r flex items-center w-sidebar px-6 text-white bg-logo" style="height: 7rem;">
             <img
@@ -40,7 +41,7 @@
           </h3>
 
           <!-- 2. Recursos (10 grupos en orden exacto de producción) -->
-          <h3 class="flex items-center font-normal text-white mb-6 text-base no-underline">
+          <h3 id="roles-resources-title" class="flex items-center font-normal text-white mb-6 text-base no-underline">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" aria-hidden="true" class="sidebar-icon">
               <path fill="var(--sidebar-icon)" d="M3 1h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2V3c0-1.1045695.8954305-2 2-2zm0 2v4h4V3h-4zM3 11h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2H3c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4H3zm10-2h4c1.1045695 0 2 .8954305 2 2v4c0 1.1045695-.8954305 2-2 2h-4c-1.1045695 0-2-.8954305-2-2v-4c0-1.1045695.8954305-2 2-2zm0 2v4h4v-4h-4z"></path>
             </svg>
@@ -148,6 +149,7 @@
               <ul>
                 <li><a href="#/resources/permissions" data-route="/resources/permissions" class="no-underline text-white dim">Permisos</a></li>
                 <li><a href="#/resources/roles" data-route="/resources/roles" class="no-underline text-white dim">Roles</a></li>
+                <li id="roles-matrix-nav" hidden><a href="#/seguridad/accesos" data-route="/seguridad/accesos" class="no-underline text-white dim">Matriz de permisos</a></li>
               </ul>
             </details>
 
@@ -235,7 +237,7 @@
       <!-- COLUMNA DERECHA (Topbar + Contenido + Footer) -->
       <div class="content flex-1 flex flex-col min-w-0">
         <!-- TOPBAR 1:1 CON PRODUCCIÓN -->
-        <div class="flex items-center relative shadow h-header bg-white z-20 px-view">
+        <div class="hub-prototype-topbar flex items-center relative shadow h-header bg-white z-20 px-view">
           <a href="#/dashboards/main" class="no-underline dim font-bold text-90 mr-6" onclick="HubApp.go('/dashboards/main'); return false;">OMOVA</a>
 
           <div class="relative z-50 w-full max-w-xs" dusk="global-search-component">
@@ -250,7 +252,7 @@
             </div>
           </div>
 
-          <div class="ml-auto flex items-center" style="gap: 14px;">
+          <div class="hub-prototype-toggles ml-auto flex items-center">
             <div class="hub-req-bar" title="Activa o desactiva los cambios propuestos para el desarrollador">
               <label class="hub-req-switch">
                 <input type="checkbox" id="req-changes-toggle" checked onchange="HubApp.toggleRequestedChanges(this.checked)">
@@ -259,19 +261,31 @@
               </label>
               <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (45)</button>
             </div>
-            <span class="text-gray-500">Sin nivel</span>
+            <div class="hub-req-bar hub-roles-switch">
+              <label class="hub-req-switch">
+                <input type="checkbox" role="switch" id="roles-visibility-toggle" aria-label="Simular roles" onchange="HubRoles.setEnabled(this.checked)">
+                <span class="hub-req-slider"></span>
+                <span class="hub-req-label">Simular roles <small id="roles-visibility-status" aria-hidden="true">Apagada</small></span>
+              </label>
+              <a id="roles-guide-link" class="hub-req-info-btn no-underline" href="#/seguridad/accesos" aria-label="Guía de la simulación de roles" title="Guía de la simulación de roles">ⓘ</a>
+            </div>
+            <span class="text-gray-500 roles-legacy-level">Sin nivel</span>
+            <label id="roles-profile" class="hub-roles-profile" hidden>
+              <span>Simular usuario</span>
+              <select id="roles-user-select" onchange="HubRoles.selectUser(this.value)"></select>
+            </label>
           </div>
 
-          <a href="#/ref/shopping-cart" class="ml-4" onclick="HubApp.go('/ref/shopping-cart'); return false;">
+          <a id="roles-cart" href="#/ref/shopping-cart" class="ml-4" onclick="HubApp.go('/ref/shopping-cart'); return false;">
             <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/CARRITO.png?alt=media&amp;token=ee945eec-79fd-46dd-b457-1439cc744a40" alt="OMOVA" style="margin: 15px; max-height: 25px; max-width: 25px;">
           </a>
 
           <div class="v-popover ml-4 h-9 flex items-center dropdown-right relative">
             <div class="trigger" style="display: inline-block;">
-              <button type="button" id="god-user-btn" class="rounded active:outline-none active:shadow-outline focus:outline-none focus:shadow-outline" onclick="HubApp.toggleUserMenu(event)">
+              <button type="button" id="god-user-btn" aria-label="Menú de usuario" class="rounded active:outline-none active:shadow-outline focus:outline-none focus:shadow-outline" onclick="HubApp.toggleUserMenu(event)">
                 <div class="dropdown-trigger h-dropdown-trigger flex items-center cursor-pointer select-none h-9">
                   <img src="https://secure.gravatar.com/avatar/3628b323eabcbf76e66baf61712fda51?size=512" class="rounded-full w-8 h-8 mr-3">
-                  <span class="text-90">GOD</span>
+                  <span id="roles-user-name" class="text-90">GOD</span>
                   <svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6" class="ml-2">
                     <path fill="var(--90)" d="M8.292893.292893c.390525-.390524 1.023689-.390524 1.414214 0 .390524.390525.390524 1.023689 0 1.414214l-4 4c-.390525.390524-1.023689.390524-1.414214 0l-4-4c-.390524-.390525-.390524-1.023689 0-1.414214.390525-.390524 1.023689-.390524 1.414214 0L5 3.585786 8.292893.292893z"></path>
                   </svg>
@@ -281,11 +295,11 @@
             <div id="god-user-menu" class="hub-user-popover-menu" style="display: none;">
               <button type="button" onclick="HubApp.closeUserMenu(); HubApp.go('/dashboards/main');">Cerrar sesión</button>
               <div class="hub-user-popover-divider"></div>
-              <button type="button" onclick="HubApp.closeUserMenu(); HubApp.openSheetsConfig();">
+              <button id="roles-base-menu" type="button" onclick="HubApp.closeUserMenu(); HubApp.openSheetsConfig();">
                 <span>Google Sheets (Base)</span>
                 <span id="sheets-menu-badge" class="nova-resource-badge">Local</span>
               </button>
-              <button type="button" onclick="HubApp.closeUserMenu(); HubDB.resetDemoData(); HubApp.render();">Restablecer datos de prueba</button>
+              <button id="roles-reset-menu" type="button" onclick="HubApp.closeUserMenu(); HubDB.resetDemoData(); HubApp.render();">Restablecer datos de prueba</button>
             </div>
           </div>
         </div>
@@ -304,17 +318,19 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261228-04"></script>
+  <script src="js/sheets-db.js?v=20261228-05"></script>
   <script src="js/part-picker.js?v=20261228-04"></script>
-  <script src="js/views-hub.js?v=20261228-04"></script>
-  <script src="js/views-inventario.js?v=20261228-04"></script>
-  <script src="js/views-ventas.js?v=20261228-04"></script>
+  <script src="js/views-hub.js?v=20261228-05"></script>
+  <script src="js/views-inventario.js?v=20261228-05"></script>
+  <script src="js/views-ventas.js?v=20261228-05"></script>
   <script src="js/views.js?v=20261228-04"></script>
+  <script src="js/roles.js?v=20261228-06"></script>
   <script>
     (function () {
       function currentRoute() {
         const hash = window.location.hash.replace(/^#/, '');
-        return hash && hash.startsWith('/') ? hash : '/omova-hub';
+        if (hash.startsWith('/')) return hash;
+        return HubRoles.canVisit('/omova-hub') ? '/omova-hub' : '/dashboards/main';
       }
 
       function updateNavHighlight(route) {
@@ -370,16 +386,19 @@
           hits.push({ type: 'Orden de compra', label: `${o.oc} · ${o.supplier || ''}`, route: '/inventario/ordenes-de-compra' });
         });
 
-        if (!hits.length) {
+        const visibleHits = hits.filter((hit) => HubRoles.canVisit(hit.route));
+        window.__hubGlobalHits = visibleHits;
+        if (!visibleHits.length) {
           dd.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:#64748b;">Sin coincidencias en el HUB.</div>';
         } else {
-          window.__hubGlobalHits = hits;
-          dd.innerHTML = hits
+          dd.innerHTML = visibleHits
             .map((h, i) => `<button type="button" class="hub-global-search-item" onclick="HubApp.pickGlobalHit(${i})"><small>${h.type}</small><strong>${HubViews.esc(h.label)}</strong></button>`)
             .join('');
         }
         dd.style.display = 'block';
       }
+
+      HubRoles.install();
 
       const HubApp = {
         go(route) {
@@ -399,15 +418,17 @@
           updateNavHighlight(route);
           const reqToggle = document.getElementById('req-changes-toggle');
           if (reqToggle) reqToggle.checked = !!HubDB.state.requestedChangesEnabled;
-          const excNav = document.getElementById('nav-link-excepciones');
-          if (excNav) excNav.style.display = '';
+          HubRoles.refreshShell();
           document.body.classList.toggle('hub-pending', !!HubDB.state.requestedChangesEnabled);
           const container = document.getElementById('hub-view-container');
-          HubViews.render(route, HubDB.state, container);
+          if (!HubRoles.render(route.split('?')[0], container)) {
+            HubViews.render(route, HubDB.state, container);
+            HubRoles.applyControls(container);
+          }
 
           if (activeId && activeId !== 'global-hub-search') {
             const restored = document.getElementById(activeId);
-            if (restored && typeof restored.focus === 'function') {
+            if (restored && !restored.closest('[hidden]') && typeof restored.focus === 'function') {
               restored.focus();
               if (selStart !== null && typeof restored.setSelectionRange === 'function') {
                 try { restored.setSelectionRange(selStart, selEnd); } catch (e) {}
@@ -1202,6 +1223,15 @@
                </button>
              </div>`)
           );
+          const summary = document.getElementById('hub-modal-root');
+          summary?.querySelector('.hub-modal-card > div:last-child')?.insertAdjacentHTML('beforeend',
+            `<section class="hub-access-summary">
+               <strong>Cambio 46 · Roles y permisos</strong>
+               <p>En la barra superior, enciende <strong>Simular roles</strong> y elige un perfil en <strong>Simular usuario</strong>. Apaga el mismo interruptor para volver a la vista habitual. Funciona con <strong>Cambios solicitados</strong> encendido o apagado.</p>
+               <p>Usuarios está en <strong>Recursos → Other</strong>. Roles, Permisos y la matriz están en <strong>Recursos → Roles &amp; Permisos</strong> para Superadministrador y Coordinación.</p>
+               ${HubRoles.canVisit('/seguridad/accesos') ? `<a class="hub-btn-sm" href="#/seguridad/accesos" onclick="document.getElementById('hub-modal-root').remove()">Abrir guía y matriz</a>` : ''}
+             </section>`);
+          if (summary) HubRoles.applyControls(summary);
           HubApp.toggleChangeDone('__init__', false);
         },
         toggleUserMenu(e) {
@@ -1219,11 +1249,12 @@
           const hit = hits[idx];
           const dd = document.getElementById('global-search-dropdown');
           if (dd) dd.style.display = 'none';
-          if (!hit) return;
+          if (!hit || !HubRoles.canVisit(hit.route)) return;
           if (hit.action) hit.action();
           HubApp.go(hit.route);
         },
         openSheetsConfig() {
+          if (!HubRoles.isSupport()) return;
           const sid = HubDB.getSheetId();
           const st = HubDB.state;
           const d = st.derived || {};

@@ -4576,9 +4576,10 @@
       saveOps();
       notify();
     },
-    ingressRelease(releaseId, items) {
+    ingressRelease(releaseId, items, closeWithShortage) {
       const r = state.ops.releases.find((x) => x.id === releaseId);
       if (!r) return;
+      if (closeWithShortage) r.closedWithShortage = true;
       items.forEach((it) => {
         const qInput = Number(it.qty);
         if (!Number.isFinite(qInput) || qInput <= 0) return;
@@ -4701,9 +4702,11 @@
     updateEntry(entryId, { condition, costUsd }) {
       const e = state.ops.entries.find((x) => x.id === entryId);
       if (!e) return;
-      e.condition = condition;
-      e.costUsd = num(costUsd);
-      e.costMxn = +(num(costUsd) * 20).toFixed(2);
+      if (condition !== undefined) e.condition = condition;
+      if (costUsd !== undefined) {
+        e.costUsd = num(costUsd);
+        e.costMxn = +(num(costUsd) * 20).toFixed(2);
+      }
       saveOps();
       notify();
     },

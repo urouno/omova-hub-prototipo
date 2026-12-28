@@ -8,8 +8,8 @@
   <!-- Tipografía y hojas de estilo reales de Laravel Nova + Omova HUB -->
   <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/80fba7b7-7829-45ab-b092-bd3eb09d3902/vendor/nova/app.css?id=64677f827b92240de3a7">
-  <link rel="stylesheet" href="css/hub-real.css?v=20261228-01">
-  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261228-01">
+  <link rel="stylesheet" href="css/hub-real.css?v=20261228-02">
+  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261228-02">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -257,7 +257,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (44)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (45)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -304,12 +304,12 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261228-01"></script>
-  <script src="js/part-picker.js?v=20261228-01"></script>
-  <script src="js/views-hub.js?v=20261228-01"></script>
-  <script src="js/views-inventario.js?v=20261228-01"></script>
-  <script src="js/views-ventas.js?v=20261228-01"></script>
-  <script src="js/views.js?v=20261228-01"></script>
+  <script src="js/sheets-db.js?v=20261228-02"></script>
+  <script src="js/part-picker.js?v=20261228-02"></script>
+  <script src="js/views-hub.js?v=20261228-02"></script>
+  <script src="js/views-inventario.js?v=20261228-02"></script>
+  <script src="js/views-ventas.js?v=20261228-02"></script>
+  <script src="js/views.js?v=20261228-02"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -666,12 +666,12 @@
             return tmp.innerHTML;
           };
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (44)',
+            'Cambios solicitados al desarrollador (45)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
              <div class="hub-changes-toolbar">
-               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 28 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35, #36, #37, #38, #39, #40, #41, #42, #43 y #44)</span>
+               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 28 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35, #36, #37, #38, #39, #40, #41, #42, #43, #44 y #45)</span>
                <div class="hub-changes-toolbar-actions">
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(true)">Expandir todas</button>
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(false)">Contraer todas</button>
@@ -1180,6 +1180,18 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/movimientos');">Probar en Movimientos</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/entidades-fiscales');">Probar en Listados base</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">45. Incluir años (Automotriz) o medida en cm (Fibra) en la descripción de la comanda impresa</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en la comanda impresa del <em>Panel de surtido</em> (ticket térmico y etiqueta 4×2), la descripción del producto a surtir sale sin el rango de años del vehículo ni la medida de la fibra.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Línea Automotriz (AFZ):</strong> agregar los años de la receta (<code>Año_Inicio–Año_Final</code>, ej. <code>2007–2016</code>) como parte de la descripción del producto en la comanda impresa.</li>
+                   <li><strong>Fibra y Resina (OCF):</strong> agregar la medida en centímetros (<code>Largo × Alto cm</code>, ej. <code>100 × 25 cm</code>, tomada de <code>Año_Inicio × Año_Final</code>) dentro de la descripción del producto (solo cuando la receta lleve medida &gt; 0; en <code>RESINA</code> o <code>FLAKES</code> no imprime vacío ni <code>0 × 0</code>).</li>
+                   <li><strong>Cómo probarlo aquí:</strong> en <em>Panel de surtido</em> haz clic en <strong>Imprimir comanda</strong> (en una venta Automotriz y en una de Fibra) para ver la vista previa comparando el switch apagado vs encendido.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Probar comanda en Panel de surtido</button>
                  </div>
                </div>
              </div>

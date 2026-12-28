@@ -458,6 +458,102 @@
     return filtered;
   }
 
+  // Cambio #45: descripción del producto para la comanda impresa (incluye años en AFZ o medida L×A cm en Fibra OCF)
+  function buildComandaProductDesc(it, d, includeSpec) {
+    const ocf = HubDB.ocf;
+    const rec = ((d && d.recetas) || []).find((r) => String(r.ID_Omova || '').toUpperCase() === String(it.idOmova || '').toUpperCase());
+    const isOcf = !!(ocf && ((rec && ocf.isOcfRecipe(rec)) || (ocf.isOcfCategory && ocf.isOcfCategory(it.classification))));
+
+    let base = '';
+    let spec = '';
+    if (isOcf) {
+      const cat = (rec && rec.Clasificación_Producto) || it.classification || 'OCF';
+      const tejido = it.tejido || (rec && rec.Marca_Auto) || '';
+      const color = it.color || (rec && rec.Modelo_Auto) || '';
+      base = [cat, tejido, color].filter(Boolean).join(' · ') || it.title || it.idOmova;
+      const largo = it.largoCm || (rec ? HubDB.num(rec.Año_Inicio) : 0);
+      const alto = it.altoCm || (rec ? HubDB.num(rec.Año_Final) : 0);
+      if (largo > 0 && alto > 0) spec = `${largo} × ${alto} cm`;
+    } else {
+      const cat = (rec && rec.Clasificación_Producto) || it.classification || '';
+      const marca = (rec && rec.Marca_Auto) || '';
+      const modelo = (rec && rec.Modelo_Auto) || '';
+      const trans = (rec && rec.Transmisión) || '';
+      const parts = [cat, [marca, modelo].filter(Boolean).join(' '), trans].filter(Boolean);
+      base = parts.length ? parts.join(' · ') : (it.title || it.idOmova);
+      const y1 = String((rec && rec.Año_Inicio) || '').trim();
+      const y2 = String((rec && rec.Año_Final) || '').trim();
+      if (y1 && y2) spec = y1 === y2 ? y1 : `${y1}–${y2}`;
+      else if (y1 || y2) spec = y1 || y2;
+    }
+
+    return {
+      isOcf,
+      base,
+      spec: includeSpec ? spec : '',
+      fullText: includeSpec && spec ? `${base} · ${spec}` : base
+    };
+  }
+
+  function renderComandaTicketHtml(s, d, seqInfo) {
+    const ocf = HubDB.ocf;
+    const pending = !!HubDB.state.requestedChangesEnabled;
+    const partsRef = (d && d.numerosDeParte) || [];
+    const fmt = salesState.printerFormat === 'label_4x2' ? 'Etiqueta 4×2' : 'Ticket térmico 80 mm';
+    const headerLine = seqInfo
+      ? `COMANDA ${seqInfo.seq} DE ${seqInfo.total} · VENTA #${s.number}`
+      : `VENTA #${s.number}`;
+
+    const itemsHtml = (s.items || []).map((it) => {
+      const desc = buildComandaProductDesc(it, d, pending);
+      const rec = ((d && d.recetas) || []).find((r) => String(r.ID_Omova || '').toUpperCase() === String(it.idOmova || '').toUpperCase());
+      const largo = it.largoCm || (rec && ocf && ocf.isOcfRecipe(rec) ? HubDB.num(rec.Año_Inicio) : 0);
+      const alto = it.altoCm || (rec && ocf && ocf.isOcfRecipe(rec) ? HubDB.num(rec.Año_Final) : 0);
+      const fib = (it.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
+      const forged = fib && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fib.np);
+      let instr = '';
+      if (fib) {
+        if (forged && pending) {
+          instr = `<div class="comanda-instr">⚖ Pesar ${esc(ocf.formatNumberSmart(fib.qty))} g de ${esc(fib.np)}</div>`;
+        } else if (largo > 0 && alto > 0) {
+          instr = `<div class="comanda-instr">✂ Cortar ${largo} × ${alto} cm → descuenta ${esc(ocf ? ocf.formatNumberSmart(fib.qty) : String(fib.qty))} cm² de ${esc(fib.np)}</div>`;
+        }
+      }
+      const compsHtml = (it.components || []).map((c) => {
+        const qtyTxt = pending && ocf
+          ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef)
+          : `${Number(c.qty || 0).toLocaleString('es-MX')} ${esc((partsRef.find((p) => p.np === c.np) || {}).unidad || 'pza')}`;
+        return `<li><span>${esc(c.np)}</span><strong>${esc(qtyTxt)}</strong></li>`;
+      }).join('');
+
+      return `
+        <div class="comanda-item">
+          <div class="comanda-item-id">${esc(it.idOmova || '—')} · Pub. ${esc(it.pubCode || '—')}</div>
+          <div class="comanda-item-desc">
+            ${esc(desc.base)}${desc.spec ? ` <mark class="comanda-spec-hl">· ${esc(desc.spec)}</mark>` : ''}
+          </div>
+          ${!pending && buildComandaProductDesc(it, d, true).spec
+            ? `<div class="comanda-missing-note">Hoy en línea NO incluye ${desc.isOcf ? 'la medida' : 'los años'} (${esc(buildComandaProductDesc(it, d, true).spec)})</div>`
+            : ''}
+          ${instr}
+          <ul class="comanda-parts">${compsHtml}</ul>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="comanda-paper ${salesState.printerFormat === 'label_4x2' ? 'is-label' : ''}">
+        <div class="comanda-head">
+          <div class="comanda-brand">OMOVA HUB · ${esc(fmt)}</div>
+          <div class="comanda-title">${esc(headerLine)}</div>
+          <div class="comanda-meta">
+            <span>Canal: <strong>${esc(channelDisplayName(s.channel))}</strong></span>
+            <span>Entrega: <strong>${esc(s.deliveryAt || '—')}</strong></span>
+          </div>
+        </div>
+        <div class="comanda-body">${itemsHtml}</div>
+      </div>`;
+  }
+
   function surtidoExtra(s, d) {
     const ocf = HubDB.ocf;
     const partsRef = (d && d.numerosDeParte) || [];
@@ -1228,14 +1324,46 @@
         </div>`;
     }
 
-    if (type === 'print_queue') {
+    if (type === 'print_preview') {
+      const s = (d.sales || []).find((x) => x.id === payload.saleId);
+      if (!s) return '';
+      const pending = !!db.requestedChangesEnabled;
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
-          <div class="delete-modal" style="max-width:520px;">
+          <div class="delete-modal comanda-preview-modal">
+            <h2>Vista previa de comanda impresa</h2>
+            <p class="comanda-preview-sub">
+              ${pending
+                ? '<strong>Con Cambio #45 activo:</strong> la descripción del producto a surtir incluye automáticamente los <strong>años</strong> (Automotriz) o la <strong>medida en cm</strong> (Fibra).'
+                : '<strong>Modo actual en línea (switch apagado):</strong> la descripción del producto sale sin años ni medida. Activa el switch de arriba para ver el Cambio #45.'}
+            </p>
+            ${renderComandaTicketHtml(s, d, payload.seqInfo || null)}
+            <div class="modal-actions" style="justify-content:space-between;">
+              <button type="button" class="hub-btn-sm" onclick="HubApp.toggleRequestedChanges(${!pending});">${pending ? 'Ver cómo imprime hoy (apagar)' : 'Ver con Cambio #45 (encender)'}</button>
+              <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cerrar</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    if (type === 'print_queue') {
+      const pending = !!db.requestedChangesEnabled;
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
+          <div class="delete-modal" style="max-width:600px;">
             <h2>Comandas enviadas en orden (${esc(payload.length)})</h2>
             <p>Se enviaron una por una, esperando a que la impresora confirme cada comanda antes de mandar la siguiente. El orden impreso es el mismo que el de la lista del Panel de surtido:</p>
-            <ol style="max-height:320px;overflow:auto;margin:8px 0 12px;padding-left:22px;font-size:0.9rem;line-height:1.6;">
-              ${payload.map((q) => `<li>Comanda <strong>${esc(q.seq)} de ${esc(payload.length)}</strong> · # Venta ${esc(q.number)} · ${esc(q.channel)}</li>`).join('')}
+            <ol style="max-height:340px;overflow:auto;margin:8px 0 12px;padding-left:22px;font-size:0.88rem;line-height:1.55;">
+              ${payload.map((q) => {
+                const saleObj = (d.sales || []).find((x) => x.id === q.saleId);
+                const firstItem = saleObj && saleObj.items && saleObj.items[0];
+                const desc = firstItem ? buildComandaProductDesc(firstItem, d, pending) : null;
+                return `<li style="margin-bottom:6px;">
+                  Comanda <strong>${esc(q.seq)} de ${esc(payload.length)}</strong> · # Venta ${esc(q.number)} · ${esc(q.channel)}
+                  ${saleObj ? `<button type="button" class="hub-btn-sm" style="margin-left:6px;padding:2px 8px;font-size:11px;" onclick="HubViewsVentas.previewComanda(${saleObj.id}, ${q.seq}, ${payload.length})">Ver comanda</button>` : ''}
+                  ${desc ? `<div style="font-size:12px;color:#475569;margin-top:2px;">${esc(desc.base)}${desc.spec ? ` <mark class="comanda-spec-hl">· ${esc(desc.spec)}</mark>` : ''}</div>` : ''}
+                </li>`;
+              }).join('')}
             </ol>
             <div class="modal-actions">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cerrar</button>
@@ -1977,7 +2105,13 @@
     },
     printOrder(id) {
       HubDB.actions.markPrinted([id]);
+      salesState.modal = { type: 'print_preview', payload: { saleId: id, seqInfo: null } };
+      HubApp.render();
       showToast('Comanda enviada a impresora', `Formato ${salesState.printerFormat.toUpperCase()}`);
+    },
+    previewComanda(id, seq, total) {
+      salesState.modal = { type: 'print_preview', payload: { saleId: id, seqInfo: seq && total ? { seq, total } : null } };
+      HubApp.render();
     },
     printAllPending() {
       if (true) {
@@ -1987,7 +2121,7 @@
         HubDB.actions.markPrinted(queue.map((s) => s.id));
         salesState.modal = {
           type: 'print_queue',
-          payload: queue.map((s, i) => ({ seq: i + 1, number: s.number, channel: channelDisplayName(s.channel) }))
+          payload: queue.map((s, i) => ({ saleId: s.id, seq: i + 1, number: s.number, channel: channelDisplayName(s.channel) }))
         };
         HubApp.render();
         return;

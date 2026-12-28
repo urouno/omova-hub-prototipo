@@ -1,4 +1,5 @@
-[hidden] {
+#nova [hidden],
+#hub-modal-root [hidden] {
   display: none !important;
 }
 

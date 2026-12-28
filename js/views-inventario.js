@@ -1814,7 +1814,7 @@
                     <label>Heredado del release y la recepción<input readonly value="${esc(rel.supplier)} · ${esc(rel.pedimento || rel.invoiceFolio || 'N/A')}"></label>
                     ${hasAnyConv
                       ? `<div class="full" style="padding:8px 10px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:8px;font-size:12px;color:#0c4a6e;">
-                           <strong>Conversión automática activa (<code>purchase_unit</code> → stock base):</strong> captura en <code>M LINEAL</code> o <code>KILOS</code> (admite decimales) y el HUB convierte automáticamente a <code>cm²</code> o <code>g</code> enteros al ingresar al almacén.
+                           <strong>Conversión automática activa (<code>purchase_unit</code> → stock base):</strong> captura en <code>M2</code> (fibra en rollo, sin depender del ancho) o <code>KILOS</code> (fibra forjada y resinas; admite decimales) y el HUB convierte automáticamente a <code>cm²</code> o <code>g</code> enteros al ingresar al almacén.
                          </div>`
                       : ''}
                     <div class="full lines">
@@ -1934,6 +1934,9 @@
 
     if (type === 'edit_entry') {
       const e = payload;
+      const reqOn = !!db.requestedChangesEnabled;
+      const isSci = isScientificPedimento(e.pedimento);
+      const pedHist = Array.isArray(e.pedimentoHistory) ? e.pedimentoHistory : [];
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
           <form class="purchase-order-modal" onsubmit="event.preventDefault(); HubViewsInv.submitEditEntry(this, ${e.id});">
@@ -1942,6 +1945,7 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
+              ${invState.modalError ? `<div class="full listing-inline-error" role="alert">${esc(invState.modalError)}</div>` : ''}
               <label data-hub-permission="entryCondition">Condición
                 <select name="condition">
                   <option value="Nuevo" ${e.condition === 'Nuevo' ? 'selected' : ''}>Nuevo</option>
@@ -1950,7 +1954,14 @@
                 </select>
               </label>
               <label data-hub-permission="entryCost">Costo USD por pieza<input type="number" step="0.01" name="costUsd" value="${e.costUsd}"></label>
-              <p class="full hint">Proveedor, costo MXN y pedimento o folio vienen de la orden, el release y la recepción.</p>
+              ${reqOn ? `
+                <label class="full" data-hub-permission="entryPedimento">Pedimento ${isSci ? '<span class="pedimento-sci-badge" style="margin-left:6px;">⚠ Notación científica · corregir</span>' : ''}
+                  <input name="pedimento" maxlength="100" value="${esc(e.pedimento || '')}" placeholder="Ej. 261618616003697">
+                  <small class="unit-hint">Solo Coordinación y Finanzas pueden corregir el pedimento. Captura los 15 dígitos completos como texto (sin notación científica E+). El cambio queda en bitácora.</small>
+                </label>
+                ${pedHist.length ? `<div class="full hint" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;"><strong>Historial de pedimento:</strong> ${pedHist.map((h) => `${esc(h.at)} (${esc(h.by)}): <code>${esc(h.from || '—')}</code> → <code>${esc(h.to || '—')}</code>`).join(' · ')}</div>` : ''}
+              ` : ''}
+              <p class="full hint">Proveedor y costo MXN vienen de la orden y el release${reqOn ? '; el pedimento solo lo corrigen Coordinación o Finanzas con registro en bitácora.' : '; el pedimento o folio viene de la recepción.'}</p>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
@@ -2524,14 +2535,29 @@
     },
     openEditEntryModal(id) {
       const e = (HubDB.state.derived.entries || []).find((x) => x.id === id);
-      if (e) { invState.modal = { type: 'edit_entry', payload: e }; HubApp.render(); }
+      if (e) { invState.modalError = ''; invState.modal = { type: 'edit_entry', payload: e }; HubApp.render(); }
     },
     submitEditEntry(form, id) {
       const fd = new FormData(form);
-      HubDB.actions.updateEntry(id, {
+      const reqOn = !!HubDB.state.requestedChangesEnabled;
+      const canPed = reqOn && global.HubRoles?.allows('entryPedimento') !== false;
+      const pedVal = canPed ? String(fd.get('pedimento') ?? '').trim() : undefined;
+      if (canPed && isScientificPedimento(pedVal)) {
+        invState.modalError = 'El pedimento viene en notación científica (ej. 2.61E+14). Captura los 15 dígitos completos como texto.';
+        HubApp.render();
+        return;
+      }
+      const res = HubDB.actions.updateEntry(id, {
         ...(global.HubRoles?.allows('entryCondition') !== false ? { condition: fd.get('condition') } : {}),
-        ...(global.HubRoles?.allows('entryCost') !== false ? { costUsd: fd.get('costUsd') } : {})
+        ...(global.HubRoles?.allows('entryCost') !== false ? { costUsd: fd.get('costUsd') } : {}),
+        ...(canPed ? { pedimento: pedVal } : {})
       });
+      if (res && res.ok === false) {
+        invState.modalError = res.error || 'No se pudo actualizar la entrada.';
+        HubApp.render();
+        return;
+      }
+      invState.modalError = '';
       invState.modal = null;
       HubApp.render();
     },

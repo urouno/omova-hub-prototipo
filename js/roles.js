@@ -36,7 +36,8 @@
       ['13', 'orderOp', 'Vincular orden de pago a una orden de compra', 'finance planning'],
       ['14', 'orderAmend', 'Ampliar orden de compra', 'planning'],
       ['15', 'orderCost', 'Modificar costos unitarios de compra', 'finance'],
-      ['16', 'releaseCreate', 'Emitir release', 'planning'],
+      ['16', 'releaseCreate', 'Emitir release y solicitar ajuste a la baja', 'planning'],
+      ['16', 'releaseAdjustConfirm', 'Confirmar o rechazar ajuste a la baja de release', 'coord'],
       ['17', 'orderClose', 'Cerrar orden abierta', 'planning coord'],
       ['18', 'orderDelete', 'Eliminar orden o release sin uso', 'planning'],
       ['18', 'orderRead', 'Consultar órdenes y releases', office],
@@ -50,6 +51,7 @@
       ['22', 'historic', 'Capturar carga histórica', ops],
       ['23', 'entryCondition', 'Editar condición de la entrada', 'ops'],
       ['23', 'entryCost', 'Editar costo USD de la entrada', 'finance'],
+      ['23', 'entryPedimento', 'Corregir pedimento de la entrada', 'coord finance'],
       ['24', 'entryCancel', 'Cancelar entrada intacta', ops],
       ['24', 'entryExport', 'Descargar Excel de ingresos', office]
     ]],
@@ -72,7 +74,7 @@
       ['35', 'saleRecipe', 'Editar receta para una venta puntual', ops],
       ['36', 'saleDispatch', 'Enviar a surtir, cancelar y eliminar canceladas', ops],
       ['37', 'saleEnable', 'Reactivar venta detenida sin stock', ops],
-      ['38', 'print', 'Imprimir comandas', 'picking receiving'],
+      ['38', 'print', 'Consultar Panel de surtido e imprimir comandas', 'picking receiving ops coord'],
       ['39', 'scan', 'Escanear y confirmar surtido', 'picking'],
       ['40', 'scanReport', 'Reportar incidencias desde surtido', 'picking'],
       ['41', 'saleReview', 'Auditar receta y aprobar o rechazar venta', ops],
@@ -130,7 +132,7 @@
     '/inventario/carga-inicial': ['initialValidate', 'initialConfirm'],
     '/inventario/ordenes-de-compra': ['orderRead', 'orderCreate', 'orderOp', 'orderAmend', 'orderCost', 'releaseCreate', 'orderClose', 'orderDelete', 'orderExport'],
     '/inventario/recepcion-de-material': ['receive', 'receiveRead', 'receiveRemove'],
-    '/inventario/ingresos': ['ingress', 'historic', 'entryCondition', 'entryCost', 'entryCancel', 'entryExport'],
+    '/inventario/ingresos': ['ingress', 'historic', 'entryCondition', 'entryCost', 'entryPedimento', 'entryCancel', 'entryExport'],
     '/inventario/existencias': ['stockRead', 'stockExport'],
     '/inventario/traslados': ['transferCreate', 'transferCancel'],
     '/omova-hub': ['recipeRead', 'recipeUpload', 'recipeConfirm'],
@@ -230,12 +232,13 @@
     addInitialImportLog: 'initialValidate',
     createOrder: 'orderCreate', assignOrderNumber: (_, type) => type === 'op' ? 'orderOp' : 'orderCreate',
     amendOrder: 'orderAmend', updateOrderCosts: 'orderCost', createRelease: 'releaseCreate',
-    requestReleaseAdjust: 'releaseCreate', resolveReleaseAdjust: 'orderClose',
+    requestReleaseAdjust: 'releaseCreate', resolveReleaseAdjust: 'releaseAdjustConfirm',
     closeOrder: 'orderClose', deleteOrder: 'orderDelete', deleteRelease: 'orderDelete',
     receiveRelease: 'receive', removeReception: 'receiveRemove', ingressRelease: 'ingress', historicIngress: 'historic',
     updateEntry: (_, patch) => [
       ...(patch.condition !== undefined ? ['entryCondition'] : []),
-      ...(patch.costUsd !== undefined ? ['entryCost'] : [])
+      ...(patch.costUsd !== undefined ? ['entryCost'] : []),
+      ...(patch.pedimento !== undefined ? ['entryPedimento'] : [])
     ],
     deleteEntry: 'entryCancel', purgeEntry: 'movementDelete', deleteMovement: 'movementDelete',
     createTransfer: 'transferCreate', cancelTransfer: 'transferCancel', deleteTransfer: 'movementDelete',
@@ -264,13 +267,13 @@
     openEditOrderCostsModal: 'orderCost', submitEditOrderCosts: 'orderCost',
     openNewReleaseModal: 'releaseCreate', submitNewRelease: 'releaseCreate',
     openAdjustModal: 'releaseCreate', submitAdjust: 'releaseCreate',
-    openResolveAdjustModal: 'orderClose', submitResolveAdjust: 'orderClose',
-    openReleaseAdjustModal: (_, type) => type === 'resolve_adjust' ? 'orderClose' : 'releaseCreate',
+    openResolveAdjustModal: 'releaseAdjustConfirm', submitResolveAdjust: 'releaseAdjustConfirm',
+    openReleaseAdjustModal: (_, type) => type === 'resolve_adjust' ? 'releaseAdjustConfirm' : 'releaseCreate',
     openCloseOrderModal: 'orderClose', submitCloseOrder: 'orderClose',
     openReceiveModal: 'receive', submitReceive: 'receive',
     openIngressModal: 'ingress', submitIngress: 'ingress',
     openHistoricIngressModal: 'historic', submitHistoricIngress: 'historic',
-    openEditEntryModal: ['entryCondition', 'entryCost'], submitEditEntry: ['entryCondition', 'entryCost'],
+    openEditEntryModal: ['entryCondition', 'entryCost', 'entryPedimento'], submitEditEntry: ['entryCondition', 'entryCost', 'entryPedimento'],
     exportIngress: 'entryExport', exportOrders: 'orderExport', exportTransfers: 'transferCancel', exportStock: 'stockExport',
     openTransferModal: 'transferCreate', submitTransfer: 'transferCreate'
   };
@@ -686,6 +689,6 @@
 
   global.HubRoles = {
     allows, canVisit, install, refreshShell, applyControls, render, setEnabled, selectUser, saveUser, assignRole, toggleUser,
-    setPermission, isSupport, canDeleteSale, simulating: () => config.enabled, generation: () => generation
+    setPermission, isSupport, canDeleteSale, activeUserName: () => activeUser().name, simulating: () => config.enabled, generation: () => generation
   };
 })(window);

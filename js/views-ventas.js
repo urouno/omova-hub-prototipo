@@ -106,6 +106,10 @@
     modal: null
   };
 
+  function saleDeletePermission(sale) {
+    return global.HubRoles?.canDeleteSale(sale) === false ? 'movementDelete' : 'saleDispatch';
+  }
+
   function showToast(title, subtitle, isError) {
     salesState.toast = { title, subtitle, isError: !!isError };
     HubApp.render();
@@ -285,9 +289,9 @@
               <td>
                 <div class="row-actions-cell">
                   ${reqEnabled && isCancelled
-                    ? `<button type="button" class="sale-status-btn danger" onclick="HubViewsVentas.openDeleteSale(${s.id})">🗑 Eliminar cancelada</button>`
+                    ? `<button type="button" class="sale-status-btn danger" data-hub-permission="${saleDeletePermission(s)}" onclick="HubViewsVentas.openDeleteSale(${s.id})">🗑 Eliminar cancelada</button>`
                     : s.status === 'loaded' || reqEnabled
-                    ? `<button type="button" class="delete-sale" title="Eliminar venta" onclick="HubViewsVentas.openDeleteSale(${s.id})">
+                    ? `<button type="button" class="delete-sale" title="Eliminar venta" data-hub-permission="${saleDeletePermission(s)}" onclick="HubViewsVentas.openDeleteSale(${s.id})">
                         <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0v14h10V6"></path></svg>
                       </button>`
                     : ''}
@@ -644,7 +648,7 @@
                        ${s.printed ? '<span class="printed-order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>Comanda impresa</span>' : ''}
                        <button type="button" class="scan-button" onclick="HubViewsVentas.openScanModal(${s.id})">${SVG_BARS}Escanear y validar</button>`}
                   ${pending
-                    ? `<button type="button" class="review-detail-link" style="color:#b91c1c;margin-top:4px;" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar venta</button>`
+                    ? `<button type="button" class="review-detail-link" style="color:#b91c1c;margin-top:4px;" data-hub-permission="${saleDeletePermission(s)}" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar venta</button>`
                     : ''}
                 </div>
               </article>`;
@@ -661,7 +665,7 @@
               <h1>Panel de surtido</h1>
               <p>Ventas listas para surtir, ordenadas por prioridad.</p>
             </div>
-            <div class="fulfillment-header-actions">
+            <div class="fulfillment-header-actions" data-hub-permission="print">
               <div class="printer-picker">
                 <div class="printer-picker-heading">
                   <span>IMPRESORA DE COMANDAS</span>
@@ -1778,6 +1782,14 @@
     renderVerVentas,
     renderExcepciones,
 
+    clearRoleSession() {
+      Object.assign(salesState, {
+        ownerId: '', saleNumber: '', full: false, pubs: [''], customComponentsByIdx: {}, pubErrors: {},
+        fiscalEntityError: '', saleNumberError: '', selectedLoaded: {}, recipeEditor: null, exceptionModal: null,
+        scanSaleId: null, scanWorkItems: null, scanInput: '', scanError: '', scanSuccess: '',
+        selectedReviews: {}, drawerSaleId: null, modal: null, toast: null
+      });
+    },
     syncModeDefaults(enabled) {
       if (enabled) {
         const dt = nowLocalDefaults();
@@ -2088,10 +2100,12 @@
     },
     openDeleteSale(id) {
       const s = (HubDB.state.derived.sales || []).find((x) => x.id === id);
-      if (s) { salesState.modal = { type: 'delete_sale', payload: s }; HubApp.render(); }
+      if (s && global.HubRoles?.canDeleteSale(s) !== false) { salesState.modal = { type: 'delete_sale', payload: s }; HubApp.render(); }
     },
     openDeleteCancelled() {
-      const list = (HubDB.state.derived.sales || []).filter((x) => x.status === 'cancelled' || x.reportType === 'cancelled');
+      const list = (HubDB.state.derived.sales || []).filter((x) =>
+        (x.status === 'cancelled' || x.reportType === 'cancelled') && global.HubRoles?.canDeleteSale(x) !== false
+      );
       if (!list.length) return;
       salesState.modal = { type: 'delete_cancelled', payload: { ids: list.map((x) => x.id), numbers: list.map((x) => x.number) } };
       HubApp.render();
@@ -2322,7 +2336,7 @@
     },
     submitReviewReport(form, saleId, rtype) {
       const note = new FormData(form).get('note');
-      HubDB.actions.reportFulfillmentIssue(saleId, rtype, note);
+      HubDB.actions.reportFulfillmentIssue(saleId, rtype, note, true);
       salesState.modal = null;
       showToast(
         'Reporte enviado',

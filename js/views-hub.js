@@ -584,7 +584,7 @@
             <div class="title-block"><h1>Omova Hub</h1> <p>Carga, valida, corrobora y confirma recetarios masivos.</p></div>
             <div class="toolbar-actions">
               ${(currentImport.issues || []).length ? `<a href="javascript:void(0)" class="secondary-button" onclick="HubViewsHub.downloadIssuesCsv(${currentImport.id})">DESCARGAR ISSUES</a>` : ''}
-              <label class="upload-button"><input type="file" accept=".xlsx" onchange="HubViewsHub.handleFileUpload(this.files[0])"> <span>SUBIR ARCHIVO</span></label>
+              <label class="upload-button"><input type="file" accept=".xlsx" onchange="HubViewsHub.handleUpload(this)"> <span>SUBIR ARCHIVO</span></label>
             </div>
           </div>
           ${hubState.message ? `<div class="message">${esc(hubState.message)}</div>` : ''}
@@ -1206,8 +1206,8 @@
                           <td class="td-fit text-right pr-6 align-middle">
                             <div class="inline-flex items-center">
                               <a href="#${baseRoute}/${it.id}" title="Ver" class="nova-icon-btn mr-2">${eyeSvg}</a>
-                              <a href="#${baseRoute}/${it.id}" title="Editar" class="nova-icon-btn mr-2">${editSvg}</a>
-                              <button type="button" title="Eliminar" class="nova-icon-btn danger" onclick="HubViewsHub.deleteNova('${cfg.key}', '${it.id}')">${trashSvg}</button>
+                              <a href="#${baseRoute}/${it.id}" ${global.HubRoles?.simulating() ? 'hidden' : ''} title="Editar" class="nova-icon-btn mr-2">${editSvg}</a>
+                              <button type="button" data-hub-permission="${cfg.key === 'recipes' ? 'recipeEdit' : 'unavailable'}" title="Eliminar" class="nova-icon-btn danger" onclick="HubViewsHub.deleteNova('${cfg.key}', '${it.id}')">${trashSvg}</button>
                             </div>
                           </td>
                         </tr>`
@@ -1480,8 +1480,10 @@
         HubApp.render();
         return;
       }
+      const generation = global.HubRoles?.generation();
       const reader = new FileReader();
       reader.onload = function (e) {
+        if (generation !== global.HubRoles?.generation()) return;
         try {
           const wb = XLSX.read(e.target.result, { type: 'array' });
           const sheetName = wb.SheetNames.includes('OMOVA HUB') ? 'OMOVA HUB' : wb.SheetNames[0];
@@ -1492,6 +1494,7 @@
             return;
           }
           const imp = HubDB.actions.uploadHubImport(file.name, json);
+          if (!imp || imp.ok === false) return;
           hubState.selectedImportId = imp.id;
           hubState.selectedRowNumber = null;
           hubState.rowsPage = 1;
@@ -1506,7 +1509,7 @@
     },
     confirmImport(id) {
       const ok = HubDB.actions.confirmHubImport(id);
-      if (ok) {
+      if (ok === true) {
         hubState.message = 'Importación confirmada correctamente. Redirigiendo a Recetas Omova Hub…';
         HubApp.render();
         setTimeout(() => HubApp.go('/resources/omova-hub-recipes'), 900);

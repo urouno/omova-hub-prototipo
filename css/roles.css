@@ -1,0 +1,213 @@
+[hidden] {
+  display: none !important;
+}
+
+.hub-roles-active .roles-legacy-level {
+  display: none;
+}
+
+.hub-prototype-toggles {
+  gap: 8px;
+}
+
+.hub-prototype-topbar [dusk="global-search-component"] {
+  min-width: 90px;
+  margin-right: 8px;
+}
+
+.hub-roles-switch {
+  flex-shrink: 0;
+}
+
+.hub-roles-switch .hub-req-label {
+  line-height: 1.15;
+}
+
+.hub-roles-switch small {
+  display: block;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.hub-roles-switch input:focus-visible + .hub-req-slider {
+  outline: 2px solid #2864c7;
+  outline-offset: 2px;
+}
+
+.hub-roles-profile {
+  display: grid;
+  gap: 2px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hub-roles-profile select,
+.hub-access-tools input,
+.hub-access-tools select {
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 8px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  color: #1e293b;
+  font-size: 13px;
+}
+
+.hub-roles-profile select {
+  width: 9.75rem;
+}
+
+.hub-roles-active #roles-user-name {
+  display: none;
+}
+
+.hub-access-card {
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.hub-access-card h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.inventory-page .hub-access-card p {
+  margin: 0 0 10px;
+  color: #475569;
+}
+
+.hub-access-steps {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.65;
+}
+
+.hub-access-guide summary {
+  color: #172b4d;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.hub-access-guide ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  line-height: 1.55;
+}
+
+.hub-access-guide li + li {
+  margin-top: 6px;
+}
+
+.hub-access-card details .hub-access-tools {
+  margin-bottom: 0;
+}
+
+.hub-access-steps + .hub-access-guide,
+.hub-access-guide-action {
+  margin-top: 12px;
+}
+
+.hub-access-card button + button {
+  margin-left: 4px;
+}
+
+.hub-access-tools {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.hub-access-tools label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hub-access-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.hub-access-page .hub-access-scroll table {
+  border-collapse: collapse;
+  min-width: 510px;
+  width: 100%;
+  font-size: 13px;
+}
+
+.hub-access-scroll th,
+.hub-access-scroll td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.hub-access-scroll thead,
+.hub-access-group {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.hub-access-page .hub-access-scroll .hub-access-matrix {
+  min-width: 920px;
+}
+
+.hub-access-page .hub-access-scroll tbody th {
+  color: #334155;
+  font-size: 13px;
+  text-transform: none;
+  white-space: normal;
+}
+
+.hub-access-matrix tr:not(.hub-access-group) th:first-child {
+  min-width: 220px;
+}
+
+.hub-access-matrix td,
+.hub-access-matrix thead th:not(:first-child) {
+  text-align: center;
+}
+
+.hub-access-page .hub-access-matrix thead th {
+  white-space: normal;
+}
+
+.hub-access-matrix small {
+  display: block;
+  margin-top: 4px;
+  color: #475569;
+  font-weight: 400;
+}
+
+.hub-access-matrix input[type="checkbox"] {
+  accent-color: #2864c7;
+}
+
+.hub-access-code {
+  color: #475569;
+  white-space: nowrap;
+}
+
+.hub-access-summary {
+  border-top: 1px solid #e2e8f0;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+
+@media (max-width: 1200px) {
+  .hub-roles-active [dusk="global-search-component"] {
+    max-width: 14rem;
+  }
+
+  .hub-roles-active #roles-cart,
+  .hub-prototype-topbar .roles-legacy-level {
+    display: none;
+  }
+}

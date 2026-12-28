@@ -8,8 +8,8 @@
   <!-- Tipografía y hojas de estilo reales de Laravel Nova + Omova HUB -->
   <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/80fba7b7-7829-45ab-b092-bd3eb09d3902/vendor/nova/app.css?id=64677f827b92240de3a7">
-  <link rel="stylesheet" href="css/hub-real.css?v=20261224-14">
-  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261224-14">
+  <link rel="stylesheet" href="css/hub-real.css?v=20261228-01">
+  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261228-01">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -257,7 +257,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (40)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (44)</button>
             </div>
             <span class="text-gray-500">Sin nivel</span>
           </div>
@@ -304,12 +304,12 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261224-14"></script>
-  <script src="js/part-picker.js?v=20261224-14"></script>
-  <script src="js/views-hub.js?v=20261224-14"></script>
-  <script src="js/views-inventario.js?v=20261224-14"></script>
-  <script src="js/views-ventas.js?v=20261224-14"></script>
-  <script src="js/views.js?v=20261224-14"></script>
+  <script src="js/sheets-db.js?v=20261228-01"></script>
+  <script src="js/part-picker.js?v=20261228-01"></script>
+  <script src="js/views-hub.js?v=20261228-01"></script>
+  <script src="js/views-inventario.js?v=20261228-01"></script>
+  <script src="js/views-ventas.js?v=20261228-01"></script>
+  <script src="js/views.js?v=20261228-01"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -666,12 +666,12 @@
             return tmp.innerHTML;
           };
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (40)',
+            'Cambios solicitados al desarrollador (44)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
              <div class="hub-changes-toolbar">
-               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 24 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35, #36, #37, #38, #39 y #40)</span>
+               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 28 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #32, #33, #35, #36, #37, #38, #39, #40, #41, #42, #43 y #44)</span>
                <div class="hub-changes-toolbar-actions">
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(true)">Expandir todas</button>
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(false)">Contraer todas</button>
@@ -1131,6 +1131,55 @@
                  </ul>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ordenes-de-compra');">Probar en Órdenes y releases</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">41. Quitar error global de consola (<code>booting</code>) y habilitar Panel de Control</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> todas las pantallas en línea lanzan en consola <code>Cannot read properties of undefined (reading 'booting')</code> (línea 534) y el <em>Panel de Control</em> (<code>/dashboards/main</code>) abre completamente en blanco.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Corregir el script de arranque para eliminar el error global de consola en todas las pantallas.</li>
+                   <li>Mostrar un <strong>Panel de Control operativo</strong> en <code>/dashboards/main</code> con tarjetas clicables (ventas por surtir, por revisar, releases activos, partes con existencia) y accesos rápidos a las tareas del día.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/dashboards/main');">Probar en Panel de Control</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">42. Tarjetas de "Piezas" en Recepción de material e Ingresos sin sumar <code>cm²</code> ni <code>g</code></strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Recepción de material</em> (e <em>Ingresos</em>), <strong>PIEZAS INGRESADAS</strong> suma <code>cm²</code> y <code>g</code> junto con piezas, inflando el contador (en línea muestra <code>55,214,949</code>).</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>En <strong>PIEZAS PENDIENTES</strong> y <strong>PIEZAS INGRESADAS</strong> sumar únicamente números de parte en piezas (<code>PZA</code>), igual que ya se aplicó en otras tarjetas.</li>
+                   <li>Si existen partidas en fibra o resina, mostrar debajo un renglón informativo claro (ej. <em>No suma 70,000 cm² · 43,800 g</em>).</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/recepcion-de-material');">Probar en Recepción de material</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Ver en Ingresos</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">43. Proteger Pedimentos contra notación científica de Excel (<code>E+14</code>)</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> pedimentos importados desde Excel en notación científica (ej. <code>2.616186160037E+14</code>) se guardan y muestran sin aviso, perdiendo los últimos dígitos reales.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Alerta visible en registros ya dañados:</strong> mostrar la etiqueta roja <code>⚠ Notación científica · corregir</code> junto a cualquier pedimento con formato <code>E+</code> en <em>Ingresos</em>, <em>Recepción</em> y <em>Números de importación</em> (ver ejemplo <code>REL-HIST-PED</code> en etapa <em>Todas</em>).</li>
+                   <li><strong>Bloqueo al capturar o importar:</strong> rechazar pedimentos en notación científica en <em>Recibir material</em>, <em>Carga histórica</em>, <em>Números de importación</em> y <em>Carga inicial</em>, explicando que en Excel la columna debe ir en formato <strong>Texto</strong>.</li>
+                   <li><strong>Exportación XLSX como texto:</strong> al descargar XLSX, guardar siempre la columna <em>Pedimento</em> como texto para que Excel no vuelva a redondear los 15 dígitos.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setReleaseStage('ingresos', ''); HubApp.go('/inventario/ingresos');">Ver pedimento dañado en Ingresos</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">44. Evitar recortes en pantallas medianas (<code>Movimientos</code> y <code>Listados base</code>) y quitar fila fantasma al cargar</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en ventanas de laptop o pantallas medianas, el botón <strong>Buscar</strong> de <em>Movimientos</em> se corta a la derecha; en <em>Listados base</em> se recortan pestañas, formulario y tabla, y al cambiar a <em>Almacenes</em> o <em>Números de importación</em> aparece una fila vacía <code>— · — · ACTIVO</code> mientras dice <em>Cargando…</em>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>En <em>Movimientos</em>, permitir que la barra de filtros salte de renglón (<code>flex-wrap</code>) para que el botón <strong>Buscar</strong> siempre sea visible.</li>
+                   <li>En <em>Listados base</em>, ajustar pestañas y formulario en grilla adaptable con scroll horizontal limpio en la tabla.</li>
+                   <li>Mientras cargan las pestañas de <em>Listados base</em>, mostrar solo un mensaje limpio de carga (<em>Cargando registros…</em>) sin pintar filas vacías <code>— · — · ACTIVO</code>.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/movimientos');">Probar en Movimientos</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/entidades-fiscales');">Probar en Listados base</button>
                  </div>
                </div>
              </div>

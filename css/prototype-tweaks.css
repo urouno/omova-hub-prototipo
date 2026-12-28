@@ -1421,3 +1421,234 @@ details[open] > summary .hub-change-chevron {
 
 
 .modal-error:empty{display:none}
+
+/* =========================================================================
+   Cambio #41: Panel de Control operativo (/dashboards/main)
+   ========================================================================= */
+.dashboard-console-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  white-space: nowrap;
+}
+
+.dashboard-kpis {
+  margin-bottom: 20px;
+}
+
+.dashboard-kpi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid #dfe5ec;
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 2px 5px rgba(23, 43, 77, 0.06);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.dashboard-kpi-card:hover {
+  border-color: #2864c7;
+  transform: translateY(-1px);
+}
+
+.dashboard-kpi-card span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.dashboard-kpi-card strong {
+  font-size: 28px;
+  font-weight: 800;
+  color: #172b4d;
+  line-height: 1.15;
+}
+
+.dashboard-kpi-card small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2864c7;
+  margin-top: 2px;
+}
+
+.dashboard-quick-card {
+  padding: 18px 20px;
+}
+
+.dashboard-quick-head {
+  margin-bottom: 14px;
+}
+
+.dashboard-quick-head h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #172b4d;
+}
+
+.dashboard-quick-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.dashboard-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.dashboard-quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #dbe3ec;
+  border-radius: 10px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dashboard-quick-btn:hover {
+  background: #eef4fd;
+  border-color: #93c5fd;
+}
+
+.dashboard-quick-btn strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #172b4d;
+}
+
+.dashboard-quick-btn span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* =========================================================================
+   Cambio #42: Nota de unidades excluidas en KPIs de Piezas
+   ========================================================================= */
+.kpi-excluded-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0369a1;
+}
+
+/* =========================================================================
+   Cambio #43: Alerta de pedimento en notación científica (E+)
+   ========================================================================= */
+.pedimento-sci-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #991b1b;
+  font-weight: 700;
+}
+
+.pedimento-sci-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  vertical-align: middle;
+}
+
+.listing-inline-error {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* =========================================================================
+   Cambio #44: Responsividad en Movimientos y Listados base
+   ========================================================================= */
+@media (max-width: 1240px) {
+  body:not(.hub-pending) .inventory-page.movements-page .filter-bar {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  body:not(.hub-pending) .inventory-page.fiscal-entities-page .base-listing-tabs {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  body:not(.hub-pending) .inventory-page.fiscal-entities-page .supplier-form {
+    grid-template-columns: repeat(5, minmax(185px, 1fr));
+    overflow: hidden;
+  }
+}
+
+body.hub-pending .inventory-page.movements-page .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+body.hub-pending .inventory-page.movements-page .filter-bar input,
+body.hub-pending .inventory-page.movements-page .filter-bar select {
+  min-width: 165px;
+  flex: 1 1 170px;
+}
+
+body.hub-pending .inventory-page.movements-page .filter-bar label {
+  flex: 0 1 155px;
+  min-width: 145px;
+}
+
+body.hub-pending .inventory-page.movements-page .filter-bar button {
+  flex: 0 0 auto;
+  min-height: 38px;
+}
+
+body.hub-pending .inventory-page.fiscal-entities-page .base-listing-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body.hub-pending .inventory-page.fiscal-entities-page .supplier-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  align-items: center;
+}
+
+body.hub-pending .inventory-page.fiscal-entities-page .supplier-form input,
+body.hub-pending .inventory-page.fiscal-entities-page .supplier-form select {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+body.hub-pending .inventory-page.fiscal-entities-page .table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}

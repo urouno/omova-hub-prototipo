@@ -1866,6 +1866,82 @@
       });
     }
 
+    // Cambio #42: release OCF ya ingresado (en cm²/g + 40 pza de flakes) para comparar tarjetas de PIEZAS sin sumar cm² ni g
+    if (!ops.releases.some((r) => r.number === 'REL-OCF-01')) {
+      const nextRelId = Math.max(50, ...ops.releases.map((r) => Number(r.id) || 0)) + 1;
+      ops.releases.push({
+        id: nextRelId,
+        number: 'REL-OCF-01',
+        oc: 'OC-OCF-001',
+        owner,
+        supplier: 'PROVEEDOR FIBRA OCF',
+        supplierOrigin: 'Nacional',
+        importNumber: '',
+        pedimento: '',
+        invoiceFolio: 'F-OCF-001',
+        confirmedAt: tYest,
+        arrivedAt: tYest,
+        warehouse: 'AZ',
+        stage: 'complete',
+        closedWithShortage: false,
+        lines: [
+          { np: 'OCF-001', ordered: 50000, ingressed: 50000, costMxn: 0.010707 },
+          { np: 'OCF-006', ordered: 30800, ingressed: 30800, costMxn: 0.11 },
+          { np: 'OCF-004', ordered: 20000, ingressed: 20000, costMxn: 0.0165 },
+          { np: 'OM1', ordered: 5000, ingressed: 5000, costMxn: 0.24 },
+          { np: 'OMUV2', ordered: 3000, ingressed: 3000, costMxn: 0.31 },
+          { np: 'CF1', ordered: 2500, ingressed: 2500, costMxn: 0.28 },
+          { np: 'RN1', ordered: 2000, ingressed: 2000, costMxn: 0.26 },
+          { np: 'CN1', ordered: 500, ingressed: 500, costMxn: 0.35 },
+          { np: 'CFF-003', ordered: 40, ingressed: 40, costMxn: 28 }
+        ]
+      });
+    }
+
+    // Cambio #43: release histórico con pedimento en notación científica (como los dañados por Excel en producción)
+    if (!ops.releases.some((r) => r.number === 'REL-HIST-PED')) {
+      const nextRelId = Math.max(50, ...ops.releases.map((r) => Number(r.id) || 0)) + 1;
+      ops.releases.push({
+        id: nextRelId,
+        number: 'REL-HIST-PED',
+        oc: 'OC-HIST-01',
+        owner,
+        supplier: 'LIYUN TRANSMISSION PARTS',
+        supplierOrigin: 'Internacional',
+        importNumber: '4TH',
+        pedimento: '2.616186160037E+14',
+        invoiceFolio: '',
+        confirmedAt: tYest,
+        arrivedAt: tYest,
+        warehouse: 'AZ',
+        stage: 'complete',
+        closedWithShortage: false,
+        lines: [
+          { np: 'OMF-006', ordered: 25, ingressed: 25, costMxn: 68.5 }
+        ]
+      });
+      if (!ops.entries.some((e) => e.entryNumber === 'ENT-HIST-PED')) {
+        ops.entries.push({
+          id: nextEntryId++,
+          entryNumber: 'ENT-HIST-PED',
+          releaseNumber: 'REL-HIST-PED',
+          oc: 'OC-HIST-01',
+          np: 'OMF-006',
+          owner,
+          receivedAt: tYest,
+          condition: 'Nuevo',
+          supplier: 'LIYUN TRANSMISSION PARTS',
+          importNumber: '4TH',
+          pedimento: '2.616186160037E+14',
+          invoiceFolio: '',
+          costMxn: 68.5,
+          qtyInitial: 25,
+          stock: { AZ: 25, FULL: 0, DEV: 0 },
+          status: 'INGRESADA'
+        });
+      }
+    }
+
     // 8 recetas reales de Fibra y Resina (OCF) del documento de especificación
     ops.recipes = Array.isArray(ops.recipes) ? ops.recipes : [];
     let nextRecId = Math.max(100, ...ops.recipes.map((r) => Number(r.id) || 0)) + 1;

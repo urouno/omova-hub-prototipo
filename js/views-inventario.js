@@ -36,6 +36,8 @@
 
   const invState = {
     listadosTab: 'Entidades fiscales',
+    listadosLoading: false,
+    listingError: '',
     editingListingId: null,
     partsQuery: '',
     partsCat: '',
@@ -84,9 +86,56 @@
     historicPartNp: ''
   };
 
+  // Cambio #43: detectar pedimentos dañados por notación científica de Excel (ej. 2.616186160037E+14)
+  function isScientificPedimento(val) {
+    return /^\s*\d+(?:[.,]\d+)?e[+-]?\d+\s*$/i.test(String(val || '').trim());
+  }
+
+  function renderPedimentoValue(val, pending) {
+    const txt = String(val || '').trim();
+    if (!txt) return '—';
+    if (pending && isScientificPedimento(txt)) {
+      return `<span class="pedimento-sci-val">${esc(txt)}</span> <span class="pedimento-sci-badge" title="Excel guardó este pedimento en notación científica y perdió los últimos dígitos. Corregir con el número real de 15 dígitos.">⚠ Notación científica · corregir</span>`;
+    }
+    return esc(txt);
+  }
+
+  // Cambio #42: clasificar si un número de parte se cuenta en piezas (PZA) o se mide (cm² / g)
+  function getPartUnitBucket(db, np) {
+    const ocf = global.HubDB && HubDB.ocf;
+    if (ocf) {
+      const u = ocf.getStockUnit(np);
+      if (u === 'CM2' || u === 'CM3') return 'cm2';
+      if (u === 'GR') return 'g';
+      if (ocf.isSingleScanPart && ocf.isSingleScanPart(np, u)) return 'cm2';
+    }
+    const part = ((db && db.derived && db.derived.numerosDeParte) || []).find((x) => String(x.np || '').toUpperCase() === String(np || '').toUpperCase());
+    const raw = String((part && (part.unidad || part.unit)) || 'PZA').trim().toUpperCase();
+    if (raw === 'CM2' || raw === 'CM3' || raw === 'M2' || raw === 'M LINEAL') return 'cm2';
+    if (raw === 'GR' || raw === 'G' || raw === 'KG' || raw === 'KILOS') return 'g';
+    return 'pza';
+  }
+
   function exportXlsxOrCsv(filename, headers, rows) {
     if (typeof XLSX !== 'undefined') {
       const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      // Cambio #43: forzar columna Pedimento (y códigos largos de 12+ dígitos) como texto para que Excel no los convierta a E+14
+      if (global.HubDB && HubDB.state && HubDB.state.requestedChangesEnabled) {
+        const pedCols = headers.map((h, i) => (/pedimento/i.test(String(h || '')) ? i : -1)).filter((i) => i >= 0);
+        rows.forEach((r, rIdx) => {
+          r.forEach((v, cIdx) => {
+            const s = String(v == null ? '' : v).trim();
+            if (pedCols.includes(cIdx) || /^\d{12,}$/.test(s)) {
+              const ref = XLSX.utils.encode_cell({ r: rIdx + 1, c: cIdx });
+              if (ws[ref]) {
+                ws[ref].t = 's';
+                ws[ref].v = s;
+                ws[ref].z = '@';
+              }
+            }
+          });
+        });
+      }
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Datos');
       XLSX.writeFile(wb, `${filename}.xlsx`);
@@ -220,7 +269,7 @@
             .map((it) => {
               return `<tr>
                 <td><strong>${esc(it.number)}</strong></td>
-                <td><span>${esc(it.pedimento || '—')}</span></td>
+                <td><span>${renderPedimentoValue(it.pedimento, !!db.requestedChangesEnabled)}</span></td>
                 <td><span>${esc(it.description || '—')}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
@@ -244,6 +293,17 @@
       });
     }
 
+    const pending = !!db.requestedChangesEnabled;
+    if (invState.listadosLoading) {
+      if (pending) {
+        rowsHtml = `<tr><td colspan="${headers.length}" class="empty">Cargando registros…</td></tr>`;
+      } else {
+        const ghostCells = headers.slice(0, -2).map(() => '<td>—</td>').join('');
+        rowsHtml = `<tr>${ghostCells}<td><span class="entity-status">ACTIVO</span></td><td class="entity-actions"></td></tr>
+          <tr><td colspan="${headers.length}" class="empty">Cargando…</td></tr>`;
+      }
+    }
+
     return `
       <main class="inventory-page fiscal-entities-page">
         <header class="catalog-header">
@@ -257,6 +317,7 @@
         </div>
         <section class="catalog-card fiscal-entities-card">
           ${formHtml}
+          ${invState.listingError ? `<div class="listing-inline-error" role="alert">${esc(invState.listingError)}</div>` : ''}
           <div class="table-wrap">
             <table>
               <thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
@@ -527,6 +588,9 @@
       ? `<section class="catalog-card initial-import-result" style="margin-bottom:18px;padding:18px;">
           <h2 style="margin:0 0 4px 0;font-size:18px;">${esc(prev.fileName)}</h2>
           <p style="margin:0 0 14px 0;">${prev.totalRows} filas leídas · ${prev.validRows} válidas · ${prev.invalidRows} con error</p>
+          ${db.requestedChangesEnabled && prev.sciPedRows > 0
+            ? `<div class="listing-inline-error" role="alert" style="margin:0 0 12px;">⚠ Se detectaron ${prev.sciPedRows} fila(s) con Pedimento en notación científica (ej. 2.61E+14). En Excel da formato de <strong>Texto</strong> a la columna Pedimento y captura los 15 dígitos completos antes de importar.</div>`
+            : ''}
           <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px;align-items:end;">
             <label style="display:grid;gap:4px;font-size:12px;font-weight:700;color:#60718a;">Hoja
               <select style="border:1px solid #dbe3ec;border-radius:8px;padding:8px 10px;" onchange="HubViewsInv.changeInitialSheet(this.value)">
@@ -575,7 +639,7 @@
         <section class="catalog-card initial-import-card">
           <form onsubmit="event.preventDefault(); HubViewsInv.validateInitialFile(this);"><label>Archivo<select name="type"><option value="Releases · Hoja 6 (Base inicial)">Releases · Hoja 6 (Base inicial)</option><option value="Números de parte">Números de parte</option><option value="Recetario">Recetario</option><option value="Existencias iniciales">Existencias iniciales</option></select></label><label>Archivo XLSX<input name="file" type="file" accept=".xlsx" required></label><button type="submit" class="upload">Validar archivo</button></form>
           <p class="hint">Esta etapa solo lee, detecta encabezados y muestra una vista previa. No importa datos. Puedes volver a subir el archivo actualizado: las filas que ya se cargaron se omiten y solo entra lo nuevo.</p>
-          ${db.requestedChangesEnabled ? `<p class="hint">Existencias iniciales siempre se capturan en unidad base (cm², g, pza): no aplica la conversión de compra.</p>` : ''}
+          ${db.requestedChangesEnabled ? `<p class="hint">Existencias iniciales siempre se capturan en unidad base (cm², g, pza): no aplica la conversión de compra. La columna <strong>Pedimento</strong> se lee como texto y rechaza filas en notación científica (<code>E+</code>).</p>` : ''}
         </section>
         ${previewHtml}
 
@@ -785,8 +849,32 @@
 
     const porRecibir = releases.filter((r) => r.stage === 'to_receive').length;
     const porIngresar = releases.filter((r) => r.stage === 'to_ingress').length;
-    const pendientes = releases.reduce((s, r) => s + r.lines.reduce((a, l) => a + Math.max(0, l.ordered - l.ingressed), 0), 0);
-    const ingresadas = releases.reduce((s, r) => s + r.lines.reduce((a, l) => a + l.ingressed, 0), 0);
+    let pendientes = 0;
+    let ingresadas = 0;
+    let exclPendCm2 = 0, exclPendG = 0, exclIngCm2 = 0, exclIngG = 0;
+    releases.forEach((r) => {
+      (r.lines || []).forEach((l) => {
+        const pQty = Math.max(0, l.ordered - l.ingressed);
+        const iQty = Number(l.ingressed) || 0;
+        const bucket = pending ? getPartUnitBucket(db, l.np) : 'pza';
+        if (bucket === 'pza') {
+          pendientes += pQty;
+          ingresadas += iQty;
+        } else if (bucket === 'cm2') {
+          exclPendCm2 += pQty;
+          exclIngCm2 += iQty;
+        } else {
+          exclPendG += pQty;
+          exclIngG += iQty;
+        }
+      });
+    });
+    const fmtExcl = (cm2, g) => {
+      const parts = [];
+      if (cm2 > 0) parts.push(`${cm2.toLocaleString('es-MX')} cm²`);
+      if (g > 0) parts.push(`${g.toLocaleString('es-MX')} g`);
+      return parts.length ? `<small class="kpi-excluded-note">No suma ${parts.join(' · ')}</small>` : '';
+    };
 
     const filtered = releases.filter((r) => {
       const mStage = !stageFilter || r.stage === stageFilter;
@@ -821,7 +909,7 @@
             const pend = Math.max(0, ped - ing);
             const relEntries = entries.filter((e) => e.releaseNumber === r.number);
             const recRow = r.arrivedAt
-              ? `<tr class="entry-row"><td>Recepción</td><td colspan="8">${esc(r.arrivedAt)} · ${esc(r.warehouse)} · ${r.pedimento ? `Pedimento ${esc(r.pedimento)}` : r.invoiceFolio ? `Folio ${esc(r.invoiceFolio)}` : 'Sin folio'}</td></tr>`
+              ? `<tr class="entry-row"><td>Recepción</td><td colspan="8">${esc(r.arrivedAt)} · ${esc(r.warehouse)} · ${r.pedimento ? `Pedimento ${renderPedimentoValue(r.pedimento, pending)}` : r.invoiceFolio ? `Folio ${esc(r.invoiceFolio)}` : 'Sin folio'}</td></tr>`
               : '';
             const entryRows = relEntries
               .map((e) => `<tr class="entry-row">
@@ -878,8 +966,8 @@
         <section class="purchase-summary">
           <article><span>POR RECIBIR</span><strong>${porRecibir}</strong></article>
           <article><span>POR INGRESAR</span><strong>${porIngresar}</strong></article>
-          <article><span>PIEZAS PENDIENTES</span><strong>${pendientes.toLocaleString('es-MX')}</strong></article>
-          <article><span>PIEZAS INGRESADAS</span><strong>${ingresadas.toLocaleString('es-MX')}</strong></article>
+          <article><span>PIEZAS PENDIENTES</span><strong>${pendientes.toLocaleString('es-MX')}</strong>${pending ? fmtExcl(exclPendCm2, exclPendG) : ''}</article>
+          <article><span>PIEZAS INGRESADAS</span><strong>${ingresadas.toLocaleString('es-MX')}</strong>${pending ? fmtExcl(exclIngCm2, exclIngG) : ''}</article>
         </section>
 
         <section class="catalog-card">
@@ -1665,6 +1753,7 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
+              ${errHtml}
               <label class="full">Release *
                 <select name="releaseId" required onchange="HubViewsInv.openReceiveModal(Number(this.value))">
                   <option value="">Selecciona…</option>
@@ -1680,7 +1769,7 @@
               </label>
               <label>Fecha de llegada *<input type="date" name="arrivedAt" required value="${new Date().toISOString().slice(0, 10)}"></label>
               ${isIntl
-                ? `<label class="full">Pedimento *<input name="pedimento" required value="${esc(rel && rel.pedimento ? rel.pedimento : '')}" placeholder="Ej. 261618616003697"></label>`
+                ? `<label class="full">Pedimento *<input name="pedimento" required value="${esc(rel && rel.pedimento ? rel.pedimento : '')}" placeholder="Ej. 261618616003697">${db.requestedChangesEnabled ? '<small class="unit-hint">Captura el número completo de 15 dígitos como texto (sin notación científica E+).</small>' : ''}</label>`
                 : `<label class="full">Folio de factura o remisión<input name="invoiceFolio" placeholder="Ej. F4025"></label>`}
             </div>
             <footer>
@@ -1816,7 +1905,7 @@
               <label>Proveedor<select name="supplier"><option value="">Sin proveedor</option>${sups.map((s) => `<option value="${esc(s.name)}">${esc(s.taxId)} · ${esc(s.name)}</option>`).join('')}</select></label>
               <label>Fecha de recepción *<input type="date" name="date" required value="${new Date().toISOString().slice(0, 10)}"></label>
               <label>Almacén *<select name="warehouse" required><option value="">Selecciona…</option>${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></label>
-              <label class="full">Pedimento / Folio<input name="pedimento" maxlength="100" placeholder="Ej. 261618616003697 o F-001"></label>
+              <label class="full">Pedimento / Folio<input name="pedimento" maxlength="100" placeholder="Ej. 261618616003697 o F-001">${db.requestedChangesEnabled ? '<small class="unit-hint">Si es pedimento, captúralo como texto completo (15 dígitos), nunca en formato científico E+.</small>' : ''}</label>
               <p class="full hint">Las piezas <strong>disponibles</strong> son las que siguen en el almacén; la diferencia con las <strong>recibidas</strong> queda como salidas previas (vendidas antes del HUB), igual que en la Hoja 6.</p>
               <fieldset class="full historical-line">
                 <legend>Partida 1</legend>
@@ -1968,9 +2057,31 @@
       if (!window.confirm(`¿Eliminar definitivamente el registro de entrada ${entryNumber} y sus movimientos asociados?`)) return;
       HubDB.actions.purgeEntry(id);
     },
-    setListadosTab(t) { invState.listadosTab = t; invState.editingListingId = null; HubApp.render(); },
+    setListadosTab(t) {
+      invState.listadosTab = t;
+      invState.editingListingId = null;
+      invState.listingError = '';
+      if (global.__hubListadosTimer) clearTimeout(global.__hubListadosTimer);
+      if (t === 'Almacenes' || t === 'Números de importación') {
+        invState.listadosLoading = true;
+        HubApp.render();
+        global.__hubListadosTimer = setTimeout(() => {
+          invState.listadosLoading = false;
+          HubApp.render();
+        }, 450);
+      } else {
+        invState.listadosLoading = false;
+        HubApp.render();
+      }
+    },
     submitListing(form) {
       const fd = new FormData(form);
+      invState.listingError = '';
+      if (invState.listadosTab === 'Números de importación' && HubDB.state.requestedChangesEnabled && isScientificPedimento(fd.get('col2'))) {
+        invState.listingError = 'El pedimento viene en notación científica (ej. 2.61E+14). En Excel formatea la columna como Texto y pega los 15 dígitos completos.';
+        HubApp.render();
+        return;
+      }
       const editId = invState.editingListingId;
       if (editId) {
         const keys = { 'Entidades fiscales': ['rfc', 'name', 'relationship'], Proveedores: ['taxId', 'name', 'origin', 'terms'], Almacenes: ['code', 'name'], 'Números de importación': ['number', 'pedimento', 'description'] }[invState.listadosTab];
@@ -2083,14 +2194,18 @@
         const sheetName = wb.SheetNames[0];
         const json = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
         const headers = json[0] ? Object.keys(json[0]) : [];
+        const pedHeader = headers.find((h) => /pedimento/i.test(String(h || '')));
+        const sciPedRows = pedHeader ? json.filter((r) => isScientificPedimento(r[pedHeader])).length : 0;
+        const invalidCount = HubDB.state.requestedChangesEnabled ? sciPedRows : 0;
         invState.initialPreview = {
           fileName: file.name,
           sheets: wb.SheetNames,
           sheetName,
           headerRow: 1,
           totalRows: json.length,
-          validRows: json.length,
-          invalidRows: 0,
+          validRows: Math.max(0, json.length - invalidCount),
+          invalidRows: invalidCount,
+          sciPedRows,
           headers,
           sampleRow: json[0] || {},
           wb
@@ -2104,10 +2219,16 @@
       const prev = invState.initialPreview;
       if (!prev || !prev.wb) return;
       const json = XLSX.utils.sheet_to_json(prev.wb.Sheets[sheetName], { defval: '' });
+      const headers = json[0] ? Object.keys(json[0]) : [];
+      const pedHeader = headers.find((h) => /pedimento/i.test(String(h || '')));
+      const sciPedRows = pedHeader ? json.filter((r) => isScientificPedimento(r[pedHeader])).length : 0;
+      const invalidCount = HubDB.state.requestedChangesEnabled ? sciPedRows : 0;
       prev.sheetName = sheetName;
       prev.totalRows = json.length;
-      prev.validRows = json.length;
-      prev.headers = json[0] ? Object.keys(json[0]) : [];
+      prev.validRows = Math.max(0, json.length - invalidCount);
+      prev.invalidRows = invalidCount;
+      prev.sciPedRows = sciPedRows;
+      prev.headers = headers;
       prev.sampleRow = json[0] || {};
       HubApp.render();
     },
@@ -2263,16 +2384,24 @@
     toggleRelease(id) { invState.expandedReleases[id] = !invState.expandedReleases[id]; HubApp.render(); },
     setReleaseStage(mode, v) { if (mode === 'recepcion') invState.receptionStage = v; else invState.ingressStage = v; HubApp.render(); },
     setReleaseOwner(mode, v) { if (mode === 'recepcion') invState.receptionOwner = v; else invState.ingressOwner = v; HubApp.render(); },
-    openReceiveModal(releaseId) { invState.modal = { type: 'receive_release', payload: releaseId }; HubApp.render(); },
+    openReceiveModal(releaseId) { invState.modalError = ''; invState.modal = { type: 'receive_release', payload: releaseId }; HubApp.render(); },
     submitReceive(form) {
       const fd = new FormData(form);
+      const ped = fd.get('pedimento');
+      if (HubDB.state.requestedChangesEnabled && isScientificPedimento(ped)) {
+        invState.modalError = 'El pedimento viene en notación científica (ej. 2.61E+14). En Excel formatea la columna como Texto y pega los 15 dígitos completos.';
+        HubApp.render();
+        return;
+      }
+      const shortInput = form.querySelector('input[name="closeWithShortage"]');
       HubDB.actions.receiveRelease(Number(fd.get('releaseId')), {
         warehouse: fd.get('warehouse'),
         arrivedAt: fd.get('arrivedAt'),
-        pedimento: fd.get('pedimento'),
+        pedimento: ped,
         invoiceFolio: fd.get('invoiceFolio'),
-        closeWithShortage: !!form.querySelector('input[name="closeWithShortage"]').checked
+        closeWithShortage: !!(shortInput && shortInput.checked)
       });
+      invState.modalError = '';
       invState.modal = null;
       HubApp.render();
     },
@@ -2346,6 +2475,11 @@
       const qAvail = Number(qAvailRaw != null && qAvailRaw !== '' ? qAvailRaw : qRec);
       if (qAvail > qRec) {
         invState.modalError = 'Las piezas disponibles no pueden ser mayores que las piezas recibidas.';
+        HubApp.render();
+        return;
+      }
+      if (HubDB.state.requestedChangesEnabled && isScientificPedimento(fd.get('pedimento'))) {
+        invState.modalError = 'El pedimento viene en notación científica (ej. 2.61E+14). En Excel formatea la columna como Texto y pega los 15 dígitos completos.';
         HubApp.render();
         return;
       }

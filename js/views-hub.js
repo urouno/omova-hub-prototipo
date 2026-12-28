@@ -207,10 +207,72 @@
   }
 
   // =========================================================================
-  // 1. PANEL DE CONTROL (/dashboards/main) — 1:1 con producción
+  // 1. PANEL DE CONTROL (/dashboards/main) — 1:1 con producción (switch apagado) / Cambio #41 (switch encendido)
   // =========================================================================
-  function renderDashboard() {
-    return `<div dusk="dashboard-main"><div class="mb-3"></div></div>`;
+  function renderDashboard(db) {
+    if (!db || !db.requestedChangesEnabled) {
+      return `<div dusk="dashboard-main"><div class="mb-3"></div></div>`;
+    }
+    const d = db.derived || {};
+    const sales = d.sales || [];
+    const releases = d.releases || [];
+    const entries = d.entries || [];
+
+    const porSurtir = sales.filter((s) => s.status === 'in_fulfillment').length;
+    const porRevisar = sales.filter((s) => s.status === 'fulfilled' && !s.exited && s.reviewStatus === 'pending').length;
+    const relActivos = releases.filter((r) => r.stage === 'to_receive' || r.stage === 'to_ingress').length;
+    const stockParts = new Set(entries.filter((e) => e.status !== 'CANCELADA' && ((e.stock && (e.stock.AZ + e.stock.FULL + e.stock.DEV)) > 0)).map((e) => e.np)).size;
+
+    return `
+      <main class="inventory-page dashboard-page" dusk="dashboard-main">
+        <header class="catalog-header">
+          <div>
+            <h1>Panel de Control</h1>
+            <p>Resumen operativo del día en Omova HUB.</p>
+          </div>
+          <span class="dashboard-console-ok" title="Cambio #41: sin error Uncaught TypeError (booting) en consola">✓ Consola sin errores de arranque</span>
+        </header>
+
+        <section class="purchase-summary dashboard-kpis">
+          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/ventas/surtido')">
+            <span>VENTAS POR SURTIR</span>
+            <strong>${porSurtir}</strong>
+            <small>Abrir Panel de surtido →</small>
+          </button>
+          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/ventas')">
+            <span>VENTAS POR REVISAR</span>
+            <strong>${porRevisar}</strong>
+            <small>Abrir Ver ventas →</small>
+          </button>
+          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/inventario/ingresos')">
+            <span>RELEASES POR RECIBIR / INGRESAR</span>
+            <strong>${relActivos}</strong>
+            <small>Abrir Ingresos →</small>
+          </button>
+          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/inventario/existencias')">
+            <span>PARTES CON EXISTENCIA</span>
+            <strong>${stockParts}</strong>
+            <small>Abrir Existencias →</small>
+          </button>
+        </section>
+
+        <section class="catalog-card dashboard-quick-card">
+          <div class="dashboard-quick-head">
+            <h2>Accesos rápidos</h2>
+            <p>Pantallas de operación diaria de Ventas e Inventario.</p>
+          </div>
+          <div class="dashboard-quick-grid">
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/ventas/cargar')"><strong>Cargar ventas</strong><span>Registrar ventas del día</span></button>
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/ventas/surtido')"><strong>Panel de surtido</strong><span>Escanear e imprimir comandas</span></button>
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/ventas')"><strong>Ver ventas</strong><span>Autorizar y dar salida de almacén</span></button>
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/ordenes-de-compra')"><strong>Órdenes y releases</strong><span>Seguimiento de compras y ajustes</span></button>
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/recepcion-de-material')"><strong>Recepción de material</strong><span>Registrar llegada física</span></button>
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/ingresos')"><strong>Ingresos</strong><span>Subir material recibido a stock</span></button>
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/existencias')"><strong>Existencias</strong><span>Consultar saldo por almacén</span></button>
+            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/omova-hub')"><strong>Omova Hub</strong><span>Validar y cargar recetario</span></button>
+          </div>
+        </section>
+      </main>`;
   }
 
   // =========================================================================

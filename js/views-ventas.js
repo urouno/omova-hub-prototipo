@@ -461,7 +461,11 @@
   // Cambio #45: descripción del producto para la comanda impresa (incluye años en AFZ o medida L×A cm en Fibra OCF)
   function buildComandaProductDesc(it, d, includeSpec) {
     const ocf = HubDB.ocf;
-    const rec = ((d && d.recetas) || []).find((r) => String(r.ID_Omova || '').toUpperCase() === String(it.idOmova || '').toUpperCase());
+    const recetas = (d && d.recetas) || [];
+    const idUp = String(it.idOmova || '').toUpperCase();
+    const pubStr = String(it.pubCode || '').trim();
+    const rec = recetas.find((r) => String(r.ID_Omova || '').toUpperCase() === idUp)
+      || (pubStr ? recetas.find((r) => String(r['#_Publicación_ML'] || '').trim() === pubStr) : null);
     const isOcf = !!(ocf && ((rec && ocf.isOcfRecipe(rec)) || (ocf.isOcfCategory && ocf.isOcfCategory(it.classification))));
 
     let base = '';
@@ -479,10 +483,24 @@
       const marca = (rec && rec.Marca_Auto) || '';
       const modelo = (rec && rec.Modelo_Auto) || '';
       const trans = (rec && rec.Transmisión) || '';
-      const parts = [cat, [marca, modelo].filter(Boolean).join(' '), trans].filter(Boolean);
-      base = parts.length ? parts.join(' · ') : (it.title || it.idOmova);
-      const y1 = String((rec && rec.Año_Inicio) || '').trim();
-      const y2 = String((rec && rec.Año_Final) || '').trim();
+      const hasRecMeta = !!(marca || modelo || trans);
+      const rawTitle = String(it.title || '').trim();
+      const titleYearMatch = rawTitle.match(/\b((?:19|20)\d{2})\s*[-–]\s*((?:19|20)\d{2})\b/);
+      const cleanTitle = rawTitle.replace(/\s*\b(?:19|20)\d{2}\s*[-–]\s*(?:19|20)\d{2}\b/g, '').trim();
+      if (hasRecMeta) {
+        base = [cat, [marca, modelo].filter(Boolean).join(' '), trans].filter(Boolean).join(' · ');
+      } else {
+        base = [cat, cleanTitle || it.idOmova].filter(Boolean).join(' · ');
+      }
+      const fallbackYears = {
+        'KFT-0001': ['2007', '2016'],
+        'KFT-0002': ['2008', '2017'],
+        'FLT-0014': ['2007', '2016'],
+        'KAT00000-00011': ['2015', '2021']
+      };
+      const fb = fallbackYears[idUp];
+      const y1 = String((rec && rec.Año_Inicio) || it.yearStart || (titleYearMatch && titleYearMatch[1]) || (fb && fb[0]) || '').trim();
+      const y2 = String((rec && rec.Año_Final) || it.yearEnd || (titleYearMatch && titleYearMatch[2]) || (fb && fb[1]) || '').trim();
       if (y1 && y2) spec = y1 === y2 ? y1 : `${y1}–${y2}`;
       else if (y1 || y2) spec = y1 || y2;
     }

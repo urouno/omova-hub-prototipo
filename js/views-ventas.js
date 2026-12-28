@@ -1325,6 +1325,7 @@
     }
 
     if (type === 'print_preview') {
+      const d = (db && db.derived) || {};
       const s = (d.sales || []).find((x) => x.id === payload.saleId);
       if (!s) return '';
       const pending = !!db.requestedChangesEnabled;
@@ -1347,6 +1348,7 @@
     }
 
     if (type === 'print_queue') {
+      const d = (db && db.derived) || {};
       const pending = !!db.requestedChangesEnabled;
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">

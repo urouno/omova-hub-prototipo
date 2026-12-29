@@ -266,8 +266,8 @@
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || isOutOfStock || s.status !== 'loaded' ? 'disabled' : ''} onchange="HubViewsVentas.toggleLoaded(${s.id}, this.checked)"></td>
               <td>
                 ${esc(s.loadedAt)}
-                ${pending && s.reactivatedAt ? `<small class="report-tag" style="color:#1d4ed8;display:block;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
-                ${pending && s.firstPickedAt ? `<small class="report-tag" style="color:#64748b;display:block;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+                ${s.reactivatedAt ? `<small class="report-tag" style="color:#1d4ed8;display:block;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
+                ${s.firstPickedAt ? `<small class="report-tag" style="color:#64748b;display:block;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
               </td>
               <td>
                 <strong>${esc(s.number)}</strong>
@@ -519,7 +519,7 @@
 
   function renderComandaTicketHtml(s, d, seqInfo) {
     const ocf = HubDB.ocf;
-    const pending = !!HubDB.state.requestedChangesEnabled;
+    // Cambios #35 y #45 verificados en línea (29-dic-2026): activos en ambos modos
     const partsRef = (d && d.numerosDeParte) || [];
     const fmt = salesState.printerFormat === 'label_4x2' ? 'Etiqueta 4×2' : 'Ticket térmico 80 mm';
     const headerLine = seqInfo
@@ -527,7 +527,7 @@
       : `VENTA #${s.number}`;
 
     const itemsHtml = (s.items || []).map((it) => {
-      const desc = buildComandaProductDesc(it, d, pending);
+      const desc = buildComandaProductDesc(it, d, true);
       const rec = ((d && d.recetas) || []).find((r) => String(r.ID_Omova || '').toUpperCase() === String(it.idOmova || '').toUpperCase());
       const largo = it.largoCm || (rec && ocf && ocf.isOcfRecipe(rec) ? HubDB.num(rec.Año_Inicio) : 0);
       const alto = it.altoCm || (rec && ocf && ocf.isOcfRecipe(rec) ? HubDB.num(rec.Año_Final) : 0);
@@ -535,14 +535,14 @@
       const forged = fib && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fib.np);
       let instr = '';
       if (fib) {
-        if (forged && pending) {
+        if (forged) {
           instr = `<div class="comanda-instr">⚖ Pesar ${esc(ocf.formatNumberSmart(fib.qty))} g de ${esc(fib.np)}</div>`;
         } else if (largo > 0 && alto > 0) {
           instr = `<div class="comanda-instr">✂ Cortar ${largo} × ${alto} cm → descuenta ${esc(ocf ? ocf.formatNumberSmart(fib.qty) : String(fib.qty))} cm² de ${esc(fib.np)}</div>`;
         }
       }
       const compsHtml = (it.components || []).map((c) => {
-        const qtyTxt = pending && ocf
+        const qtyTxt = ocf
           ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef)
           : `${Number(c.qty || 0).toLocaleString('es-MX')} ${esc((partsRef.find((p) => p.np === c.np) || {}).unidad || 'pza')}`;
         return `<li><span>${esc(c.np)}</span><strong>${esc(qtyTxt)}</strong></li>`;
@@ -554,9 +554,6 @@
           <div class="comanda-item-desc">
             ${esc(desc.base)}${desc.spec ? ` <mark class="comanda-spec-hl">· ${esc(desc.spec)}</mark>` : ''}
           </div>
-          ${!pending && buildComandaProductDesc(it, d, true).spec
-            ? `<div class="comanda-missing-note">Hoy en línea NO incluye ${desc.isOcf ? 'la medida' : 'los años'} (${esc(buildComandaProductDesc(it, d, true).spec)})</div>`
-            : ''}
           ${instr}
           <ul class="comanda-parts">${compsHtml}</ul>
         </div>`;
@@ -631,7 +628,7 @@
                   <small># Venta: ${esc(s.number)}</small>
                   <small># Publicación: ${esc(first.pubCode || '—')}</small>
                   
-                  ${db.requestedChangesEnabled && s.reactivatedAt ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">↺ Reactivada: ${esc(s.reactivatedAt)}${s.firstPickedAt ? ` · 1.er surtido: ${esc(s.firstPickedAt)}` : ''}</small>` : ''}
+                  ${s.reactivatedAt ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">↺ Reactivada: ${esc(s.reactivatedAt)}${s.firstPickedAt ? ` · 1.er surtido: ${esc(s.firstPickedAt)}` : ''}</small>` : ''}
                 </div>
 
                 <div class="sale-product">
@@ -780,8 +777,8 @@
       if (salesState.reviewChannel !== 'all' && s.channel !== salesState.reviewChannel) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'only_full' && !s.full) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'non_full' && s.full) return false;
-      if (pending && salesState.reviewExitFilter === 'exited' && !s.exited) return false;
-      if (pending && salesState.reviewExitFilter === 'pending_exit' && s.exited) return false;
+      if (salesState.reviewExitFilter === 'exited' && !s.exited) return false;
+      if (salesState.reviewExitFilter === 'pending_exit' && s.exited) return false;
       if (salesState.reviewFilter === 'pending' && s.reviewStatus !== 'pending') return false;
       if (salesState.reviewFilter === 'authorized' && s.reviewStatus !== 'authorized') return false;
       if (salesState.reviewFilter === 'rejected' && s.reviewStatus !== 'rejected') return false;
@@ -838,12 +835,10 @@
 
             const expectedHtml = s.items
               .map((it) => {
-                const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                 return `<div class="review-component-group">
                   ${s.items.length > 1 ? `<small>Producto ${s.items.indexOf(it) + 1}</small>` : ''}
                   ${it.recipeModified ? '<small class="recipe-modified-badge">Ajustada en venta</small>' : ''}
                   ${it.components.map((c) => `<span><b>${esc(fmtSaleCompQty(c.qty, c.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(c.np)}</span>`).join('')}
-                  ${extraLive.map((p) => `<span><b>${esc(fmtSaleCompQty(p.qty, p.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(p.np)}</span>`).join('')}
                 </div>`;
               })
               .join('');
@@ -852,7 +847,6 @@
               ? '<span class="cancelled-fulfillment">—  Sin surtido · venta cancelada</span>'
               : s.items
                   .map((it) => {
-                    const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                     return `<div class="review-component-group">
                       ${s.items.length > 1 ? `<small>Producto ${s.items.indexOf(it) + 1}</small>` : ''}
                       ${it.components
@@ -866,7 +860,6 @@
                           </span>`;
                         })
                         .join('')}
-                      ${extraLive.map((p) => `<span class="mismatch">${esc(p.np)} <i>× 0</i></span>`).join('')}
                     </div>`;
                   })
                   .join('');
@@ -880,7 +873,7 @@
             } else if (s.returned || s.exited) {
               decisionHtml = `
                 <span class="warehouse-exited-status">${s.returned ? '↩ Devuelta a DEV' : '✓ Salido de almacén'}</span>
-                ${pending && !s.returned && (s.returns || []).length ? '<span class="warehouse-exited-status" style="color:#b45309;">↩ Devolución parcial</span>' : ''}
+                ${!s.returned && (s.returns || []).length ? '<span class="warehouse-exited-status" style="color:#b45309;">↩ Devolución parcial</span>' : ''}
                 <div class="review-report-actions">
                   <button type="button" onclick="HubViewsVentas.openSaleTrace(${s.id})">Trazabilidad</button>
                   ${s.returned ? '' : `<button type="button" onclick="HubViewsVentas.openReturnModal(${s.id})">Devolución</button>`}
@@ -891,7 +884,7 @@
                   <button type="button" class="${s.reviewStatus === 'authorized' ? 'active' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized')">⊙ Sí</button>
                   <button type="button" class="${s.reviewStatus === 'rejected' ? 'active rejected' : ''}" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected')">× No</button>
                 </div>
-                ${pending && hasRealDiscrepancy ? '<span class="discrepancy-block-badge">⚠ Discrepancia · salida bloqueada</span>' : ''}
+                ${hasRealDiscrepancy ? '<span class="discrepancy-block-badge">⚠ Discrepancia · salida bloqueada</span>' : ''}
                 <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
                 <div class="review-report-actions">
                   <button type="button" onclick="HubViewsVentas.openReportSingle(${s.id}, 'cancelled')">Cancelar venta</button>
@@ -900,7 +893,7 @@
             }
 
             const fullBadge = reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : '';
-            const recipeChangedBadge = pending && s.recipeChangedAfterFulfillment && !s.exited
+            const recipeChangedBadge = s.recipeChangedAfterFulfillment && !s.exited
               ? `<span class="recipe-changed-badge" title="${esc(s.recipeChangedNote || 'Se conserva la receta congelada al surtir.')}">↺ Receta modificada después del surtido</span>`
               : '';
 
@@ -915,8 +908,8 @@
               <td class="${hasRealDiscrepancy ? 'has-discrepancy' : ''}">${pickedHtml}</td>
               <td>
                 ${esc(s.fulfilledAt || s.loadedAt)}
-                ${pending && s.reactivatedAt ? `<small style="display:block;color:#1d4ed8;font-weight:600;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
-                ${pending && s.firstPickedAt ? `<small style="display:block;color:#64748b;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+                ${s.reactivatedAt ? `<small style="display:block;color:#1d4ed8;font-weight:600;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
+                ${s.firstPickedAt ? `<small style="display:block;color:#64748b;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
               </td>
               <td>${decisionHtml}</td>
             </tr>`;
@@ -964,11 +957,11 @@
                   <option value="only_full" ${salesState.reviewFullFilter === 'only_full' ? 'selected' : ''}>Solo Full</option>
                   <option value="non_full" ${salesState.reviewFullFilter === 'non_full' ? 'selected' : ''}>Sin Full</option>
                 </select>
-                ${pending ? `<select aria-label="Filtrar por salida de almacén" onchange="HubViewsVentas.setField('reviewExitFilter', this.value)">
+                <select aria-label="Filtrar por salida de almacén" onchange="HubViewsVentas.setField('reviewExitFilter', this.value)">
                   <option value="all" ${salesState.reviewExitFilter === 'all' ? 'selected' : ''}>Salida: Todas</option>
                   <option value="exited" ${salesState.reviewExitFilter === 'exited' ? 'selected' : ''}>Con salida de almacén</option>
                   <option value="pending_exit" ${salesState.reviewExitFilter === 'pending_exit' ? 'selected' : ''}>Sin salida de almacén</option>
-                </select>` : ''}`
+                </select>`
               : ''}
             <div class="review-periods">
               ${[
@@ -1059,7 +1052,7 @@
     const ocf = HubDB.ocf;
     const fib = (item.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
     if (!ocf || !fib) return '';
-    if (HubDB.state.requestedChangesEnabled && ocf.isForgedFiber && ocf.isForgedFiber(fib.np)) {
+    if (ocf.isForgedFiber && ocf.isForgedFiber(fib.np)) {
       return `<div class="ocf-cut-banner">⚖ Pesar ${ocf.formatNumberSmart(fib.qty)} g de ${esc(fib.np)}</div>`;
     }
     return item.largoCm > 0 && item.altoCm > 0 ? `<div class="ocf-cut-banner">✂ Cortar ${item.largoCm} × ${item.altoCm} cm de ${esc(fib.np)}</div>` : '';
@@ -1202,10 +1195,9 @@
           <div class="review-drawer-content">
             ${s.items
               .map((it) => {
-                const extraLive = !pending && Array.isArray(it.liveRecipeAddedParts) ? it.liveRecipeAddedParts : [];
                 const excComps = (it.components || []).filter((c) => c.usedException);
                 const misComps = (it.components || []).filter(compMismatch);
-                const hasMismatch = misComps.length > 0 || extraLive.length > 0;
+                const hasMismatch = misComps.length > 0;
                 const showExcBanner = reqEnabled && !hasMismatch && excComps.length > 0;
                 const excSummary = excComps
                   .map((c) => `${c.np} → ${c.pickedNp || c.np}${c.exceptionNote ? ` (${c.exceptionNote})` : ''}`)
@@ -1221,17 +1213,16 @@
                 return `<section class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
                   <p><span class="review-channel detail ${channelBadgeClass(s.channel)}">${channelSvg(s.channel)}${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? '<span class="full-badge-pill">FULL</span>' : ''} · ${esc(s.fulfilledAt || s.deliveryAt || '')} · <b class="product-tag">${esc(it.classification || 'KF')}</b></p>
-                  ${pending && (s.reactivatedAt || s.firstPickedAt)
+                  ${(s.reactivatedAt || s.firstPickedAt)
                     ? `<div style="margin:6px 0 10px;padding:6px 10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:0.8rem;color:#1e3a8a;">${s.reactivatedAt ? `<strong>↺ Reactivada:</strong> ${esc(s.reactivatedAt)}` : ''}${s.reactivatedAt && s.firstPickedAt ? ' · ' : ''}${s.firstPickedAt ? `<strong>1.er surtido conservado:</strong> ${esc(s.firstPickedAt)}` : ''}</div>`
                     : ''}
-                  ${pending && s.recipeChangedAfterFulfillment
+                  ${s.recipeChangedAfterFulfillment
                     ? `<div style="margin:6px 0 10px;"><span class="recipe-changed-badge">↺ Receta modificada después del surtido</span><div style="font-size:0.8rem;color:#92400e;margin-top:4px;">${esc(s.recipeChangedNote || 'Se conserva la copia congelada de la receta al momento del surtido.')}</div></div>`
                     : ''}
                   <div class="review-detail-columns">
                     <article>
                       <h4>RECETA (ESPERADO)</h4>
                       ${it.components.map((c) => `<span><b>${esc(fmtDrawerQty(c.qty, c.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(c.np)}</span>`).join('')}
-                      ${extraLive.map((p) => `<span><b>${esc(fmtDrawerQty(p.qty, p.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(p.np)}</span>`).join('')}
                     </article>
                     <article>
                       <h4>${s.full ? 'SURTE MERCADO LIBRE (FULL)' : 'LO QUE SE SURTIÓ'}</h4>
@@ -1243,7 +1234,6 @@
                           return `<span${isMis ? ' class="mismatch"' : ''}><i>${isMis ? '△' : '⊙'}</i> <b>${esc(fmtDrawerQty(pickQ, pickNp).replace(/^× (.*)$/, '$1x'))}</b> ${esc(pickNp)}${c.usedException ? '<em class="scan-exception-tag">excepción</em>' : ''}</span>`;
                         })
                         .join('')}
-                      ${extraLive.map((p) => `<span class="mismatch">${esc(p.np)} <i>× 0</i></span>`).join('')}
                     </article>
                   </div>
                   </section>
@@ -1252,7 +1242,7 @@
                     : showExcBanner
                     ? matchBox('exception', 'Surtido con pieza equivalente (excepción)', 'Se surtió con una regla de Excepciones; revisa las piezas marcadas como excepción antes de autorizar.')
                     : hasMismatch
-                    ? (pending ? '<section class="review-match is-mismatch"><strong>⚠ Discrepancia entre receta y surtido</strong><span>Salida de almacén bloqueada mientras exista una diferencia real sin excepción autorizada.</span></section>' : '')
+                    ? '<section class="review-match is-mismatch"><strong>⚠ Discrepancia entre receta y surtido</strong><span>Salida de almacén bloqueada mientras exista una diferencia real sin excepción autorizada.</span></section>'
                     : matchBox('', 'El surtido coincide con la receta', 'Puedes autorizar esta venta con seguridad.')}`;
               })
               .join('')}
@@ -1350,19 +1340,15 @@
       const d = (db && db.derived) || {};
       const s = (d.sales || []).find((x) => x.id === payload.saleId);
       if (!s) return '';
-      const pending = !!db.requestedChangesEnabled;
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <div class="delete-modal comanda-preview-modal">
             <h2>Vista previa de comanda impresa</h2>
             <p class="comanda-preview-sub">
-              ${pending
-                ? '<strong>Con Cambio #45 activo:</strong> la descripción del producto a surtir incluye automáticamente los <strong>años</strong> (Automotriz) o la <strong>medida en cm</strong> (Fibra).'
-                : '<strong>Modo actual en línea (switch apagado):</strong> la descripción del producto sale sin años ni medida. Activa el switch de arriba para ver el Cambio #45.'}
+              <strong>Cambio #45 verificado en línea (29-dic-2026):</strong> la descripción del producto a surtir ya incluye automáticamente los <strong>años</strong> (Automotriz) o la <strong>medida en cm</strong> (Fibra).
             </p>
             ${renderComandaTicketHtml(s, d, payload.seqInfo || null)}
-            <div class="modal-actions" style="justify-content:space-between;">
-              <button type="button" class="hub-btn-sm" onclick="HubApp.toggleRequestedChanges(${!pending});">${pending ? 'Ver cómo imprime hoy (apagar)' : 'Ver con Cambio #45 (encender)'}</button>
+            <div class="modal-actions" style="justify-content:flex-end;">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cerrar</button>
             </div>
           </div>
@@ -1371,7 +1357,6 @@
 
     if (type === 'print_queue') {
       const d = (db && db.derived) || {};
-      const pending = !!db.requestedChangesEnabled;
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <div class="delete-modal" style="max-width:600px;">
@@ -1381,7 +1366,7 @@
               ${payload.map((q) => {
                 const saleObj = (d.sales || []).find((x) => x.id === q.saleId);
                 const firstItem = saleObj && saleObj.items && saleObj.items[0];
-                const desc = firstItem ? buildComandaProductDesc(firstItem, d, pending) : null;
+                const desc = firstItem ? buildComandaProductDesc(firstItem, d, true) : null;
                 return `<li style="margin-bottom:6px;">
                   Comanda <strong>${esc(q.seq)} de ${esc(payload.length)}</strong> · # Venta ${esc(q.number)} · ${esc(q.channel)}
                   ${saleObj ? `<button type="button" class="hub-btn-sm" style="margin-left:6px;padding:2px 8px;font-size:11px;" onclick="HubViewsVentas.previewComanda(${saleObj.id}, ${q.seq}, ${payload.length})">Ver comanda</button>` : ''}
@@ -1508,7 +1493,7 @@
               <h2>Trazabilidad · venta ${esc(s.number)}</h2>
               <button type="button" onclick="HubViewsVentas.closeModal()">×</button>
             </header>
-            <p class="sale-trace-meta">Salida de ${esc(s.exitedWarehouse || 'AZ')} · ${esc(s.exitedAt)}${s.returned ? ` · Devuelta a DEV (${esc(s.returnReason)})` : HubDB.state.requestedChangesEnabled && (s.returns || []).length ? ' · Devolución parcial' : ''}</p>
+            <p class="sale-trace-meta">Salida de ${esc(s.exitedWarehouse || 'AZ')} · ${esc(s.exitedAt)}${s.returned ? ` · Devuelta a DEV (${esc(s.returnReason)})` : (s.returns || []).length ? ' · Devolución parcial' : ''}</p>
             <table>
               <thead>
                 <tr><th>Pieza</th><th>Cant.</th><th>Entrada</th><th>Orden</th><th>Release</th><th>Proveedor</th><th>Pedimento / folio</th><th>Recepción</th><th>Costo</th></tr>
@@ -1536,12 +1521,12 @@
                 <tr><td colspan="8">Costo total de la venta</td><td>${money(totalCost)}</td></tr>
               </tfoot>
             </table>
-            ${(HubDB.state.requestedChangesEnabled ? s.returns || [] : []).map((r) => `<p class="sale-trace-meta">↩ <strong>Devolución ${esc(r.at)}</strong> · ${esc(r.reason)}<br>${r.lines.map((l) => `${esc(l.np)} × ${l.qty} (${esc(l.entryNumber)})`).join(' · ')}</p>`).join('')}
+            ${(s.returns || []).map((r) => `<p class="sale-trace-meta">↩ <strong>Devolución ${esc(r.at)}</strong> · ${esc(r.reason)}<br>${r.lines.map((l) => `${esc(l.np)} × ${l.qty} (${esc(l.entryNumber)})`).join(' · ')}</p>`).join('')}
           </section>
         </div>`;
     }
 
-    if (type === 'sale_return' && HubDB.state.requestedChangesEnabled) {
+    if (type === 'sale_return') {
       const s = payload;
       const lines = HubDB.actions.getReturnLines(s.id);
       const rows = lines.map((l) => {
@@ -2360,7 +2345,8 @@
       showToast('Ventas autorizadas', `${ids.length} venta(s) listas para salida de almacén.`);
     },
     markWarehouseExit() {
-      const reqEnabled = !!HubDB.state.requestedChangesEnabled;
+      // Cambio #32 verificado en línea (29-dic-2026): modal de resumen activo en ambos modos
+      const reqEnabled = true;
       let ids = Object.keys(salesState.selectedReviews).filter((k) => salesState.selectedReviews[k]).map(Number);
       if (!ids.length) {
         ids = (HubDB.state.derived.sales || []).filter((s) => s.status === 'fulfilled' && !s.exited && s.reviewStatus === 'authorized').map((s) => s.id);

@@ -5231,7 +5231,8 @@
       notify();
     },
     exitSalesFromWarehouse(ids) {
-      const reqEnabled = !!state.requestedChangesEnabled;
+      // Cambios #32 y #33 verificados en línea (29-dic-2026): activos en ambos modos
+      const reqEnabled = true;
       const deducted = [];
       const notDeducted = [];
       const errors = [];

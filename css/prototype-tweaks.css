@@ -232,11 +232,11 @@ h3.router-link-exact-active {
   width: 100%;
 }
 
-/* Cambio #31: Evitar que ID VENTA (16+ dígitos) se solape o corte con CANAL en Ver ventas */
-body.hub-pending .sales-page .review-table th:nth-child(2) {
+/* Cambio #31: Evitar que ID VENTA (16+ dígitos) se solape o corte con CANAL en Ver ventas (verificado en línea 29-dic-2026) */
+.sales-page .review-table th:nth-child(2) {
   width: 180px !important;
 }
-body.hub-pending .sales-page .review-sale-id {
+.sales-page .review-sale-id {
   display: block;
   max-width: 100%;
   overflow: hidden;
@@ -891,11 +891,11 @@ body.min-w-site {
   min-width: 0 !important;
 }
 
-body.hub-pending .sales-page .review-table {
+.sales-page .review-table {
   min-width: 1260px;
 }
 
-body.hub-pending .sales-page .review-table th:nth-child(2) {
+.sales-page .review-table th:nth-child(2) {
   width: 180px !important;
 }
 
@@ -1586,69 +1586,52 @@ details[open] > summary .hub-change-chevron {
 }
 
 /* =========================================================================
-   Cambio #44: Responsividad en Movimientos y Listados base
+   Cambio #44: Responsividad en Movimientos y Listados base (verificado en línea 29-dic-2026)
    ========================================================================= */
-@media (max-width: 1240px) {
-  body:not(.hub-pending) .inventory-page.movements-page .filter-bar {
-    flex-wrap: nowrap;
-    overflow: hidden;
-  }
-
-  body:not(.hub-pending) .inventory-page.fiscal-entities-page .base-listing-tabs {
-    flex-wrap: nowrap;
-    overflow: hidden;
-  }
-
-  body:not(.hub-pending) .inventory-page.fiscal-entities-page .supplier-form {
-    grid-template-columns: repeat(5, minmax(185px, 1fr));
-    overflow: hidden;
-  }
-}
-
-body.hub-pending .inventory-page.movements-page .filter-bar {
+.inventory-page.movements-page .filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 10px;
 }
 
-body.hub-pending .inventory-page.movements-page .filter-bar input,
-body.hub-pending .inventory-page.movements-page .filter-bar select {
+.inventory-page.movements-page .filter-bar input,
+.inventory-page.movements-page .filter-bar select {
   min-width: 165px;
   flex: 1 1 170px;
 }
 
-body.hub-pending .inventory-page.movements-page .filter-bar label {
+.inventory-page.movements-page .filter-bar label {
   flex: 0 1 155px;
   min-width: 145px;
 }
 
-body.hub-pending .inventory-page.movements-page .filter-bar button {
+.inventory-page.movements-page .filter-bar button {
   flex: 0 0 auto;
   min-height: 38px;
 }
 
-body.hub-pending .inventory-page.fiscal-entities-page .base-listing-tabs {
+.inventory-page.fiscal-entities-page .base-listing-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-body.hub-pending .inventory-page.fiscal-entities-page .supplier-form {
+.inventory-page.fiscal-entities-page .supplier-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
   align-items: center;
 }
 
-body.hub-pending .inventory-page.fiscal-entities-page .supplier-form input,
-body.hub-pending .inventory-page.fiscal-entities-page .supplier-form select {
+.inventory-page.fiscal-entities-page .supplier-form input,
+.inventory-page.fiscal-entities-page .supplier-form select {
   min-width: 0;
   width: 100%;
   box-sizing: border-box;
 }
 
-body.hub-pending .inventory-page.fiscal-entities-page .table-wrap {
+.inventory-page.fiscal-entities-page .table-wrap {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }

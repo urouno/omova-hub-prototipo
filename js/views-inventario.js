@@ -272,7 +272,7 @@
             .map((it) => {
               return `<tr>
                 <td><strong>${esc(it.number)}</strong></td>
-                <td><span>${renderPedimentoValue(it.pedimento, !!db.requestedChangesEnabled)}</span></td>
+                <td><span>${renderPedimentoValue(it.pedimento, true)}</span></td>
                 <td><span>${esc(it.description || '—')}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
@@ -296,15 +296,9 @@
       });
     }
 
-    const pending = !!db.requestedChangesEnabled;
+    // Cambio #44 verificado en línea (29-dic-2026): carga limpia sin fila fantasma en ambos modos
     if (invState.listadosLoading) {
-      if (pending) {
-        rowsHtml = `<tr><td colspan="${headers.length}" class="empty">Cargando registros…</td></tr>`;
-      } else {
-        const ghostCells = headers.slice(0, -2).map(() => '<td>—</td>').join('');
-        rowsHtml = `<tr>${ghostCells}<td><span class="entity-status">ACTIVO</span></td><td class="entity-actions"></td></tr>
-          <tr><td colspan="${headers.length}" class="empty">Cargando…</td></tr>`;
-      }
+      rowsHtml = `<tr><td colspan="${headers.length}" class="empty">Cargando registros…</td></tr>`;
     }
 
     return `
@@ -674,7 +668,8 @@
   // 5. ÓRDENES Y RELEASES (/inventario/ordenes-de-compra)
   // =========================================================================
   function renderOrdenes(db) {
-    const reqEnabled = true; const showPendingChanges = !!db.requestedChangesEnabled;
+    // Cambio #40 verificado en código en línea (29-dic-2026): activo en ambos modos
+    const reqEnabled = true; const showPendingChanges = true;
     const orders = (db.derived && db.derived.ordenes) || [];
     const releases = (db.derived && db.derived.releases) || [];
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
@@ -855,11 +850,12 @@
     let pendientes = 0;
     let ingresadas = 0;
     let exclPendCm2 = 0, exclPendG = 0, exclIngCm2 = 0, exclIngG = 0;
+    // Cambio #42 parcial (29-dic-2026): el contador ya excluye cm² y g en línea; solo queda corregir la etiqueta de la sublínea (hoy dice "kilos · m lineal" en vez de "g · cm²")
     releases.forEach((r) => {
       (r.lines || []).forEach((l) => {
         const pQty = Math.max(0, l.ordered - l.ingressed);
         const iQty = Number(l.ingressed) || 0;
-        const bucket = pending ? getPartUnitBucket(db, l.np) : 'pza';
+        const bucket = getPartUnitBucket(db, l.np);
         if (bucket === 'pza') {
           pendientes += pQty;
           ingresadas += iQty;
@@ -874,8 +870,13 @@
     });
     const fmtExcl = (cm2, g) => {
       const parts = [];
-      if (cm2 > 0) parts.push(`${cm2.toLocaleString('es-MX')} cm²`);
-      if (g > 0) parts.push(`${g.toLocaleString('es-MX')} g`);
+      if (pending) {
+        if (cm2 > 0) parts.push(`${cm2.toLocaleString('es-MX')} cm²`);
+        if (g > 0) parts.push(`${g.toLocaleString('es-MX')} g`);
+      } else {
+        if (g > 0) parts.push(`${g.toLocaleString('es-MX')} kilos`);
+        if (cm2 > 0) parts.push(`${cm2.toLocaleString('es-MX')} m lineal`);
+      }
       return parts.length ? `<small class="kpi-excluded-note">No suma ${parts.join(' · ')}</small>` : '';
     };
 
@@ -912,7 +913,7 @@
             const pend = Math.max(0, ped - ing);
             const relEntries = entries.filter((e) => e.releaseNumber === r.number);
             const recRow = r.arrivedAt
-              ? `<tr class="entry-row"><td>Recepción</td><td colspan="8">${esc(r.arrivedAt)} · ${esc(r.warehouse)} · ${r.pedimento ? `Pedimento ${renderPedimentoValue(r.pedimento, pending)}` : r.invoiceFolio ? `Folio ${esc(r.invoiceFolio)}` : 'Sin folio'}</td></tr>`
+              ? `<tr class="entry-row"><td>Recepción</td><td colspan="8">${esc(r.arrivedAt)} · ${esc(r.warehouse)} · ${r.pedimento ? `Pedimento ${renderPedimentoValue(r.pedimento, true)}` : r.invoiceFolio ? `Folio ${esc(r.invoiceFolio)}` : 'Sin folio'}</td></tr>`
               : '';
             const entryRows = relEntries
               .map((e) => `<tr class="entry-row">
@@ -969,8 +970,8 @@
         <section class="purchase-summary">
           <article><span>POR RECIBIR</span><strong>${porRecibir}</strong></article>
           <article><span>POR INGRESAR</span><strong>${porIngresar}</strong></article>
-          <article><span>PIEZAS PENDIENTES</span><strong>${pendientes.toLocaleString('es-MX')}</strong>${pending ? fmtExcl(exclPendCm2, exclPendG) : ''}</article>
-          <article><span>PIEZAS INGRESADAS</span><strong>${ingresadas.toLocaleString('es-MX')}</strong>${pending ? fmtExcl(exclIngCm2, exclIngG) : ''}</article>
+          <article><span>PIEZAS PENDIENTES</span><strong>${pendientes.toLocaleString('es-MX')}</strong>${fmtExcl(exclPendCm2, exclPendG)}</article>
+          <article><span>PIEZAS INGRESADAS</span><strong>${ingresadas.toLocaleString('es-MX')}</strong>${fmtExcl(exclIngCm2, exclIngG)}</article>
         </section>
 
         <section class="catalog-card">
@@ -1051,7 +1052,7 @@
             const stockUnit = ocf ? ocf.getStockUnit(s.np) : String(s.unit || 'PZA').toUpperCase();
             const uShort = ocf ? ocf.unitShort(stockUnit) : 'pza';
             const fmtU = (v) => (ocf ? ocf.formatNumberSmart(v) : v.toLocaleString('es-MX'));
-            const tag = uShort === 'pza' ? '' : (!db.requestedChangesEnabled && uShort === 'cm²' ? 'cm³' : uShort);
+            const tag = uShort === 'pza' ? '' : uShort;
             const subRows = isExp
               ? `<tr class="entry-row"><td colspan="7">
                   <table class="nested-table">

@@ -50,14 +50,23 @@
     novaQuery: '',
     novaPage: 1,
     novaPerPage: 25,
+    novaLine: '', // filtro Línea de Recetas, como en línea: '' | afz | ocf
+    novaFilterOpen: false,
     revealedRaw: {},
     hubLineFilter: 'all', // all | afz | ocf
     hubOcfCat: '',
     ocfSpecOpen: true,
     ocfSpecTab: 'cats', // cats | slots | parts
-    novaLineFilter: 'all', // all | afz | ocf
-    novaOcfCat: ''
   };
+
+  // El menú de filtros se cierra al hacer clic fuera, como en línea
+  document.addEventListener('click', (e) => {
+    const box = document.querySelector('details.nova-filter[open]');
+    if (box && !box.contains(e.target)) {
+      hubState.novaFilterOpen = false;
+      box.open = false;
+    }
+  });
 
   function renderOcfSpecPanel(db) {
     const ocf = HubDB.ocf;
@@ -899,58 +908,15 @@
     if (baseRoute === '/resources/omova-hub-recipes') {
       const ocf = HubDB.ocf;
       const allRecs = d.recetas || [];
-      const ocfCount = allRecs.filter((r) => ocf.isOcfRecipe(r)).length;
-      const afzCount = allRecs.length - ocfCount;
-      const filteredRecs = allRecs.filter((r) => {
-        const isOcf = ocf.isOcfRecipe(r);
-        if (hubState.novaLineFilter === 'ocf' && !isOcf) return false;
-        if (hubState.novaLineFilter === 'afz' && isOcf) return false;
-        if (hubState.novaLineFilter === 'ocf' && hubState.novaOcfCat) {
-          const cls = String(r.Clasificación_Producto || '').toUpperCase();
-          if (hubState.novaOcfCat === 'FLAKES') {
-            if (!cls.includes('FLAKES')) return false;
-          } else if (cls !== hubState.novaOcfCat) {
-            return false;
-          }
-        }
-        return true;
-      });
-      const isOcfView = hubState.novaLineFilter === 'ocf';
       return {
         key: 'recipes',
         title: 'Recetas Omova Hub',
         singular: 'Receta Omova Hub',
         createLabel: 'Crear Receta Omova Hub',
-        recipeCounts: { all: allRecs.length, afz: afzCount, ocf: ocfCount },
-        columns: isOcfView
-          ? ['ID', 'ID Omova', 'Publicación ML', 'Categoría', 'Tejido / Resina', 'Color', 'Medida (Q × R)', 'Descuento Fibra', 'Componentes', 'Precio Lista']
-          : ['ID', 'ID Omova', 'Publicación ML', 'ASIN Amazon', 'ID Web Afinazone', 'Directo', 'Clasificación', 'Transmisión', 'Marca Auto / Tejido OCF', 'Modelo Auto / Color OCF', 'Año Inicio / Largo cm', 'Año Final / Alto cm', 'Final Producción', 'Marca Aceite', 'Especificación Aceite', 'Precio Lista'],
-        items: filteredRecs.map((r) => {
+        columns: ['ID', 'ID Omova', 'Publicación ML', 'ASIN Amazon', 'ID Web Afinazone', 'Directo', 'Clasificación', 'Transmisión', 'Marca Auto / Tejido OCF', 'Modelo Auto / Color OCF', 'Año Inicio / Largo cm', 'Año Final / Alto cm', 'Final Producción', 'Marca Aceite', 'Especificación Aceite', 'Precio Lista'],
+        items: allRecs.filter((r) => !hubState.novaLine || ocf.isOcfRecipe(r) === (hubState.novaLine === 'ocf')).map((r) => {
           const isOcf = ocf.isOcfRecipe(r);
           const cls = r.Clasificación_Producto || '—';
-          const isResina = String(cls).trim().toUpperCase() === 'RESINA';
-          const qCm = HubDB.num(r.Año_Inicio);
-          const rCm = HubDB.num(r.Año_Final);
-          const comps = HubDB.parseRecipeComponents(r.RECETA);
-          const fibComp = comps.find((c) => /^OCF-\d+$/i.test(c.codigo));
-          if (isOcfView) {
-            return {
-              id: r.id,
-              raw: r,
-              cells: [
-                r.id,
-                `<strong>${esc(r.ID_Omova)}</strong>`,
-                esc(r['#_Publicación_ML'] || '—'),
-                `<span class="ocf-cat-badge ${ocf.getOcfCategoryBadgeClass(cls)}">${esc(cls)}</span>`,
-                `<strong>${esc(r.Marca_Auto || '—')}</strong>`,
-                isResina ? '—' : esc(r.Modelo_Auto || '—'),
-                isResina ? '—' : (qCm && rCm ? `<strong>${qCm} × ${rCm} cm</strong>` : '—'),
-                isResina ? '—' : (fibComp ? `<strong>${ocf.formatNumberSmart(fibComp.cantidad)} cm³</strong> <span class="ocf-calc-hint">(${qCm}×${rCm})</span>` : '—'),
-                comps.map((c) => `${esc(c.codigo)}: ${ocf.formatQtyWithUnit(c.cantidad, c.codigo, d.numerosDeParte)}`).join(' · ') || '—',
-                money(HubDB.num(r.Precio_lista))
-              ]
-            };
-          }
           return {
             id: r.id,
             raw: r,
@@ -961,8 +927,8 @@
               esc(r['#_ASIN_AMZ'] || '—'),
               esc(r.ID_Web_AFZ || r['#_UPC_Web_AFZ'] || '—'),
               esc(r.Directo || r['#_Ref_Directo'] || '—'),
-              isOcf ? `<span class="ocf-cat-badge ${ocf.getOcfCategoryBadgeClass(cls)}">${esc(cls)}</span>` : esc(cls),
-              isOcf ? (isResina ? '—' : `${qCm} × ${rCm} cm`) : esc(r.Transmisión || '—'),
+              esc(cls),
+              isOcf ? '—' : esc(r.Transmisión || '—'),
               esc(r.Marca_Auto || '—'),
               esc(r.Modelo_Auto || '—'),
               esc(r.Año_Inicio || '—'),
@@ -1147,35 +1113,23 @@
         </div>
 
         <div class="card">
-          ${HubDB.state.requestedChangesEnabled && cfg.key === 'recipes' && cfg.recipeCounts
-            ? `<div class="ocf-nova-filterbar">
-                <div class="ocf-segmented">
-                  <button type="button" class="${hubState.novaLineFilter === 'all' ? 'active' : ''}" onclick="HubViewsHub.setNovaLineFilter('all')">Todas (${cfg.recipeCounts.all})</button>
-                  <button type="button" class="${hubState.novaLineFilter === 'afz' ? 'active' : ''}" onclick="HubViewsHub.setNovaLineFilter('afz')">Automotriz (AFZ) (${cfg.recipeCounts.afz})</button>
-                  <button type="button" class="${hubState.novaLineFilter === 'ocf' ? 'active' : ''}" onclick="HubViewsHub.setNovaLineFilter('ocf')">Fibra y Resina (OCF) (${cfg.recipeCounts.ocf})</button>
-                </div>
-                ${hubState.novaLineFilter === 'ocf'
-                  ? `<select class="ocf-cat-select" onchange="HubViewsHub.setNovaOcfCat(this.value)">
-                      <option value="">Todas las categorías OCF</option>
-                      <option value="KIT FIBRA" ${hubState.novaOcfCat === 'KIT FIBRA' ? 'selected' : ''}>KIT FIBRA</option>
-                      <option value="KIT FORRAR" ${hubState.novaOcfCat === 'KIT FORRAR' ? 'selected' : ''}>KIT FORRAR</option>
-                      <option value="FIBRA" ${hubState.novaOcfCat === 'FIBRA' ? 'selected' : ''}>FIBRA</option>
-                      <option value="RESINA" ${hubState.novaOcfCat === 'RESINA' ? 'selected' : ''}>RESINA</option>
-                      <option value="FLAKES" ${hubState.novaOcfCat === 'FLAKES' ? 'selected' : ''}>+ FLAKES (todas)</option>
-                      <option value="KIT FORRAR + FLAKES" ${hubState.novaOcfCat === 'KIT FORRAR + FLAKES' ? 'selected' : ''}>KIT FORRAR + FLAKES</option>
-                      <option value="KIT FIBRA + FLAKES" ${hubState.novaOcfCat === 'KIT FIBRA + FLAKES' ? 'selected' : ''}>KIT FIBRA + FLAKES</option>
-                      <option value="FIBRA + FLAKES" ${hubState.novaOcfCat === 'FIBRA + FLAKES' ? 'selected' : ''}>FIBRA + FLAKES</option>
-                    </select>`
-                  : ''}
-              </div>`
-            : ''}
           <div class="flex items-center py-3 border-b border-50">
             <div class="flex items-center px-3" dusk="select-all-dropdown">
               <input type="checkbox" class="checkbox mr-2" aria-label="Seleccionar todo">
               ${arrowDownSvg}
             </div>
             <div class="flex items-center ml-auto px-3" dusk="filter-selector">
-              <div class="dropdown-trigger h-dropdown-trigger flex items-center cursor-pointer select-none bg-30 px-3 border-2 border-30 rounded">${filterSvg}${arrowDownSvg}</div>
+              <details class="nova-filter" ${hubState.novaFilterOpen ? 'open' : ''} ontoggle="HubViewsHub.setNovaFilterOpen(this.open)">
+                <summary aria-label="Filtros" class="dropdown-trigger h-dropdown-trigger flex items-center cursor-pointer select-none bg-30 px-3 border-2 border-30 rounded">${filterSvg}${arrowDownSvg}</summary>
+                <div class="nova-filter-menu">
+                  ${cfg.key === 'recipes'
+                    ? `<h3>Línea</h3>
+                  <div><select aria-label="Línea" onchange="HubViewsHub.setNovaLine(this.value)">${[['', '—'], ['afz', 'Automotriz (AFZ)'], ['ocf', 'Fibra y Resina (OCF)']].map(([v, l]) => `<option value="${v}" ${hubState.novaLine === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`
+                    : ''}
+                  <h3>Por página</h3>
+                  <div><select aria-label="Por página" onchange="HubViewsHub.setNovaPerPage(this.value)">${[25, 50, 100].map((n) => `<option ${hubState.novaPerPage === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+                </div>
+              </details>
             </div>
           </div>
 
@@ -1426,17 +1380,6 @@
       hubState.ocfSpecOpen = true;
       HubApp.render();
     },
-    setNovaLineFilter(f) {
-      hubState.novaLineFilter = f;
-      if (f !== 'ocf') hubState.novaOcfCat = '';
-      hubState.novaPage = 1;
-      HubApp.render();
-    },
-    setNovaOcfCat(cat) {
-      hubState.novaOcfCat = cat;
-      hubState.novaPage = 1;
-      HubApp.render();
-    },
     setRowsPerPage(val) {
       hubState.rowsPerPage = Number(val) || 25;
       hubState.rowsPage = 1;
@@ -1525,6 +1468,19 @@
     },
     setNovaQuery(q) {
       hubState.novaQuery = q;
+      hubState.novaPage = 1;
+      HubApp.render();
+    },
+    setNovaFilterOpen(open) {
+      hubState.novaFilterOpen = !!open;
+    },
+    setNovaLine(v) {
+      hubState.novaLine = v === 'afz' || v === 'ocf' ? v : '';
+      hubState.novaPage = 1;
+      HubApp.render();
+    },
+    setNovaPerPage(v) {
+      hubState.novaPerPage = Number(v) || 25;
       hubState.novaPage = 1;
       HubApp.render();
     },

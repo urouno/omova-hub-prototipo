@@ -1529,20 +1529,30 @@
     if (type === 'sale_return') {
       const s = payload;
       const lines = HubDB.actions.getReturnLines(s.id);
+      const ocf = global.HubDB && HubDB.ocf;
       const rows = lines.map((l) => {
-        const origin = l.traced
+        const stockUnit = ocf ? ocf.getStockUnit(l.np) : 'PZA';
+        const isMerma = stockUnit === 'CM2' || stockUnit === 'GR';
+        const unitLabel = ocf ? ocf.unitShort(stockUnit) : 'pza';
+        const origin = isMerma
+          ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;">Merma (no regresa a DEV)</span>'
+          : l.traced
           ? esc(l.entryNumber)
           : l.options.length
           ? `<select data-entry>${l.options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}<option value="">No sé / sin entrada</option></select>`
           : '<small>Sin entrada registrada</small>';
-        return `<tr data-key="${esc(l.key)}" data-np="${esc(l.np)}">
+        return `<tr data-key="${esc(l.key)}" data-np="${esc(l.np)}" data-merma="${isMerma ? '1' : '0'}" data-unit="${esc(unitLabel)}">
           <td><input type="checkbox" data-pick aria-label="Devolver ${esc(l.np)}"></td>
           <td><strong>${esc(l.np)}</strong></td>
-          <td>${l.pending}${l.pending < l.sold ? `<small>de ${l.sold}</small>` : ''}</td>
+          <td>${l.pending} ${esc(unitLabel)}${l.pending < l.sold ? ` <small>de ${l.sold}</small>` : ''}</td>
           <td><input type="number" data-qty min="0.001" max="${l.pending}" step="any" value="${l.pending}" disabled style="width:80px;"></td>
           <td>${origin}</td>
         </tr>`;
       }).join('');
+      const hasMermaRows = lines.some((l) => {
+        const u = ocf ? ocf.getStockUnit(l.np) : 'PZA';
+        return u === 'CM2' || u === 'GR';
+      });
       return `
         <div class="sale-trace-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <form class="sale-trace-modal" style="max-width:720px;" oninput="HubViewsVentas.updateReturnSummary(this)" onsubmit="event.preventDefault(); HubViewsVentas.submitReturnParts(this, ${s.id});">
@@ -1550,10 +1560,10 @@
               <h2>Devolución · venta ${esc(s.number)}</h2>
               <button type="button" onclick="HubViewsVentas.closeModal()">×</button>
             </header>
-            <p class="sale-trace-meta">Marca los números de parte que <strong>sí regresan</strong> y cuántas piezas. Solo lo marcado entra al almacén DEV.</p>
+            <p class="sale-trace-meta">Marca los números de parte que <strong>sí regresan</strong> y cuántas piezas. Las piezas (<code>pza</code>) entran al almacén DEV${hasMermaRows ? '; la fibra cortada (<code>cm²</code>) y resina/catalizador (<code>g</code>) se registran como <strong>merma</strong> sin sumar a existencias' : ''}.</p>
             ${lines.some((l) => !l.traced) ? '<p class="sale-trace-error">Esta venta no guardó de qué entradas salieron sus piezas. Confirma la entrada de cada una. Lo que no tenga entrada ingresa a DEV como entrada de devolución, sin pedimento ni costo.</p>' : ''}
             <table>
-              <thead><tr><th>Regresa</th><th>Número de parte</th><th>Pendiente</th><th>Cantidad</th><th>Entrada</th></tr></thead>
+              <thead><tr><th>Regresa</th><th>Número de parte</th><th>Pendiente</th><th>Cantidad</th><th>Destino / Entrada</th></tr></thead>
               <tbody>${rows || '<tr><td colspan="5">No hay piezas pendientes por devolver.</td></tr>'}</tbody>
             </table>
             <label style="margin-top:14px;">Motivo *<textarea name="reason" rows="3" required placeholder="Ej. Cliente devolvió el kit sin abrir"></textarea></label>
@@ -2388,6 +2398,8 @@
         .map((tr) => ({
           key: tr.dataset.key,
           np: tr.dataset.np,
+          merma: tr.dataset.merma === '1',
+          unit: tr.dataset.unit || 'pza',
           qty: Number(tr.querySelector('[data-qty]').value),
           max: Number(tr.querySelector('[data-qty]').max),
           entryNumber: (tr.querySelector('[data-entry]') || {}).value || ''
@@ -2402,18 +2414,31 @@
       const valid = picks.length > 0 && picks.every((p) => p.qty > 0 && p.qty <= p.max);
       const partial = picks.length < total || picks.some((p) => p.qty < p.max);
       form.querySelector('[data-submit]').disabled = !valid;
+      const toDev = picks.filter((p) => !p.merma);
+      const toMerma = picks.filter((p) => p.merma);
+      const partsSummary = [];
+      if (toDev.length) partsSummary.push(`Regresan a DEV: ${toDev.map((p) => `${p.np} × ${p.qty} ${p.unit}`).join(', ')}`);
+      if (toMerma.length) partsSummary.push(`Se registran como merma (no regresan a stock): ${toMerma.map((p) => `${p.np} × ${p.qty} ${p.unit}`).join(', ')}`);
       form.querySelector('[data-summary]').textContent = !picks.length
         ? 'Aún no has marcado ninguna pieza.'
         : !valid
         ? 'Revisa las cantidades: deben ser mayores a 0 y no pasar de lo pendiente.'
-        : `Regresan a DEV: ${picks.map((p) => `${p.np} × ${p.qty}`).join(', ')}. ${partial ? 'El resto NO se devuelve (devolución parcial).' : 'Se devuelve todo lo pendiente.'}`;
+        : `${partsSummary.join(' · ')}. ${partial ? 'El resto NO se devuelve (devolución parcial).' : 'Se devuelve todo lo pendiente.'}`;
     },
     submitReturnParts(form, saleId) {
       const reason = String(new FormData(form).get('reason') || '').trim();
-      if (!reason || !HubDB.actions.returnSaleParts(saleId, HubViewsVentas.readReturnPicks(form), reason)) return;
+      const picks = HubViewsVentas.readReturnPicks(form);
+      if (!reason || !HubDB.actions.returnSaleParts(saleId, picks, reason)) return;
       const s = (HubDB.state.derived.sales || []).find((x) => x.id === saleId);
       salesState.modal = s ? { type: 'sale_trace', payload: s } : null;
-      showToast('Devolución registrada', 'Las piezas confirmadas ingresaron al almacén DEV.');
+      const hasMerma = picks.some((p) => p.merma);
+      const hasDev = picks.some((p) => !p.merma);
+      const msg = hasMerma && hasDev
+        ? 'Piezas (pza) reingresadas a DEV; fibra y resina registradas como merma sin sumar a inventario.'
+        : hasMerma
+        ? 'Fibra/resina registrada como merma sin sumarse a existencias disponibles.'
+        : 'Las piezas confirmadas ingresaron al almacén DEV.';
+      showToast('Devolución registrada', msg);
     },
     closeModal() { salesState.modal = null; HubApp.render(); }
   };

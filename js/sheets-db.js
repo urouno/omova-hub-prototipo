@@ -104,20 +104,20 @@
   ];
 
   const OCF_PARTS_CATALOG = [
-    // 9 Fibras en rollo (CM2; compra en M LINEAL con factor 15,000 para 1.5 m o 10,000 para 1.0 m)
-    { np: 'OCF-001', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
-    { np: 'OCF-002', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K TWILL 2X2 NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
-    { np: 'OCF-003', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K PLAIN NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
-    { np: 'OCF-004', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K CAMOUFLAGE NEGRO (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
-    { np: 'OCF-005', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K HONEYCOMB NEGRO (1.5 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 15000, rollWidthM: 1.5, group: 'Fibra' },
+    // 9 Fibras en rollo (CM2; compra en M2 con factor 10,000 sin depender del ancho del rollo — D13 / D15)
+    { np: 'OCF-001', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
+    { np: 'OCF-002', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K TWILL 2X2 NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
+    { np: 'OCF-003', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K PLAIN NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
+    { np: 'OCF-004', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K CAMOUFLAGE NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
+    { np: 'OCF-005', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K HONEYCOMB NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
     // 2 Fibras forjadas / chopped (GR; se pesan en g, compra en KILOS × 1,000)
     { np: 'OCF-006', oem: 'N/A', desc: 'FIBRA DE CARBONO 12K FORJADA NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, isForged: true, group: 'Fibra forjada' },
     { np: 'OCF-007', oem: 'N/A', desc: 'FIBRA DE CARBONO FORJADA DIAMANTE NEGRO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'GR', purchase_unit: 'KILOS', purchase_factor: 1000, isForged: true, group: 'Fibra forjada' },
-    // 4 Fibras en rollo de color (1.0 m → factor 10,000)
-    { np: 'OCF-008', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 ROJO (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
-    { np: 'OCF-009', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 AZUL (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
-    { np: 'OCF-010', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 VERDE (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
-    { np: 'OCF-011', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 DORADO (1.0 M)', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M LINEAL', purchase_factor: 10000, rollWidthM: 1.0, group: 'Fibra' },
+    // 4 Fibras en rollo de color (CM2; compra en M2 × 10,000)
+    { np: 'OCF-008', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 ROJO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
+    { np: 'OCF-009', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 AZUL', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
+    { np: 'OCF-010', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 VERDE', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
+    { np: 'OCF-011', oem: 'N/A', desc: 'FIBRA DE CARBONO 3K TWILL 2X2 DORADO', cat: 'FIBRA DE CARBONO (OCF)', unit: 'CM2', purchase_unit: 'M2', purchase_factor: 10000, rollWidthM: null, group: 'Fibra' },
     // 5 Flakes (PZA; sin conversión)
     { np: 'CFF-001', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA ROJO', cat: 'FLAKES (OCF)', unit: 'PZA', purchase_unit: null, purchase_factor: 1, group: 'Flakes' },
     { np: 'CFF-002', oem: 'N/A', desc: 'FLAKES METÁLICOS FIBRA FORJADA AZUL', cat: 'FLAKES (OCF)', unit: 'PZA', purchase_unit: null, purchase_factor: 1, group: 'Flakes' },
@@ -4237,7 +4237,7 @@
     getReturnLines(saleId) {
       return getReturnLines(state.ops.sales.find((x) => x.id === saleId));
     },
-    // Cambio #39: devolver solo las piezas confirmadas
+    // Cambio #39 + D20: devolver solo las piezas confirmadas; fibra (cm²) y resina/catalizador (g) se registran como merma sin regresar a inventario
     returnSaleParts(saleId, picks, reason) {
       const s = state.ops.sales.find((x) => x.id === saleId);
       const lines = getReturnLines(s);
@@ -4246,8 +4246,19 @@
         const l = lines.find((x) => x.key === p.key);
         const qty = l ? Math.min(num(p.qty), l.pending) : 0;
         if (qty <= 0) return;
+        const stockUnit = getStockUnit(l.np);
+        const isMerma = stockUnit === 'CM2' || stockUnit === 'GR';
         const sourceEntry = l.traced ? l.entryNumber : (l.options.includes(p.entryNumber) ? p.entryNumber : '');
         let e = state.ops.entries.find((x) => x.entryNumber === sourceEntry);
+        if (isMerma) {
+          addMovement({
+            type: 'MERMA', np: l.np, entryNumber: e ? e.entryNumber : (sourceEntry || 'Sin entrada'), owner: s.owner, wh: 'MERMA', qty,
+            balanceBefore: 0, balanceAfter: 0, origin: s.number, supplier: e ? e.supplier : 'Merma por devolución',
+            reason: `Merma por devolución (no regresa a inventario) · ${reason}`
+          });
+          done.push({ np: l.np, qty, entryNumber: e ? e.entryNumber : (sourceEntry || 'Sin entrada'), sourceEntry, created: false, merma: true });
+          return;
+        }
         let created = false;
         if (!e) {
           // Sin entrada de origen: se abre una entrada de devolución, sin pedimento ni costo
@@ -4262,7 +4273,7 @@
           type: 'DEVOLUCIÓN', np: l.np, entryNumber: e.entryNumber, owner: s.owner, wh: 'DEV', qty,
           balanceBefore: before, balanceAfter: e.stock.DEV, origin: s.number, supplier: e.supplier, reason
         });
-        done.push({ np: l.np, qty, entryNumber: e.entryNumber, sourceEntry, created });
+        done.push({ np: l.np, qty, entryNumber: e.entryNumber, sourceEntry, created, merma: false });
       });
       if (!done.length) return false;
       s.returns = [...(s.returns || []), { at: nowIsoFull().slice(0, 16), reason, lines: done }];
@@ -4699,9 +4710,30 @@
       saveOps();
       notify();
     },
-    updateEntry(entryId, { condition, costUsd }) {
+    updateEntry(entryId, { condition, costUsd, pedimento }) {
       const e = state.ops.entries.find((x) => x.id === entryId);
-      if (!e) return;
+      if (!e) return { ok: false, error: 'Entrada no encontrada.' };
+      if (pedimento !== undefined) {
+        const cleanPed = String(pedimento || '').trim();
+        if (/^\s*\d+(?:[.,]\d+)?e[+-]?\d+\s*$/i.test(cleanPed)) {
+          return { ok: false, error: 'El pedimento está en notación científica (E+). Captura los 15 dígitos completos como texto.' };
+        }
+        const prevPed = String(e.pedimento || '').trim();
+        if (cleanPed !== prevPed) {
+          const by = (global.HubRoles && typeof global.HubRoles.activeUserName === 'function')
+            ? global.HubRoles.activeUserName()
+            : 'Usuario';
+          e.pedimentoHistory = [
+            ...(Array.isArray(e.pedimentoHistory) ? e.pedimentoHistory : []),
+            { from: prevPed, to: cleanPed, at: nowIsoFull().slice(0, 16), by }
+          ];
+          e.pedimento = cleanPed;
+          if (e.releaseNumber) {
+            const rel = state.ops.releases.find((r) => r.number === e.releaseNumber);
+            if (rel && String(rel.pedimento || '').trim() === prevPed) rel.pedimento = cleanPed;
+          }
+        }
+      }
       if (condition !== undefined) e.condition = condition;
       if (costUsd !== undefined) {
         e.costUsd = num(costUsd);
@@ -4709,6 +4741,7 @@
       }
       saveOps();
       notify();
+      return { ok: true };
     },
     deleteEntry(entryId) {
       const e = state.ops.entries.find((x) => x.id === entryId);

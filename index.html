@@ -324,7 +324,7 @@
   <script src="js/views-inventario.js?v=20261229-01"></script>
   <script src="js/views-ventas.js?v=20261229-01"></script>
   <script src="js/views.js?v=20261228-04"></script>
-  <script src="js/roles.js?v=20261228-07"></script>
+  <script src="js/roles.js?v=20261228-08"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -500,7 +500,15 @@
           { id: 'D14.1', change: 29, q: '¿Cuáles son las 7 categorías de Fibra y Resina?', ctx: 'Su archivo de pruebas usa 6: <code>FLAKES</code>, <code>KIT FIBRA</code>, <code>FIBRA</code>, <code>KIT FORRAR</code>, <code>KIT FORRAR + FLAKES</code> y <code>KIT FIBRA + FLAKES</code>. El prototipo definía además <code>RESINA</code> y <code>FIBRA + FLAKES</code>, pero no <code>FLAKES</code>. Hoy las filas <code>FLAKES</code> (ej. FLA10100-10101) no se cargan: se validan como receta de auto y piden modelo y años entre 1950 y 2100.', options: ['FLAKES, KIT FIBRA, FIBRA, RESINA, KIT FORRAR, KIT FORRAR + FLAKES y KIT FIBRA + FLAKES (ya no se usa FIBRA + FLAKES)', 'Otra lista (explicar en comentario)'] },
           { id: 'D14.2', change: 29, q: 'En una fila FLAKES, ¿qué datos son obligatorios?', ctx: 'En su archivo las filas FLAKES traen Marca_Auto (METÁLICOS o CAMALEÓN), a veces sin Modelo_Auto (color), y Año_Inicio / Año_Final en <code>0000</code> o vacíos.', options: ['Solo Marca_Auto; color opcional y sin Largo × Alto (0000 o vacío = sin medida)', 'Marca_Auto y color obligatorios; sin Largo × Alto', 'Otro (explicar en comentario)'] },
           { id: 'D14.3', change: 29, q: 'Hay KIT FIBRA que solo llevan resina y catalizador, sin fibra ni Largo × Alto. ¿Así son esos kits?', ctx: 'Ej. <code>KFI10100-10109</code> (<code>OM1, 300</code> / <code>CF1, 150</code>) y <code>KFI10100-10110</code> (<code>OM1, 1500</code>). Hoy marcan error porque piden Largo y Alto. Si son a propósito, se pedirá Largo × Alto solo cuando la receta lleve fibra que se corta; si les falta la fibra, conviene que sigan marcando error.', options: ['Sí, son kits solo de resina: cargarlos sin Largo × Alto', 'No, les falta capturar la fibra: que sigan marcando error'] },
-          { id: 'D14.4', change: 29, q: 'Los flakes CCF-### del archivo, ¿son los mismos que CFF-### de Números de parte?', ctx: 'En Números de parte existen <code>CFF-001</code> a <code>CFF-020</code>, pero el archivo usa casi siempre <code>CCF-###</code> (ej. <code>CCF-004, 1</code>). Hoy en kits sale un aviso y en filas FLAKES un error.', options: ['Sí, son los mismos: corregir CCF-### a CFF-### automáticamente con aviso', 'No, son partes distintas (explicar en comentario)'] }
+          { id: 'D14.4', change: 29, q: 'Los flakes CCF-### del archivo, ¿son los mismos que CFF-### de Números de parte?', ctx: 'En Números de parte existen <code>CFF-001</code> a <code>CFF-020</code>, pero el archivo usa casi siempre <code>CCF-###</code> (ej. <code>CCF-004, 1</code>). Hoy en kits sale un aviso y en filas FLAKES un error.', options: ['Sí, son los mismos: corregir CCF-### a CFF-### automáticamente con aviso', 'No, son partes distintas (explicar en comentario)'] },
+          { id: 'D15', change: 36, q: 'La fibra en rollo, ¿se compra y se captura en m² o en metros lineales?', ctx: 'En D13 se confirmó m² (1 m² = 10,000 cm², sin depender del ancho) y así se publicó. El cambio 36 pide metro lineal: × 15,000 en rollos de 1.5 m y × 10,000 en rollos de 1.0 m. Si la orden queda en m² y el ingreso en metros lineales, 20 m² de <code>OCF-001</code> entrarían como 300,000 cm² en vez de 200,000. Sugerencia: la misma unidad en orden, release e ingreso. Si eligen metro lineal, indiquen en el comentario qué hacer con las órdenes ya abiertas en m².', options: ['En m² en todo el proceso (como D13)', 'En metros lineales en todo el proceso (como el cambio 36)'] },
+          { id: 'D16', change: 46, q: 'Al activar los roles, ¿se retiran los borrados temporales de los cambios 10 y 15?', ctx: 'Hoy se pueden eliminar movimientos, traslados y ventas con salida para limpiar pruebas. Con los roles del cambio 46 eso queda bloqueado para todos, incluido el Superadministrador. Sugerencia: terminar la limpieza antes de activar los roles.', options: ['Sí, retirarlos al activar los roles (la limpieza se termina antes)', 'No, el Superadministrador los conserva por ahora'] },
+          { id: 'D17', change: 46, q: '¿Operaciones y Coordinación deben entrar al Panel de surtido?', ctx: 'En la matriz propuesta pueden mandar ventas a surtir, pero no abrir el Panel ni imprimir comandas; solo entran Almacén Surtido, Almacén Recepción y Superadministrador. Sugerencia: consulta e impresión, sin escanear.', options: ['Sí: consultar e imprimir, sin escanear', 'Sí: consultar, imprimir y escanear', 'No, dejarlo como está en la matriz'] },
+          { id: 'D18', change: 33, q: 'Si una venta se surtió con piezas de menos o de más, ¿cómo se destraba?', ctx: 'El cambio 33 bloquea su salida “salvo excepción autorizada”, pero las excepciones de hoy solo cubren piezas equivalentes, no cantidades. Ej. se pedían 5 y se surtieron 4. Hoy la única vía es cancelarla o reportarla sin stock, reactivarla y volver a surtir.', options: ['Siempre se vuelve a surtir; nadie autoriza la diferencia', 'Alguien puede autorizarla con motivo (indicar quién en comentario)'] },
+          { id: 'D19', change: 33, q: 'Si se reactiva una venta y su receta cambió en Omova Hub, ¿con cuál se surte?', ctx: 'El cambio 33 dice congelar la receta “al cargar o confirmar el surtido”, sin definir cuál de los dos momentos. El prototipo conserva la receta con la que se cargó la venta. Sugerencia: conservarla y avisar que cambió.', options: ['Con la receta original, avisando que cambió', 'Con la receta vigente al reactivar'] },
+          { id: 'D20', change: 39, q: 'La fibra ya cortada y la resina ya usada, ¿se pueden devolver al inventario?', ctx: 'Hoy la devolución regresaría a DEV los cm² o gramos como material disponible, aunque sea una pieza ya cortada. Sugerencia: no regresarlos como existencia.', options: ['No regresan al inventario', 'Se registran como merma', 'Sí, regresan a DEV como cualquier pieza'] },
+          { id: 'D21', change: 40, q: '¿Quién confirma el ajuste a la baja de un release?', ctx: 'Debe confirmarlo otra persona, pero el prototipo solo compara el nombre escrito, así que una misma cuenta podría solicitar y confirmar. En línea se compararía el usuario de la sesión. En la matriz del cambio 46, Planeación solicita y tanto Planeación como Coordinación confirman.', options: ['Solo Coordinación', 'Coordinación u otra persona de Planeación, distinta a quien solicitó'] },
+          { id: 'D22', change: 43, q: '¿Dónde se corrige un pedimento dañado (<code>E+14</code>) y quién puede hacerlo?', ctx: 'La etiqueta dice “corregir”, pero en una entrada ya ingresada no hay dónde editar el pedimento. Indiquen en el comentario qué perfil podrá corregirlo.', options: ['Con un botón para editar el pedimento en Ingresos', 'Nosotros enviamos la lista correcta y se corrige una sola vez'] }
         ],
         defaultClientAnswers: {
           D1: { option: 'Dejarlo así: incluye las ya impresas y uso el filtro Sin imprimir' },
@@ -557,6 +565,38 @@
           'D14.4': {
             option: 'Sí, son los mismos: corregir CCF-### a CFF-### automáticamente con aviso',
             note: 'Sí, 100% confirmados como los mismos (error de captura en 17 filas: ej. CCF-006/CFF-006 en cobre, 003 verde, 007 plateado y 009 violeta). Nosotros debemos corregir en el recetario CCF-### a CFF-###.'
+          },
+          D15: {
+            option: 'En m² en todo el proceso (como D13)',
+            note: 'Confirmado en m² (1 m² = 10,000 cm²) en todo el proceso (orden, release e ingreso) porque los rollos de fibra llegan en distintos anchos y un factor fijo por metro lineal descuadraría el inventario y el costo. Fibra forjada y resinas siguen en kg (× 1,000) y Carga inicial sigue en unidad base (cm², g, pza). Se descarta el cambio a M LINEAL del cambio 36.'
+          },
+          D16: {
+            option: 'Sí, retirarlos al activar los roles (la limpieza se termina antes)',
+            note: 'Hacemos el corte de limpieza de pruebas antes de activar roles; al activarlos queda bloqueado el borrado del kardex, traslados y ventas con salida para todos, incluido Superadministrador.'
+          },
+          D17: {
+            option: 'Sí: consultar e imprimir, sin escanear',
+            note: 'Operaciones y Coordinación pueden abrir Panel de surtido para consultar pendientes/urgencias e imprimir o reimprimir comandas, pero sin permiso de escanear ni confirmar surtido (se mantiene segregación de funciones).'
+          },
+          D18: {
+            option: 'Siempre se vuelve a surtir; nadie autoriza la diferencia',
+            note: 'No abrir excepciones de cantidad. Si hay diferencia real, se regresa a Carga de ventas (cancelar o sin stock), se corrige la receta puntual de la venta si aplica y se vuelve a surtir para que coincida 100% con lo escaneado.'
+          },
+          D19: {
+            option: 'Con la receta original, avisando que cambió',
+            note: 'Congelar la receta (snapshot) desde que se carga la venta y conservarla al surtir/reactivar, protegiendo ediciones manuales puntuales. Si cambió en Omova Hub, mostrar el aviso para que Operaciones decida si la edita manualmente antes de mandarla a surtir.'
+          },
+          D20: {
+            option: 'Se registran como merma',
+            note: 'Para fibra cortada (cm²) y resina/catalizador (g) devueltos, registrar como merma sin sumarlos a existencias disponibles (ni AZ ni DEV). Los flakes (PZA) y piezas automotrices sí pueden regresar a DEV confirmando cuáles vuelven.'
+          },
+          D21: {
+            option: 'Solo Coordinación',
+            note: 'Planeación solicita el ajuste a la baja y únicamente Coordinación (además de Superadministrador) puede confirmarlo o rechazarlo, validando en el servidor que el usuario en sesión que confirma sea distinto al que solicitó.'
+          },
+          D22: {
+            option: 'Con un botón para editar el pedimento en Ingresos',
+            note: 'Permitir corregir el pedimento en Ingresos únicamente a Coordinación y Finanzas (además de Superadministrador), validando dígitos completos como texto sin notación científica (E+) y guardando registro en bitácora del valor anterior y nuevo.'
           }
         },
         getClientAnswers() {
@@ -589,7 +629,10 @@
         renderClientQuestions() {
           const all = HubApp.getClientAnswers();
           const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-          const items = HubApp.clientQuestions.map((q) => {
+          // Primero las que siguen por confirmar (sin respuesta precargada)
+          const isOpen = (q) => !HubApp.defaultClientAnswers[q.id];
+          const ordered = [...HubApp.clientQuestions.filter(isOpen), ...HubApp.clientQuestions.filter((q) => !isOpen(q))];
+          const items = ordered.map((q) => {
             const a = all[q.id] || {};
             const opts = q.options.map((o, i) => `<label style="display:flex;gap:6px;align-items:flex-start;margin-top:4px;cursor:pointer;">
                 <input type="radio" name="hubq-${q.id}" ${a.option === o ? 'checked' : ''} onchange="HubApp.saveClientAnswer('${q.id}', 'option', HubApp.clientQuestions.find((x) => x.id === '${q.id}').options[${i}])" style="margin-top:3px;accent-color:#b45309;"> <span>${esc(o)}</span>
@@ -612,7 +655,7 @@
                 <button type="button" class="hub-btn-sm primary" onclick="event.preventDefault(); event.stopPropagation(); HubApp.copyClientAnswers(this)">Copiar respuestas</button>
               </summary>
               <div class="hub-questions-body">
-                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026) y D13–D14 (22 de diciembre de 2026), ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
+                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026), D13–D14 (22 de diciembre de 2026) y <strong>D15–D22 (28 de diciembre de 2026)</strong>, ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
                 <div style="display:grid;gap:8px;">${items}</div>
               </div>
             </details>`;
@@ -1076,6 +1119,13 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar ejemplos en Ver ventas</button>
                  </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Dudas D18 y D19 confirmadas (28 de diciembre de 2026)</strong>
+                   <ul style="margin:4px 0 0;padding-left:20px;">
+                     <li><strong>D18:</strong> Siempre se vuelve a surtir; nadie autoriza diferencias de cantidad (cancelar / sin stock → editar receta puntual si aplica → resurtir).</li>
+                     <li><strong>D19:</strong> Congelar la receta desde que se carga la venta y conservarla al reactivar, avisando si cambió en Omova Hub para que Operaciones decida si la edita.</li>
+                   </ul>
+                 </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">34. Fibra y Resina (OCF): 1 solo escaneo en almacén por código de fibra/resina (la cantidad solo descuenta stock)</strong>
@@ -1116,11 +1166,10 @@
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">36. Prioridad 2 — Activar <code>purchase_unit</code> (conversión automática en Ingresos) + regla de Carga inicial</strong>
+                 <strong style="color:#1e3a8a;">36. Prioridad 2 — Activar <code>purchase_unit</code> (<code>m²</code> y <code>kg</code> en Ingresos) + regla de Carga inicial</strong>
                  <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la función <code>toStockQty</code> ya existe en el frontend, pero todos los números de parte devuelven <code>purchase_unit: null</code>.</p>
                  <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong><code>M LINEAL</code> → <code>cm²</code> × 15,000 (ancho 1.5 m):</strong> <code>OCF-001</code>, <code>OCF-002</code>, <code>OCF-003</code>, <code>OCF-005</code>.</li>
-                   <li><strong><code>M LINEAL</code> → <code>cm²</code> × 10,000 (ancho 1.0 m):</strong> <code>OCF-004</code>, <code>OCF-008</code>, <code>OCF-009</code>, <code>OCF-010</code>, <code>OCF-011</code>.</li>
+                   <li><strong><code>M2</code> → <code>cm²</code> × 10,000 (sin depender del ancho del rollo):</strong> <code>OCF-001</code>, <code>OCF-002</code>, <code>OCF-003</code>, <code>OCF-004</code>, <code>OCF-005</code>, <code>OCF-008</code>, <code>OCF-009</code>, <code>OCF-010</code>, <code>OCF-011</code>.</li>
                    <li><strong><code>KILOS</code> → <code>g</code> × 1,000:</strong> <code>OCF-006</code>, <code>OCF-007</code>, <code>OM1</code>, <code>RN1</code>, <code>OMUV2</code> (y <code>OMV2</code>), <code>CF1</code>, <code>CFUV2</code>, <code>CN1</code>.</li>
                    <li><strong>Existencias iniciales (<code>/inventario/carga-inicial</code>):</strong> confirmado que <strong>no aplica</strong> esta conversión; siempre recibe cantidades ya en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>).</li>
                  </ul>
@@ -1135,6 +1184,9 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Probar conversión en Ingresos (REL-OCF-02)</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
+                 </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D15 confirmada (28 de diciembre de 2026):</strong> se queda en <strong><code>m²</code> en todo el proceso (como D13)</strong> porque los rollos de fibra llegan en distintos anchos. Se descarta el cambio a <code>M LINEAL</code>.
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
@@ -1181,6 +1233,9 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar en Ver ventas</button>
                  </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D20 confirmada (28 de diciembre de 2026):</strong> la fibra cortada (<code>cm²</code>) y resina/catalizador (<code>g</code>) devueltos <strong>se registran como merma</strong> sin sumarse a existencias disponibles (ni AZ ni DEV). Flakes y piezas (<code>pza</code>) sí regresan a DEV.
+                 </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">40. Ajuste a la baja de un release, con confirmación</strong>
@@ -1194,6 +1249,9 @@
                  </div>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ordenes-de-compra');">Probar en Órdenes y releases</button>
+                 </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D21 confirmada (28 de diciembre de 2026):</strong> confirma <strong>solo Coordinación</strong> (además de Superadministrador), validando en el servidor que el usuario en sesión sea distinto a quien solicitó.
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
@@ -1248,6 +1306,9 @@
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setReleaseStage('ingresos', ''); HubApp.go('/inventario/ingresos');">Ver pedimento dañado en Ingresos</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
                  </div>
+                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
+                   <strong>Duda D22 confirmada (28 de diciembre de 2026):</strong> botón para editar el pedimento en <em>Ingresos</em>, permitido únicamente a <strong>Coordinación y Finanzas</strong> (más Superadministrador), validando 15 dígitos en texto sin <code>E+</code> y guardando bitácora del cambio.
+                 </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
                  <strong style="color:#1e3a8a;">44. Evitar recortes en pantallas medianas (<code>Movimientos</code> y <code>Listados base</code>) y quitar fila fantasma al cargar</strong>
@@ -1294,6 +1355,7 @@
                <strong>Cambio 46 · Roles y permisos</strong>
                <p>En la barra superior, enciende <strong>Simular roles</strong> y elige un perfil en <strong>Simular usuario</strong>. Apaga el mismo interruptor para volver a la vista habitual. Funciona con <strong>Cambios solicitados</strong> encendido o apagado.</p>
                <p>Usuarios está en <strong>Recursos → Other</strong>. Roles, Permisos y la matriz están en <strong>Recursos → Roles &amp; Permisos</strong> para Superadministrador y Coordinación.</p>
+               <p style="margin-top:6px;padding:6px 8px;border:1px solid #86efac;background:#f0fdf4;border-radius:6px;font-size:0.84rem;color:#14532d;"><strong>D16 y D17 confirmadas (28 dic):</strong> al activar roles se retiran los borrados temporales (cambios 10 y 15); <strong>Operaciones y Coordinación</strong> entran al Panel de surtido para consultar e imprimir comandas, sin escanear.</p>
                <div style="margin:8px 0;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
                  <strong>Revisión en línea (29 de diciembre de 2026) · Estructura publicada, roles apagados:</strong> ya aparece <em>Recursos → Roles &amp; Permisos → Matriz de permisos</em> (<code>/seguridad/accesos</code>) con los 9 perfiles y 45 procesos y <em>Permisos</em> lista 234 permisos ✓. Pendiente crear los 9 roles en <em>Roles</em> (hoy tiene 0) y encender el modo de roles cuando se confirme su activación.
                </div>

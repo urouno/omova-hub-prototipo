@@ -213,14 +213,27 @@ Solicitud del cliente · 23 de diciembre de 2026.
 - **Aviso naranja en Panel de surtido para fibra forjada (`OCF-006` y `OCF-007`):** como se pesan en gramos y no se cortan, el banner muestra `⚖ Pesar X g de OCF-006` (o `OCF-007`) en lugar de `✂ Cortar ... cm²`. Para fibra en rollo (`OCF-001..005`, `008..011`) muestra `✂ Cortar L × A cm → descuenta X cm²`.
 - **Existencias (`/inventario/existencias`):** corregido el texto `cm³` → `cm²` en las 9 fibras en rollo (`OCF-001` a `005`, `008` a `011`), `OCF-006`/`OCF-007` en `GR` (`g`), y asegurada la unidad `GR` (`g`) para Resina UV (`OMUV2` / alias `OMV2`) para que nunca aparezca el número sin sufijo.
 
-# Cambio 36 · Prioridad 2 — Activar `purchase_unit` con factores exactos en Ingresos + regla de Carga inicial
+# Cambio 36 · Prioridad 2 — Activar `purchase_unit` (`m²` y `kg`) en Ingresos + regla de Carga inicial
 
-Solicitud del cliente · 23 de diciembre de 2026.
+Solicitud del cliente · 23 de diciembre de 2026 (**actualizado con D15 el 28 de diciembre de 2026**).
 
-- **Activar `purchase_unit` y `purchase_factor` por número de parte en `/inventario/ingresos`:** el frontend (`toStockQty`) convierte automáticamente de unidad de compra a unidad base de stock (y divide el costo unitario entre el factor a 6 decimales):
-  - `M LINEAL` → `cm²` con factor **`15,000`** (ancho `1.5 m`): `OCF-001`, `OCF-002`, `OCF-003`, `OCF-005`.
-  - `M LINEAL` → `cm²` con factor **`10,000`** (ancho `1.0 m`): `OCF-004`, `OCF-008`, `OCF-009`, `OCF-010`, `OCF-011`.
-  - `KILOS` → `g` con factor **`1,000`**: `OCF-006`, `OCF-007`, `OM1`, `RN1`, `OMUV2` (y alias `OMV2`), `CF1`, `CFUV2`, `CN1`.
+- **Confirmado en D15 (`m²` en todo el proceso, como D13):** dado que los rollos de fibra llegan en **distintos anchos**, no se aplica conversión fija por `M LINEAL` (`× 15,000` / `× 10,000`). Todo el flujo de compras (orden, release, ingreso, costos y carga histórica) permanece en:
+  - **`M2` → `cm²` con factor `10,000`** (sin depender del ancho del rollo): `OCF-001`, `OCF-002`, `OCF-003`, `OCF-004`, `OCF-005`, `OCF-008`, `OCF-009`, `OCF-010`, `OCF-011`.
+  - **`KILOS` → `g` con factor `1,000`**: `OCF-006`, `OCF-007`, `OM1`, `RN1`, `OMUV2` (y alias `OMV2`), `CF1`, `CFUV2`, `CN1`.
 - **Confirmación de Existencias iniciales (`/inventario/carga-inicial`):** **no aplica** conversión `purchase_unit`; siempre recibe cantidades ya en unidad base de inventario (`cm²`, `g`, `pza`) para permitir cargar rollos empezados o botes abiertos sin inflar saldos.
 
+# Dudas confirmadas D15 a D22 · cambios 33, 36, 39, 40, 43 y 46
+
+Confirmadas el **28 de diciembre de 2026**. Ya están precargadas en el prototipo (**ⓘ Ver → Dudas para confirmar antes de publicar**) y reflejadas en su comportamiento y matriz de roles.
+
+| # | Cambio | Duda | Respuesta confirmada | Notas / detalle operativo |
+|---|---|---|---|---|
+| D15 | 36 | La fibra en rollo, ¿se compra y se captura en m² o en metros lineales? | **a) En m² en todo el proceso (como D13)** | Los rollos de fibra llegan en distintos anchos, por lo que un factor fijo por metro lineal descuadraría existencias y costos. Orden, release e ingreso siguen en `m²` (`× 10,000`); fibra forjada y resinas siguen en `kg` (`× 1,000`); Carga inicial sigue en unidad base (`cm²`, `g`, `pza`). Se descarta el cambio a `M LINEAL` del cambio 36. |
+| D16 | 46 | Al activar los roles, ¿se retiran los borrados temporales de los cambios 10 y 15? | **a) Sí, retirarlos al activar los roles (la limpieza se termina antes)** | Se termina la limpieza de pruebas antes de activar roles; al activarlos, el borrado de movimientos del kardex, traslados y ventas con salida queda bloqueado para todos los perfiles, incluido Superadministrador. |
+| D17 | 46 | ¿Operaciones y Coordinación deben entrar al Panel de surtido? | **a) Sí: consultar e imprimir, sin escanear** | Operaciones y Coordinación pueden abrir el Panel de surtido para consultar pendientes/urgencias e imprimir o reimprimir comandas, pero sin permiso para escanear ni confirmar surtido (se mantiene segregación de funciones). |
+| D18 | 33 | Si una venta se surtió con piezas de menos o de más, ¿cómo se destraba? | **a) Siempre se vuelve a surtir; nadie autoriza la diferencia** | No abrir excepciones de cantidad. Si hay una diferencia real, la venta se cancela o reporta sin stock, se reactiva en *Carga de ventas* (editando su receta puntual si aplica) y se vuelve a surtir para que coincida 100 % con lo escaneado. |
+| D19 | 33 | Si se reactiva una venta y su receta cambió en Omova Hub, ¿con cuál se surte? | **a) Con la receta original, avisando que cambió** | Congelar la receta (*snapshot*) desde que se carga la venta y conservarla al surtir o reactivar (protege ediciones manuales puntuales). Si cambió en Omova Hub, mostrar el aviso para que Operaciones decida si la edita manualmente antes de mandarla a surtir. |
+| D20 | 39 | La fibra ya cortada y la resina ya usada, ¿se pueden devolver al inventario? | **b) Se registran como merma** | En devoluciones, la fibra cortada (`cm²`) y la resina/catalizador (`g`) se registran como **merma** (en kardex/bitácora) **sin sumarlos a existencias disponibles** (ni en `AZ` ni en `DEV`). Los flakes (`PZA`) y piezas automotrices sí pueden regresar a `DEV` confirmando cuáles vuelven. |
+| D21 | 40 | ¿Quién confirma el ajuste a la baja de un release? | **a) Solo Coordinación** | Planeación solicita el ajuste a la baja y únicamente **Coordinación** (además de Superadministrador) puede confirmarlo o rechazarlo, validando en el servidor que el usuario en sesión que confirma sea distinto al que solicitó. |
+| D22 | 43 | ¿Dónde se corrige un pedimento dañado (`E+14`) y quién puede hacerlo? | **a) Con un botón para editar el pedimento en Ingresos** | Habilitar edición del pedimento en *Ingresos* únicamente para **Coordinación** y **Finanzas** (además de Superadministrador), validando 15 dígitos completos como texto sin notación científica (`E+`) y guardando registro en bitácora del valor anterior y nuevo. |
 

@@ -1044,7 +1044,7 @@
     ];
 
     const seeded = {
-      seq: { oc: 2, op: 2, rel: 4, ent: 5, tr: 3, mov: 7, imp: 3, sale: 120 },
+      seq: { oc: 2, op: 2, rel: 4, ent: 5, tr: 3, mov: 7, imp: 3, sale: 120, adj: 1 },
       fiscalEntities,
       suppliers,
       warehouses,
@@ -1054,6 +1054,7 @@
       releases,
       entries,
       transfers,
+      stockAdjustments: [],
       movements,
       recipes,
       hubImports,
@@ -1942,6 +1943,33 @@
       }
     }
 
+    // Cambio #47: solicitud de ejemplo de ajuste a la baja de existencia (pendiente de confirmar por Coordinación / BIZOP)
+    if (!Array.isArray(ops.stockAdjustments)) ops.stockAdjustments = [];
+    if (!ops.seq) ops.seq = {};
+    if (!ops.seq.adj) ops.seq.adj = ops.stockAdjustments.length;
+    if (ops.stockAdjustments.length === 0) {
+      const sampleEntry = (ops.entries || []).find((e) => e.status !== 'CANCELADA' && num(e.stock && e.stock.AZ) >= 5);
+      if (sampleEntry) {
+        ops.seq.adj = Math.max(1, num(ops.seq.adj));
+        ops.stockAdjustments.push({
+          id: 1,
+          code: `AJ-${pad(1, 4)}`,
+          status: 'PENDIENTE',
+          np: sampleEntry.np,
+          owner: sampleEntry.owner || owner,
+          warehouse: 'AZ',
+          entryNumber: 'PEPS',
+          qty: 2,
+          reason: 'Diferencia en conteo físico semanal',
+          requestedBy: 'Almacén',
+          requestedAt: `${tToday} 09:30`,
+          resolvedBy: '',
+          resolvedAt: '',
+          allocations: []
+        });
+      }
+    }
+
     // 8 recetas reales de Fibra y Resina (OCF) del documento de especificación
     ops.recipes = Array.isArray(ops.recipes) ? ops.recipes : [];
     let nextRecId = Math.max(100, ...ops.recipes.map((r) => Number(r.id) || 0)) + 1;
@@ -2793,6 +2821,7 @@
         const parsed = JSON.parse(saved);
         if (parsed && parsed.seq && parsed.parts) {
           if (!Array.isArray(parsed.exceptions)) parsed.exceptions = buildDefaultExceptions();
+          if (!Array.isArray(parsed.stockAdjustments)) parsed.stockAdjustments = [];
           return ensureDemoScenarios(parsed);
         }
       }
@@ -2959,6 +2988,7 @@
       releases: ops.releases,
       entries: ops.entries,
       transfers: ops.transfers,
+      stockAdjustments: ops.stockAdjustments || [],
       movimientos: ops.movements,
       recetas: ops.recipes,
       componentes,
@@ -4524,6 +4554,139 @@
       }
       r.adjustments = [...(r.adjustments || []), { ...adj, status: approve ? 'CONFIRMADO' : 'RECHAZADO', resolvedBy: by, resolvedAt: nowIsoFull().slice(0, 16) }];
       delete r.pendingAdjust;
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    // Cambio #47: ajuste a la baja de existencias por diferencia (solicitud → confirmación de Coordinación / BIZOP; nunca hacia arriba)
+    requestStockAdjust({ np, owner, warehouse, entryNumber, qty, reason, by }) {
+      const code = String(np || '').trim();
+      const wh = String(warehouse || 'AZ').trim().toUpperCase();
+      const own = String(owner || '').trim();
+      const entTarget = String(entryNumber || 'PEPS').trim();
+      const q = num(qty);
+      const cleanReason = String(reason || '').trim();
+      const cleanBy = String(by || '').trim();
+      if (!code) return { ok: false, error: 'Selecciona un número de parte.' };
+      if (!['AZ', 'FULL', 'DEV'].includes(wh)) return { ok: false, error: 'Selecciona un almacén válido (AZ, FULL o DEV).' };
+      if (!Number.isFinite(q) || q <= 0) return { ok: false, error: 'El ajuste es solo a la baja: indica una cantidad mayor a 0 a descontar (para subir existencias se usa release).' };
+      if (!cleanReason) return { ok: false, error: 'Indica el motivo del ajuste (ej. Conteo físico, Merma, Pieza dañada).' };
+      if (!cleanBy) return { ok: false, error: 'Indica el nombre de quien solicita el ajuste.' };
+
+      if (!Array.isArray(state.ops.stockAdjustments)) state.ops.stockAdjustments = [];
+      const activeEntries = (state.ops.entries || []).filter((e) =>
+        e.status !== 'CANCELADA' && e.np === code && (!own || e.owner === own)
+      );
+      let available = 0;
+      let resolvedOwner = own;
+      if (entTarget && entTarget !== 'PEPS') {
+        const specific = activeEntries.find((e) => e.entryNumber === entTarget);
+        if (!specific) return { ok: false, error: `No se encontró la entrada ${entTarget} para ${code}.` };
+        available = num(specific.stock && specific.stock[wh]);
+        resolvedOwner = specific.owner || resolvedOwner;
+      } else {
+        available = activeEntries.reduce((acc, e) => acc + num(e.stock && e.stock[wh]), 0);
+        if (!resolvedOwner && activeEntries[0]) resolvedOwner = activeEntries[0].owner;
+      }
+      const pendingReserved = state.ops.stockAdjustments
+        .filter((a) => a.status === 'PENDIENTE' && a.np === code && a.warehouse === wh && (!resolvedOwner || a.owner === resolvedOwner) && (entTarget === 'PEPS' || a.entryNumber === 'PEPS' || a.entryNumber === entTarget))
+        .reduce((acc, a) => acc + num(a.qty), 0);
+      const maxAllowed = Math.max(0, available - pendingReserved);
+      if (q > maxAllowed) {
+        return { ok: false, error: `Solo hay ${maxAllowed.toLocaleString('es-MX')} disponible para ajustar en ${wh}${pendingReserved ? ` (${pendingReserved.toLocaleString('es-MX')} ya en otro ajuste por confirmar)` : ''}.` };
+      }
+
+      state.ops.seq.adj = num(state.ops.seq.adj) + 1;
+      const adjId = Math.max(1, ...state.ops.stockAdjustments.map((x) => num(x.id))) + 1;
+      state.ops.stockAdjustments.unshift({
+        id: adjId,
+        code: `AJ-${pad(state.ops.seq.adj, 4)}`,
+        status: 'PENDIENTE',
+        np: code,
+        owner: resolvedOwner || ((state.ops.fiscalEntities[0] && state.ops.fiscalEntities[0].rfc) || 'MOVO9710209P9'),
+        warehouse: wh,
+        entryNumber: entTarget || 'PEPS',
+        qty: q,
+        reason: cleanReason,
+        requestedBy: cleanBy,
+        requestedAt: nowIsoFull().slice(0, 16),
+        resolvedBy: '',
+        resolvedAt: '',
+        allocations: []
+      });
+      saveOps();
+      notify();
+      return { ok: true };
+    },
+    resolveStockAdjust(adjustId, { approve, by }) {
+      const list = Array.isArray(state.ops.stockAdjustments) ? state.ops.stockAdjustments : [];
+      const adj = list.find((x) => x.id === adjustId);
+      if (!adj || adj.status !== 'PENDIENTE') return { ok: false, error: 'No hay un ajuste pendiente por confirmar.' };
+      const cleanBy = String(by || '').trim();
+      if (!cleanBy) return { ok: false, error: 'Indica el nombre de quien confirma o rechaza (Coordinación / BIZOP).' };
+      if (approve && cleanBy.toLowerCase() === String(adj.requestedBy || '').trim().toLowerCase()) {
+        return { ok: false, error: 'Debe confirmar una persona distinta a quien solicitó (Coordinación / BIZOP).' };
+      }
+
+      if (approve) {
+        const wh = adj.warehouse;
+        if (adj.entryNumber && adj.entryNumber !== 'PEPS') {
+          const e = (state.ops.entries || []).find((x) => x.status !== 'CANCELADA' && x.entryNumber === adj.entryNumber && x.np === adj.np);
+          const avail = e ? num(e.stock && e.stock[wh]) : 0;
+          if (!e || avail < adj.qty) {
+            return { ok: false, error: `La entrada ${adj.entryNumber} ya solo tiene ${avail} en ${wh}. Rechaza este ajuste y solicita uno nuevo.` };
+          }
+          e.stock[wh] = avail - adj.qty;
+          addMovement({
+            type: 'AJUSTE',
+            np: adj.np,
+            entryNumber: e.entryNumber,
+            owner: e.owner || adj.owner,
+            wh,
+            qty: -adj.qty,
+            balanceBefore: avail,
+            balanceAfter: e.stock[wh],
+            origin: adj.code,
+            condition: e.condition || 'Nuevo',
+            supplier: e.supplier || '—',
+            user: cleanBy,
+            reason: `Ajuste a la baja (solicitó ${adj.requestedBy} · confirmó BIZOP ${cleanBy}): ${adj.reason}`
+          });
+          adj.allocations = [{ entryNumber: e.entryNumber, qty: adj.qty }];
+        } else {
+          const availTotal = (state.ops.entries || [])
+            .filter((e) => e.status !== 'CANCELADA' && e.np === adj.np && (!adj.owner || e.owner === adj.owner))
+            .reduce((acc, e) => acc + num(e.stock && e.stock[wh]), 0);
+          if (availTotal < adj.qty) {
+            return { ok: false, error: `Existencia insuficiente en ${wh} (disponible ${availTotal}). Rechaza este ajuste y solicita uno nuevo.` };
+          }
+          const fifo = consumeFifo(adj.np, adj.owner, wh, adj.qty);
+          if (!fifo.ok) {
+            return { ok: false, error: `No se pudo descontar la existencia completa en ${wh}.` };
+          }
+          fifo.allocations.forEach((al) => {
+            addMovement({
+              type: 'AJUSTE',
+              np: adj.np,
+              entryNumber: al.entryNumber,
+              owner: adj.owner,
+              wh,
+              qty: -al.qty,
+              balanceBefore: al.balanceAfter + al.qty,
+              balanceAfter: al.balanceAfter,
+              origin: adj.code,
+              supplier: al.supplier || '—',
+              user: cleanBy,
+              reason: `Ajuste a la baja (solicitó ${adj.requestedBy} · confirmó BIZOP ${cleanBy}): ${adj.reason}`
+            });
+          });
+          adj.allocations = fifo.allocations.map((al) => ({ entryNumber: al.entryNumber, qty: al.qty }));
+        }
+      }
+
+      adj.status = approve ? 'CONFIRMADO' : 'RECHAZADO';
+      adj.resolvedBy = cleanBy;
+      adj.resolvedAt = nowIsoFull().slice(0, 16);
       saveOps();
       notify();
       return { ok: true };

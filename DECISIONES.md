@@ -237,3 +237,13 @@ Confirmadas el **28 de diciembre de 2026**. Ya están precargadas en el prototip
 | D21 | 40 | ¿Quién confirma el ajuste a la baja de un release? | **a) Solo Coordinación** | Planeación solicita el ajuste a la baja y únicamente **Coordinación** (además de Superadministrador) puede confirmarlo o rechazarlo, validando en el servidor que el usuario en sesión que confirma sea distinto al que solicitó. |
 | D22 | 43 | ¿Dónde se corrige un pedimento dañado (`E+14`) y quién puede hacerlo? | **a) Con un botón para editar el pedimento en Ingresos** | Habilitar edición del pedimento en *Ingresos* únicamente para **Coordinación** y **Finanzas** (además de Superadministrador), validando 15 dígitos completos como texto sin notación científica (`E+`) y guardando registro en bitácora del valor anterior y nuevo. |
 
+---
+
+# Cambio 47 · Ajuste a la baja de existencias por diferencia (29 de diciembre de 2026)
+
+Reglas confirmadas por Arturo el **29 de diciembre de 2026**:
+
+1. **Solo hacia abajo:** el ajuste de existencias únicamente descuenta faltantes por diferencia (conteo físico, pieza dañada o merma). **No existe ajuste hacia arriba**; cualquier entrada de inventario hacia arriba se realiza por orden de compra y release.
+2. **Confirmación de Coordinación (BIZOP):** la solicitud queda en estado *Ajuste por confirmar* sin alterar existencias hasta que otra persona con perfil **Coordinación (BIZOP)** (o Superadministrador, validando que sea distinta a quien solicitó) la confirme o rechace.
+3. **Trazabilidad en Kardex:** al confirmarse descuenta por **PEPS** (o de la entrada seleccionada) en el almacén indicado (`AZ`, `FULL` o `DEV`) y registra movimiento tipo `AJUSTE` (−) en *Movimientos* con motivo, quién solicitó y quién confirmó.
+

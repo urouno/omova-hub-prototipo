@@ -10,7 +10,8 @@
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/80fba7b7-7829-45ab-b092-bd3eb09d3902/vendor/nova/app.css?id=64677f827b92240de3a7">
   <link rel="stylesheet" href="css/hub-real.css?v=20261228-04">
   <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261229-01">
-  <link rel="stylesheet" href="css/roles.css?v=20261228-07">
+  <link rel="stylesheet" href="v2/css/finanzas-v2.css?v=20261229-04">
+  <link rel="stylesheet" href="css/roles.css?v=20261229-04">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -149,7 +150,7 @@
               <ul>
                 <li><a href="#/resources/permissions" data-route="/resources/permissions" class="no-underline text-white dim">Permisos</a></li>
                 <li><a href="#/resources/roles" data-route="/resources/roles" class="no-underline text-white dim">Roles</a></li>
-                <li id="roles-matrix-nav" hidden><a href="#/seguridad/accesos" data-route="/seguridad/accesos" class="no-underline text-white dim">Matriz de permisos</a></li>
+                <li id="roles-matrix-nav"><a href="#/seguridad/accesos" data-route="/seguridad/accesos" class="no-underline text-white dim">Matriz de permisos</a></li>
               </ul>
             </details>
 
@@ -212,6 +213,21 @@
             </nav>
           </details>
 
+          <!-- 6b. Finanzas y Compras (Capa 3 · visible únicamente al activar Capa 3) -->
+          <details id="v2-finance-nav" open="open" class="finance-navigation" hidden>
+            <summary>
+              <span>Finanzas</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true" class="finance-navigation-chevron"><path d="M5.5 7.5 10 12l4.5-4.5"></path></svg>
+            </summary>
+            <nav aria-label="Finanzas" class="finance-navigation-links">
+              <a href="#/finanzas/resumen" data-route="/finanzas/resumen" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Resumen financiero</a>
+              <a href="#/finanzas/ordenes-de-pago" data-route="/finanzas/ordenes-de-pago" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Órdenes de pago y gastos</a>
+              <a href="#/finanzas/cuentas-por-pagar" data-route="/finanzas/cuentas-por-pagar" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Cuentas por pagar</a>
+              <a href="#/finanzas/precios" data-route="/finanzas/precios" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Precios y comparador</a>
+              <a href="#/finanzas/facturacion" data-route="/finanzas/facturacion" class="finance-navigation-link"><span class="finance-navigation-dot"></span>Facturación y concil.<span class="finance-navigation-tag">2C</span></a>
+            </nav>
+          </details>
+
           <!-- 7. Carrito de Compra (referencia) -->
           <h3 class="cursor-pointer flex items-center font-normal dim text-white mb-6 text-base no-underline" data-route="/ref/shopping-cart" onclick="HubApp.go('/ref/shopping-cart')">
             <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/Recurso%2014%402x.png?alt=media&amp;token=472832ab-ed58-4bb5-833e-5d25ed01d0c1" alt="OMOVA" style="margin-right: 10px; max-height: 20px; max-width: 20px;">
@@ -238,7 +254,7 @@
       <div class="content flex-1 flex flex-col min-w-0">
         <!-- TOPBAR 1:1 CON PRODUCCIÓN -->
         <div class="hub-prototype-topbar flex items-center relative shadow h-header bg-white z-20 px-view">
-          <a href="#/dashboards/main" class="no-underline dim font-bold text-90 mr-6" onclick="HubApp.go('/dashboards/main'); return false;">OMOVA</a>
+          <a href="#/dashboards/main" class="no-underline dim font-bold text-90 mr-3" onclick="HubApp.go('/dashboards/main'); return false;">OMOVA</a>
 
           <div class="relative z-50 w-full max-w-xs" dusk="global-search-component">
             <div class="relative">
@@ -253,34 +269,37 @@
           </div>
 
           <div class="hub-prototype-toggles ml-auto flex items-center">
-            <div class="hub-req-bar" title="Activa o desactiva los cambios propuestos para el desarrollador">
-              <label class="hub-req-switch">
-                <input type="checkbox" id="req-changes-toggle" checked onchange="HubApp.toggleRequestedChanges(this.checked)">
-                <span class="hub-req-slider"></span>
-                <span class="hub-req-label">Cambios solicitados</span>
+            <div class="hub-layers-bar" role="group" aria-label="Capas de cambios pendientes (acumulativas)">
+              <label class="hub-layer-switch layer-1" title="Capa 1: ajustes menores pendientes (ajuste de existencias y correcciones). Apagar muestra el HUB en línea idéntico (v3.32.0).">
+                <input type="checkbox" role="switch" id="layer-1-toggle" checked aria-label="Capa 1 Ajustes" onchange="HubApp.toggleLayer(1, this.checked)">
+                <span class="hub-layer-slider"></span>
+                <span class="hub-layer-label">Capa 1 · Ajustes</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (54)</button>
-            </div>
-            <div class="hub-req-bar hub-roles-switch">
-              <label class="hub-req-switch">
-                <input type="checkbox" role="switch" id="roles-visibility-toggle" aria-label="Simular roles" onchange="HubRoles.setEnabled(this.checked)">
-                <span class="hub-req-slider"></span>
-                <span class="hub-req-label">Simular roles <small id="roles-visibility-status" aria-hidden="true">Apagada</small></span>
+              <span class="hub-layer-sep" id="layer-sep-12" aria-hidden="true">›</span>
+              <label class="hub-layer-switch layer-2" title="Capa 2: Roles y permisos (activa Capa 1 + Capa 2).">
+                <input type="checkbox" role="switch" id="layer-2-toggle" aria-label="Capa 2 Roles" onchange="HubApp.toggleLayer(2, this.checked)">
+                <span class="hub-layer-slider"></span>
+                <span class="hub-layer-label">Capa 2 · Roles</span>
               </label>
-              <a id="roles-guide-link" class="hub-req-info-btn no-underline" href="#/seguridad/accesos" aria-label="Guía de la simulación de roles" title="Guía de la simulación de roles">ⓘ</a>
+              <span class="hub-layer-sep" id="layer-sep-23" aria-hidden="true">›</span>
+              <label class="hub-layer-switch layer-3" title="Capa 3: Compras y Finanzas (activa Capa 1 + Capa 2 + Capa 3).">
+                <input type="checkbox" role="switch" id="layer-3-toggle" aria-label="Capa 3 Compras" onchange="HubApp.toggleLayer(3, this.checked)">
+                <span class="hub-layer-slider"></span>
+                <span class="hub-layer-label">Capa 3 · Compras</span>
+              </label>
+              <button type="button" id="layers-info-btn" class="hub-req-info-btn" title="Ver lista de cambios pendientes por capa" onclick="HubApp.openChangesSummary()">ⓘ (29)</button>
             </div>
             <span class="text-gray-500 roles-legacy-level">Sin nivel</span>
             <label id="roles-profile" class="hub-roles-profile" hidden>
-              <span>Simular usuario</span>
-              <select id="roles-user-select" onchange="HubRoles.selectUser(this.value)"></select>
+              <select id="roles-user-select" aria-label="Simular usuario" title="Simular usuario (Capa 2 y Capa 3)" onchange="HubRoles.selectUser(this.value)"></select>
             </label>
           </div>
 
-          <a id="roles-cart" href="#/ref/shopping-cart" class="ml-4" onclick="HubApp.go('/ref/shopping-cart'); return false;">
-            <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/CARRITO.png?alt=media&amp;token=ee945eec-79fd-46dd-b457-1439cc744a40" alt="OMOVA" style="margin: 15px; max-height: 25px; max-width: 25px;">
+          <a id="roles-cart" href="#/ref/shopping-cart" class="ml-2" onclick="HubApp.go('/ref/shopping-cart'); return false;">
+            <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/CARRITO.png?alt=media&amp;token=ee945eec-79fd-46dd-b457-1439cc744a40" alt="OMOVA" style="margin: 0 4px; max-height: 22px; max-width: 22px;">
           </a>
 
-          <div class="v-popover ml-4 h-9 flex items-center dropdown-right relative">
+          <div class="v-popover ml-2 h-9 flex items-center dropdown-right relative">
             <div class="trigger" style="display: inline-block;">
               <button type="button" id="god-user-btn" aria-label="Menú de usuario" class="rounded active:outline-none active:shadow-outline focus:outline-none focus:shadow-outline" onclick="HubApp.toggleUserMenu(event)">
                 <div class="dropdown-trigger h-dropdown-trigger flex items-center cursor-pointer select-none h-9">
@@ -299,7 +318,7 @@
                 <span>Google Sheets (Base)</span>
                 <span id="sheets-menu-badge" class="nova-resource-badge">Local</span>
               </button>
-              <button id="roles-reset-menu" type="button" onclick="HubApp.closeUserMenu(); HubDB.resetDemoData(); HubApp.render();">Restablecer datos de prueba</button>
+              <button id="roles-reset-menu" type="button" onclick="HubApp.closeUserMenu(); if (window.FinStore) FinStore.resetAll(); HubDB.resetDemoData(); HubApp.render();">Restablecer datos de prueba</button>
             </div>
           </div>
         </div>
@@ -318,15 +337,56 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261229-03"></script>
+  <script src="js/sheets-db.js?v=20261229-04"></script>
   <script src="js/part-picker.js?v=20261228-04"></script>
-  <script src="js/views-hub.js?v=20261229-03"></script>
-  <script src="js/views-inventario.js?v=20261229-03"></script>
-  <script src="js/views-ventas.js?v=20261229-03"></script>
-  <script src="js/views.js?v=20261228-04"></script>
-  <script src="js/roles.js?v=20261229-03"></script>
+  <script src="js/views-hub.js?v=20261229-04"></script>
+  <script src="js/views-inventario.js?v=20261229-04"></script>
+  <script src="js/views-ventas.js?v=20261229-04"></script>
+  <script src="v2/js/terminologia.js?v=20261229-04"></script>
+  <script src="v2/js/flujo-ordenes.js?v=20261229-04"></script>
+  <script src="v2/js/finanzas-store.js?v=20261229-04"></script>
+  <script src="v2/js/views-inventario-v2.js?v=20261229-04"></script>
+  <script src="v2/js/views-finanzas.js?v=20261229-04"></script>
+  <script src="js/views.js?v=20261229-04"></script>
+  <script src="js/roles.js?v=20261229-04"></script>
+  <script src="js/layers-guide.js?v=20261229-04"></script>
   <script>
     (function () {
+      const LAYER_STORAGE_KEY = 'omova-hub-layer-level-v1';
+
+      function loadInitialLayerLevel() {
+        try {
+          const saved = localStorage.getItem(LAYER_STORAGE_KEY);
+          if (saved !== null) {
+            const n = Number(saved);
+            if (n >= 0 && n <= 3) return n;
+          }
+        } catch (e) {}
+        return HubDB.state.requestedChangesEnabled ? (HubRoles.isEnabled() ? 2 : 1) : 0;
+      }
+
+      let layerLevel = loadInitialLayerLevel();
+
+      function syncLayerTogglesUi() {
+        const t1 = document.getElementById('layer-1-toggle');
+        const t2 = document.getElementById('layer-2-toggle');
+        const t3 = document.getElementById('layer-3-toggle');
+        if (t1) { t1.checked = layerLevel >= 1; t1.setAttribute('aria-checked', String(layerLevel >= 1)); }
+        if (t2) { t2.checked = layerLevel >= 2; t2.setAttribute('aria-checked', String(layerLevel >= 2)); }
+        if (t3) { t3.checked = layerLevel >= 3; t3.setAttribute('aria-checked', String(layerLevel >= 3)); }
+        const sep12 = document.getElementById('layer-sep-12');
+        const sep23 = document.getElementById('layer-sep-23');
+        if (sep12) sep12.classList.toggle('is-active', layerLevel >= 2);
+        if (sep23) sep23.classList.toggle('is-active', layerLevel >= 3);
+        const btn = document.getElementById('layers-info-btn');
+        if (btn && window.HubLayersGuide) {
+          btn.textContent = `ⓘ (${HubLayersGuide.totalPendingCount()})`;
+        }
+        document.body.classList.toggle('hub-pending', layerLevel >= 1);
+        document.body.classList.toggle('hub-roles-active', layerLevel >= 2);
+        document.body.classList.toggle('hub-compras-active', layerLevel >= 3);
+      }
+
       function currentRoute() {
         const hash = window.location.hash.replace(/^#/, '');
         if (hash.startsWith('/')) return hash;
@@ -338,12 +398,15 @@
         document.querySelectorAll('[data-route]').forEach((el) => {
           const target = el.getAttribute('data-route');
           const isMatch = baseRoute === target || (target !== '/ventas' && target !== '/dashboards/main' && baseRoute.startsWith(target + '/'));
-          el.classList.toggle('is-active', isMatch && (el.classList.contains('inventory-navigation-link') || el.classList.contains('sales-navigation-link')));
-          el.classList.toggle('router-link-active', isMatch && (el.tagName === 'A' && !!el.closest('.nova-resource-group') || el.tagName === 'H3'));
+          el.classList.toggle(
+            'is-active',
+            isMatch && (el.classList.contains('inventory-navigation-link') || el.classList.contains('sales-navigation-link') || el.classList.contains('finance-navigation-link'))
+          );
+          el.classList.toggle('router-link-active', isMatch && ((el.tagName === 'A' && !!el.closest('.nova-resource-group')) || el.tagName === 'H3'));
           el.classList.toggle('router-link-exact-active', isMatch && el.tagName === 'H3');
           if (isMatch) {
             const parentDetails = el.closest('details');
-            if (parentDetails) parentDetails.open = true;
+            if (parentDetails && !parentDetails.hidden) parentDetails.open = true;
           }
         });
       }
@@ -385,6 +448,17 @@
         orders.filter((o) => (o.oc + ' ' + (o.op || '') + ' ' + (o.supplier || '')).toLowerCase().includes(q)).slice(0, 3).forEach((o) => {
           hits.push({ type: 'Orden de compra', label: `${o.oc} · ${o.supplier || ''}`, route: '/inventario/ordenes-de-compra' });
         });
+        if (layerLevel >= 3 && window.FinStore) {
+          const unified = FinStore.getUnifiedOrders(HubDB.state) || [];
+          unified.filter((o) => (String(o.folio || '') + ' ' + String(o.supplier || '') + ' ' + String(o.concept || '')).toLowerCase().includes(q)).slice(0, 4).forEach((o) => {
+            const isExp = o.kind === 'EXP' || o.type === 'IND' || o.type === 'EXT' || o.type === 'ODP';
+            hits.push({
+              type: isExp ? 'Orden de pago / gasto' : 'Orden de compra (Capa 3)',
+              label: `${o.folio} · ${o.supplier || o.concept || ''}`,
+              route: isExp ? '/finanzas/ordenes-de-pago' : '/inventario/ordenes-de-compra'
+            });
+          });
+        }
 
         const visibleHits = hits.filter((hit) => HubRoles.canVisit(hit.route));
         window.__hubGlobalHits = visibleHits;
@@ -398,9 +472,66 @@
         dd.style.display = 'block';
       }
 
-      HubRoles.install();
+      // Compatibilidad con módulos v2 (Capa 3 · Compras y Finanzas)
+      window.HubGuideV2 = {
+        isEnabled() {
+          return layerLevel >= 3;
+        }
+      };
 
       const HubApp = {
+        getLayerLevel() {
+          return layerLevel;
+        },
+        toggleLayer(layerNum, checked) {
+          let next = layerLevel;
+          if (layerNum === 1) {
+            next = checked ? Math.max(layerLevel, 1) : 0;
+          } else if (layerNum === 2) {
+            next = checked ? Math.max(layerLevel, 2) : Math.min(layerLevel, 1);
+          } else if (layerNum === 3) {
+            next = checked ? 3 : Math.min(layerLevel, 2);
+          }
+          HubApp.setLayerLevel(next);
+        },
+        setLayerLevel(level) {
+          const next = Math.max(0, Math.min(3, Number(level) || 0));
+          const prev = layerLevel;
+          layerLevel = next;
+          try { localStorage.setItem(LAYER_STORAGE_KEY, String(next)); } catch (e) {}
+
+          const l1 = next >= 1;
+          const l2 = next >= 2;
+          const l3 = next >= 3;
+
+          if (HubDB.state.requestedChangesEnabled !== l1) {
+            HubDB.actions.setRequestedChanges(l1);
+            if (window.HubViewsVentas && HubViewsVentas.syncModeDefaults) {
+              HubViewsVentas.syncModeDefaults(l1);
+            }
+          }
+          HubRoles.setEnabled(l2, { silent: true });
+          syncLayerTogglesUi();
+
+          const route = currentRoute().split('?')[0];
+          if (!l3 && route.startsWith('/finanzas/')) {
+            HubApp.go('/inventario/ordenes-de-compra');
+            return;
+          }
+          if (prev >= 2 && !l2 && /^\/resources\/(users|roles|permissions)\//.test(route)) {
+            const m = route.match(/^\/resources\/(users|roles|permissions)/);
+            HubApp.go(m ? m[0] : '/dashboards/main');
+            return;
+          }
+          if (l2 && !HubRoles.canVisit(route)) {
+            HubApp.go('/dashboards/main');
+            return;
+          }
+          HubApp.render();
+        },
+        toggleRequestedChanges(enabled) {
+          HubApp.toggleLayer(1, !!enabled);
+        },
         go(route) {
           if (window.location.hash === '#' + route) {
             HubApp.render();
@@ -415,11 +546,10 @@
           const selEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
 
           const route = currentRoute();
-          updateNavHighlight(route);
-          const reqToggle = document.getElementById('req-changes-toggle');
-          if (reqToggle) reqToggle.checked = !!HubDB.state.requestedChangesEnabled;
+          syncLayerTogglesUi();
           HubRoles.refreshShell();
-          document.body.classList.toggle('hub-pending', !!HubDB.state.requestedChangesEnabled);
+          updateNavHighlight(route);
+
           const container = document.getElementById('hub-view-container');
           if (!HubRoles.render(route.split('?')[0], container)) {
             HubViews.render(route, HubDB.state, container);
@@ -439,1033 +569,8 @@
         reloadSheets() {
           HubDB.sync();
         },
-        toggleRequestedChanges(enabled) {
-          HubDB.actions.setRequestedChanges(!!enabled);
-          if (window.HubViewsVentas && HubViewsVentas.syncModeDefaults) {
-            HubViewsVentas.syncModeDefaults(!!enabled);
-          }
-        },
-        getChangesDone() {
-          const base = {};
-          for (let i = 1; i <= 30; i += 1) base[String(i)] = true;
-          ['32', '33', '34', '35', '37', '38', '39', '40', '41', '44', '45'].forEach((k) => { base[k] = true; });
-          try {
-            const saved = JSON.parse(localStorage.getItem('omova-hub-changes-done-20261229') || 'null');
-            if (saved && typeof saved === 'object') {
-              Object.keys(saved).forEach((k) => {
-                if (saved[k]) base[k] = true;
-                else delete base[k];
-              });
-            }
-          } catch (e) {}
-          return base;
-        },
-        toggleChangeDone(n, checked) {
-          if (n !== '__init__') {
-            let saved = {};
-            try { saved = JSON.parse(localStorage.getItem('omova-hub-changes-done-20261229') || '{}') || {}; } catch (e) {}
-            saved[String(n)] = !!checked;
-            try { localStorage.setItem('omova-hub-changes-done-20261229', JSON.stringify(saved)); } catch (e) {}
-          }
-          const done = HubApp.getChangesDone();
-          const card = document.querySelector(`[data-change-card="${n}"]`);
-          if (card) {
-            card.classList.toggle('is-done', !!checked);
-          }
-          const total = document.querySelectorAll('[data-change-card]').length;
-          const counter = document.getElementById('hub-changes-done-count');
-          if (counter) counter.textContent = `${Object.keys(done).filter((k) => done[k] && document.querySelector(`[data-change-card="${k}"]`)).length} de ${total} listos`;
-        },
-        toggleAllChanges(expand) {
-          document.querySelectorAll('#hub-modal-root details.hub-change-card').forEach((el) => {
-            el.open = !!expand;
-          });
-        },
-        clientQuestions: [
-          { id: 'D1', change: 16, q: 'La impresión masiva (Imprimir comandas pendientes), ¿debe incluir las ventas cuya comanda ya se imprimió?', ctx: 'Hoy en Omova HUB sí las incluye (sirve para reimprimir) y así se dejó; para imprimir solo las nuevas se usa el filtro <em>Sin imprimir</em>. En este prototipo se saltan.', options: ['Dejarlo así: incluye las ya impresas y uso el filtro Sin imprimir', 'Saltar siempre las ya impresas'] },
-          { id: 'D2', change: 17, q: 'Al dar salida de almacén a una venta Full, ¿se descuentan de FULL las piezas de la receta de esa venta?', ctx: 'Mercado Libre surte la venta y nadie la escanea, así que no hay escaneos que descontar. Se usaría la receta de la venta, incluida la receta editada en esa venta (cambio 2).', options: ['Sí, descontar la receta de la venta', 'No, debe ser de otra forma (explicar en comentario)'] },
-          { id: 'D3', change: 17, q: 'Las ventas Full que ya estén en el Panel de surtido cuando se publique el cambio, ¿qué pasa con ellas?', ctx: 'El cambio aplica a lo que se mande a surtir desde que se publique.', options: ['Se quedan en el Panel y se surten como siempre', 'Moverlas a Ver ventas para validación'] },
-          { id: 'D4', change: 20, q: '¿Con qué criterio se marca la urgencia en el Panel de surtido?', ctx: 'Hoy Omova HUB usa días de calendario: entrega hoy = URGENTE, mañana = PRONTO, después = A TIEMPO (por eso una venta de ayer sale A TIEMPO). El prototipo usa horas: vencida = VENCIDA · URGENTE, faltan 4 h o menos = URGENTE, faltan 24 h o menos = PRONTO. En ambos casos las vencidas quedan primero y cuentan como urgentes.', options: ['Por día de calendario + VENCIDA · URGENTE para las vencidas', 'Por horas, como el prototipo (4 h / 24 h)'] },
-          { id: 'D5', change: 21, q: 'El buscador de Ver ventas, ¿busca solo en el periodo seleccionado (Hoy, Días, Meses, Años) o en todas las fechas?', ctx: 'Buscará por # de venta, publicación, ID Omova o número de parte (SKU).', options: ['Solo en el periodo seleccionado', 'En todas las fechas'] },
-          { id: 'D6', change: 23, q: 'La Carga histórica, ¿debe dejar la existencia disponible de inmediato, igual que una fila de la Hoja 6 de Carga inicial?', ctx: 'Hoy la Carga histórica solo crea un release <em>por recibir</em> y después hay que pasarlo por Recepción e Ingreso. Con el cambio crearía la entrada ya ingresada en el almacén elegido, con su costo y pedimento; la diferencia entre piezas recibidas y disponibles queda como <em>salidas previas</em> (vendidas antes del HUB), igual que en la Hoja 6.', options: ['Sí, igual que una fila de la Hoja 6', 'No, debe seguir pasando por Recepción e Ingreso'] },
-          { id: 'D7', change: 23, q: 'En la Carga histórica, ¿se pueden capturar varias partidas en una misma carga?', ctx: 'Hoy en Omova HUB se pueden agregar varias partidas. El prototipo captura una sola. Con varias, el almacén, el pedimento / folio y la fecha serían de toda la carga, y las piezas recibidas, disponibles y el costo, de cada partida.', options: ['Varias partidas por carga', 'Una sola partida por carga, como el prototipo'] },
-          { id: 'D8', change: 29, q: 'En el Panel de surtido, ¿cómo se surten la fibra (cm³) y la resina / catalizador (g)?', ctx: 'Hoy cada escaneo cuenta 1 unidad, así que una fibra de 2,500 cm³ pediría 2,500 escaneos. El prototipo muestra la instrucción de corte pero no define el escaneo. Los flakes (pza) se escanean como siempre.', options: ['Un escaneo por componente confirma toda su cantidad (ej. 1 escaneo = 2,500 cm³)', 'No se escanean: se confirman con una casilla Cortado / Pesado', 'Otro (explicar en comentario)'] },
-          { id: 'D9', change: 29, q: '¿Las resinas y catalizadores necesitan gramos con decimales (ej. 28.125 g)?', ctx: 'Hoy Omova HUB guarda existencias, entradas, órdenes y traslados en números enteros. Aceptar decimales implica cambiar todo el inventario a decimales (más trabajo y más regresión). Con gramos enteros, 28.125 g se capturaría como 28 g.', options: ['Sí, hasta 3 decimales', 'No, gramos enteros alcanzan'] },
-          { id: 'D10', change: 29, q: 'El Largo y el Alto de la fibra (columnas Año_Inicio y Año_Final), ¿pueden llevar decimales (ej. 25.5 cm)?', ctx: 'Hoy esas columnas guardan años (números enteros). Si siempre son centímetros enteros, no hay que cambiar la base de datos.', options: ['Siempre centímetros enteros', 'Pueden llevar decimales'] },
-          { id: 'D11', change: 29, q: 'Las órdenes, releases y entradas de fibra y resina, ¿se capturan directamente en cm³ y gramos?', ctx: 'Ej. un rollo de 100 × 150 cm se recibiría como 15,000 cm³ de OCF-001, y su costo sería por cm³. Si se compran por rollo o por kilo, habría que convertir al recibir.', options: ['Sí, en cm³ y gramos', 'Se compran por rollo / kilo y hay que convertir'] },
-          { id: 'D12', change: 29, q: '¿Quién da de alta los 21 números de parte OCF?', ctx: 'Se pueden cargar con el XLSX de Números de parte que ya existe (columna UNIDAD = CM3, GR o PZA), o los dejo cargados al publicar el cambio.', options: ['Dejarlos cargados al publicar', 'Los cargamos nosotros con el XLSX'] },
-          { id: 'D13.1', change: 29, q: '¿En qué unidad capturan las órdenes de compra, releases y entradas de fibra y resina?', ctx: 'Fibra en rollo se compra por m², chopped y resinas por kg, y el inventario vive en cm² y g enteros (1 m² = 10,000 cm², 1 kg = 1,000 g).', options: ['a) En m² y kg, como compran; el sistema convierte al registrar la entrada', 'b) Directo en cm² y g; la equivalencia solo como ayuda'] },
-          { id: 'D13.2', change: 29, q: '¿Las cantidades de compra pueden llevar decimales (ej. 2.5 m² o 1.25 kg)?', ctx: 'Hoy órdenes, releases y entradas solo aceptan enteros. Al convertir a cm² y g el inventario sigue en enteros.', options: ['Sí, permitir decimales (hasta 2 o 3)', 'No, solo enteros'] },
-          { id: 'D13.3', change: 29, q: '¿El costo unitario neto (MXN) se captura por m² o kg, o por cm² o g?', ctx: 'Hoy el costo se guarda con 2 decimales y un cm² (~$0.0009) quedaría en $0.00. Por m² o kg, el sistema calcula el costo por cm² o g con más decimales.', options: ['Por m² o kg (y el sistema calcula por cm² o g con 6 decimales)', 'Por cm² o g directamente'] },
-          { id: 'D14.1', change: 29, q: '¿Cuáles son las 7 categorías de Fibra y Resina?', ctx: 'Su archivo de pruebas usa 6: <code>FLAKES</code>, <code>KIT FIBRA</code>, <code>FIBRA</code>, <code>KIT FORRAR</code>, <code>KIT FORRAR + FLAKES</code> y <code>KIT FIBRA + FLAKES</code>. El prototipo definía además <code>RESINA</code> y <code>FIBRA + FLAKES</code>, pero no <code>FLAKES</code>. Hoy las filas <code>FLAKES</code> (ej. FLA10100-10101) no se cargan: se validan como receta de auto y piden modelo y años entre 1950 y 2100.', options: ['FLAKES, KIT FIBRA, FIBRA, RESINA, KIT FORRAR, KIT FORRAR + FLAKES y KIT FIBRA + FLAKES (ya no se usa FIBRA + FLAKES)', 'Otra lista (explicar en comentario)'] },
-          { id: 'D14.2', change: 29, q: 'En una fila FLAKES, ¿qué datos son obligatorios?', ctx: 'En su archivo las filas FLAKES traen Marca_Auto (METÁLICOS o CAMALEÓN), a veces sin Modelo_Auto (color), y Año_Inicio / Año_Final en <code>0000</code> o vacíos.', options: ['Solo Marca_Auto; color opcional y sin Largo × Alto (0000 o vacío = sin medida)', 'Marca_Auto y color obligatorios; sin Largo × Alto', 'Otro (explicar en comentario)'] },
-          { id: 'D14.3', change: 29, q: 'Hay KIT FIBRA que solo llevan resina y catalizador, sin fibra ni Largo × Alto. ¿Así son esos kits?', ctx: 'Ej. <code>KFI10100-10109</code> (<code>OM1, 300</code> / <code>CF1, 150</code>) y <code>KFI10100-10110</code> (<code>OM1, 1500</code>). Hoy marcan error porque piden Largo y Alto. Si son a propósito, se pedirá Largo × Alto solo cuando la receta lleve fibra que se corta; si les falta la fibra, conviene que sigan marcando error.', options: ['Sí, son kits solo de resina: cargarlos sin Largo × Alto', 'No, les falta capturar la fibra: que sigan marcando error'] },
-          { id: 'D14.4', change: 29, q: 'Los flakes CCF-### del archivo, ¿son los mismos que CFF-### de Números de parte?', ctx: 'En Números de parte existen <code>CFF-001</code> a <code>CFF-020</code>, pero el archivo usa casi siempre <code>CCF-###</code> (ej. <code>CCF-004, 1</code>). Hoy en kits sale un aviso y en filas FLAKES un error.', options: ['Sí, son los mismos: corregir CCF-### a CFF-### automáticamente con aviso', 'No, son partes distintas (explicar en comentario)'] },
-          { id: 'D15', change: 36, q: 'La fibra en rollo, ¿se compra y se captura en m² o en metros lineales?', ctx: 'En D13 se confirmó m² (1 m² = 10,000 cm², sin depender del ancho) y así se publicó. El cambio 36 pide metro lineal: × 15,000 en rollos de 1.5 m y × 10,000 en rollos de 1.0 m. Si la orden queda en m² y el ingreso en metros lineales, 20 m² de <code>OCF-001</code> entrarían como 300,000 cm² en vez de 200,000. Sugerencia: la misma unidad en orden, release e ingreso. Si eligen metro lineal, indiquen en el comentario qué hacer con las órdenes ya abiertas en m².', options: ['En m² en todo el proceso (como D13)', 'En metros lineales en todo el proceso (como el cambio 36)'] },
-          { id: 'D16', change: 46, q: 'Al activar los roles, ¿se retiran los borrados temporales de los cambios 10 y 15?', ctx: 'Hoy se pueden eliminar movimientos, traslados y ventas con salida para limpiar pruebas. Con los roles del cambio 46 eso queda bloqueado para todos, incluido el Superadministrador. Sugerencia: terminar la limpieza antes de activar los roles.', options: ['Sí, retirarlos al activar los roles (la limpieza se termina antes)', 'No, el Superadministrador los conserva por ahora'] },
-          { id: 'D17', change: 46, q: '¿Operaciones y Coordinación deben entrar al Panel de surtido?', ctx: 'En la matriz propuesta pueden mandar ventas a surtir, pero no abrir el Panel ni imprimir comandas; solo entran Almacén Surtido, Almacén Recepción y Superadministrador. Sugerencia: consulta e impresión, sin escanear.', options: ['Sí: consultar e imprimir, sin escanear', 'Sí: consultar, imprimir y escanear', 'No, dejarlo como está en la matriz'] },
-          { id: 'D18', change: 33, q: 'Si una venta se surtió con piezas de menos o de más, ¿cómo se destraba?', ctx: 'El cambio 33 bloquea su salida “salvo excepción autorizada”, pero las excepciones de hoy solo cubren piezas equivalentes, no cantidades. Ej. se pedían 5 y se surtieron 4. Hoy la única vía es cancelarla o reportarla sin stock, reactivarla y volver a surtir.', options: ['Siempre se vuelve a surtir; nadie autoriza la diferencia', 'Alguien puede autorizarla con motivo (indicar quién en comentario)'] },
-          { id: 'D19', change: 33, q: 'Si se reactiva una venta y su receta cambió en Omova Hub, ¿con cuál se surte?', ctx: 'El cambio 33 dice congelar la receta “al cargar o confirmar el surtido”, sin definir cuál de los dos momentos. El prototipo conserva la receta con la que se cargó la venta. Sugerencia: conservarla y avisar que cambió.', options: ['Con la receta original, avisando que cambió', 'Con la receta vigente al reactivar'] },
-          { id: 'D20', change: 39, q: 'La fibra ya cortada y la resina ya usada, ¿se pueden devolver al inventario?', ctx: 'Hoy la devolución regresaría a DEV los cm² o gramos como material disponible, aunque sea una pieza ya cortada. Sugerencia: no regresarlos como existencia.', options: ['No regresan al inventario', 'Se registran como merma', 'Sí, regresan a DEV como cualquier pieza'] },
-          { id: 'D21', change: 40, q: '¿Quién confirma el ajuste a la baja de un release?', ctx: 'Debe confirmarlo otra persona, pero el prototipo solo compara el nombre escrito, así que una misma cuenta podría solicitar y confirmar. En línea se compararía el usuario de la sesión. En la matriz del cambio 46, Planeación solicita y tanto Planeación como Coordinación confirman.', options: ['Solo Coordinación', 'Coordinación u otra persona de Planeación, distinta a quien solicitó'] },
-          { id: 'D22', change: 43, q: '¿Dónde se corrige un pedimento dañado (<code>E+14</code>) y quién puede hacerlo?', ctx: 'La etiqueta dice “corregir”, pero en una entrada ya ingresada no hay dónde editar el pedimento. Indiquen en el comentario qué perfil podrá corregirlo.', options: ['Con un botón para editar el pedimento en Ingresos', 'Nosotros enviamos la lista correcta y se corrige una sola vez'] }
-        ],
-        defaultClientAnswers: {
-          D1: { option: 'Dejarlo así: incluye las ya impresas y uso el filtro Sin imprimir' },
-          D2: { option: 'Sí, descontar la receta de la venta' },
-          D3: { option: 'Moverlas a Ver ventas para validación' },
-          D4: { option: 'Por día de calendario + VENCIDA · URGENTE para las vencidas' },
-          D5: { option: 'En todas las fechas' },
-          D6: { option: 'Sí, igual que una fila de la Hoja 6' },
-          D7: { option: 'Varias partidas por carga' },
-          D8: {
-            option: 'Un escaneo por componente confirma toda su cantidad (ej. 1 escaneo = 2,500 cm³)',
-            note: '1 escaneo del rollo o envase de resina/catalizador confirma toda la cantidad de la receta (los flakes CFF-### en PZA se escanean pieza por pieza como siempre).'
-          },
-          D9: {
-            option: 'No, gramos enteros alcanzan',
-            note: 'Todo el inventario se mantiene en enteros (cm²/cm³ para fibra en rollo, gramos para chopped/resinas/catalizadores y PZA para flakes). Si una receta en Excel trae decimales en gramos, se redondea a entero.'
-          },
-          D10: {
-            option: 'Siempre centímetros enteros',
-            note: 'Largo y Alto siempre son centímetros enteros; Largo × Alto = superficie en cm² (llamada cm³ en el recetario).'
-          },
-          D11: {
-            option: 'Se compran por rollo / kilo y hay que convertir',
-            note: 'Inventario tiene el dato de la fibra en rollo en metros cuadrados (m²) y la fibra chopped (OCF-006, OCF-007) + resinas en kilos. El inventario y las recetas viven en enteros (cm²/cm³ y g), convirtiendo al recibir: 1 m² = 10,000 cm² (no depende del ancho del rollo) y 1 kg = 1,000 g. Confirmar que el costo unitario neto MXN acepte decimales pequeños o se calcule desde el costo total.'
-          },
-          D12: {
-            option: 'Los cargamos nosotros con el XLSX',
-            note: 'Ya se cargaron 31 números de parte OCF en Omova HUB (CFF-001 a CFF-020 en PZA; OCF-001 a OCF-005 y OCF-008 a OCF-011; OCF-006 CHOPPED y OCF-007 CHOPPED DIAMOND). Se actualizarán las unidades de M LINEAL → CM3/CM2 y KILOS → GR para alinearlas con las recetas.'
-          },
-          'D13.1': {
-            option: 'a) En m² y kg, como compran; el sistema convierte al registrar la entrada',
-            note: 'Convertir automáticamente a cm²/cm³ (× 10,000) y g (× 1,000) enteros al registrar la entrada, mostrando la equivalencia como vista previa antes de guardar.'
-          },
-          'D13.2': {
-            option: 'Sí, permitir decimales (hasta 2 o 3)',
-            note: 'En órdenes de compra, releases y entradas de estas partes (ej. 2.5 m² o 1.25 kg); el inventario final sigue en enteros.'
-          },
-          'D13.3': {
-            option: 'Por m² o kg (y el sistema calcula por cm² o g con 6 decimales)',
-            note: 'Capturar y editar costos en OC por m² o kg igual que en factura; el sistema calcula y guarda el costo unitario interno por cm²/g con 6 decimales para evitar redondeo a $0.00.'
-          },
-          'D14.1': {
-            option: 'FLAKES, KIT FIBRA, FIBRA, RESINA, KIT FORRAR, KIT FORRAR + FLAKES y KIT FIBRA + FLAKES (ya no se usa FIBRA + FLAKES)',
-            note: 'Confirmado: son 7 categorías.'
-          },
-          'D14.2': {
-            option: 'Solo Marca_Auto; color opcional y sin Largo × Alto (0000 o vacío = sin medida)',
-            note: 'Solo Marca_Auto obligatoria; color (Modelo_Auto) opcional y sin Largo × Alto (0000 o vacío = sin medida).'
-          },
-          'D14.3': {
-            option: 'Sí, son kits solo de resina: cargarlos sin Largo × Alto',
-            note: 'Sí, son kits solo de resina: cargarlos sin Largo × Alto (que el sistema pida Largo × Alto únicamente cuando la receta lleve fibra que se corta).'
-          },
-          'D14.4': {
-            option: 'Sí, son los mismos: corregir CCF-### a CFF-### automáticamente con aviso',
-            note: 'Sí, 100% confirmados como los mismos (error de captura en 17 filas: ej. CCF-006/CFF-006 en cobre, 003 verde, 007 plateado y 009 violeta). Nosotros debemos corregir en el recetario CCF-### a CFF-###.'
-          },
-          D15: {
-            option: 'En m² en todo el proceso (como D13)',
-            note: 'Confirmado en m² (1 m² = 10,000 cm²) en todo el proceso (orden, release e ingreso) porque los rollos de fibra llegan en distintos anchos y un factor fijo por metro lineal descuadraría el inventario y el costo. Fibra forjada y resinas siguen en kg (× 1,000) y Carga inicial sigue en unidad base (cm², g, pza). Se descarta el cambio a M LINEAL del cambio 36.'
-          },
-          D16: {
-            option: 'Sí, retirarlos al activar los roles (la limpieza se termina antes)',
-            note: 'Hacemos el corte de limpieza de pruebas antes de activar roles; al activarlos queda bloqueado el borrado del kardex, traslados y ventas con salida para todos, incluido Superadministrador.'
-          },
-          D17: {
-            option: 'Sí: consultar e imprimir, sin escanear',
-            note: 'Operaciones y Coordinación pueden abrir Panel de surtido para consultar pendientes/urgencias e imprimir o reimprimir comandas, pero sin permiso de escanear ni confirmar surtido (se mantiene segregación de funciones).'
-          },
-          D18: {
-            option: 'Siempre se vuelve a surtir; nadie autoriza la diferencia',
-            note: 'No abrir excepciones de cantidad. Si hay diferencia real, se regresa a Carga de ventas (cancelar o sin stock), se corrige la receta puntual de la venta si aplica y se vuelve a surtir para que coincida 100% con lo escaneado.'
-          },
-          D19: {
-            option: 'Con la receta original, avisando que cambió',
-            note: 'Congelar la receta (snapshot) desde que se carga la venta y conservarla al surtir/reactivar, protegiendo ediciones manuales puntuales. Si cambió en Omova Hub, mostrar el aviso para que Operaciones decida si la edita manualmente antes de mandarla a surtir.'
-          },
-          D20: {
-            option: 'Se registran como merma',
-            note: 'Para fibra cortada (cm²) y resina/catalizador (g) devueltos, registrar como merma sin sumarlos a existencias disponibles (ni AZ ni DEV). Los flakes (PZA) y piezas automotrices sí pueden regresar a DEV confirmando cuáles vuelven.'
-          },
-          D21: {
-            option: 'Solo Coordinación',
-            note: 'Planeación solicita el ajuste a la baja y únicamente Coordinación (además de Superadministrador) puede confirmarlo o rechazarlo, validando en el servidor que el usuario en sesión que confirma sea distinto al que solicitó.'
-          },
-          D22: {
-            option: 'Con un botón para editar el pedimento en Ingresos',
-            note: 'Permitir corregir el pedimento en Ingresos únicamente a Coordinación y Finanzas (además de Superadministrador), validando dígitos completos como texto sin notación científica (E+) y guardando registro en bitácora del valor anterior y nuevo.'
-          }
-        },
-        getClientAnswers() {
-          const base = {};
-          Object.keys(HubApp.defaultClientAnswers).forEach((k) => {
-            base[k] = Object.assign({}, HubApp.defaultClientAnswers[k]);
-          });
-          try {
-            const saved = JSON.parse(localStorage.getItem('omova-hub-client-answers') || 'null');
-            if (saved && typeof saved === 'object') {
-              Object.keys(saved).forEach((k) => {
-                base[k] = Object.assign({}, base[k], saved[k]);
-              });
-            }
-          } catch (e) {}
-          return base;
-        },
-        saveClientAnswer(id, field, value) {
-          const all = HubApp.getClientAnswers();
-          all[id] = Object.assign({}, all[id], { [field]: value });
-          try { localStorage.setItem('omova-hub-client-answers', JSON.stringify(all)); } catch (e) {}
-          const counter = document.getElementById('hub-questions-count');
-          if (counter) counter.textContent = HubApp.clientAnswersSummary();
-        },
-        clientAnswersSummary() {
-          const all = HubApp.getClientAnswers();
-          const answered = HubApp.clientQuestions.filter((q) => all[q.id] && all[q.id].option).length;
-          return `${answered} de ${HubApp.clientQuestions.length} contestadas`;
-        },
-        renderClientQuestions() {
-          const all = HubApp.getClientAnswers();
-          const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-          // Primero las que siguen por confirmar (sin respuesta precargada)
-          const isOpen = (q) => !HubApp.defaultClientAnswers[q.id];
-          const ordered = [...HubApp.clientQuestions.filter(isOpen), ...HubApp.clientQuestions.filter((q) => !isOpen(q))];
-          const items = ordered.map((q) => {
-            const a = all[q.id] || {};
-            const opts = q.options.map((o, i) => `<label style="display:flex;gap:6px;align-items:flex-start;margin-top:4px;cursor:pointer;">
-                <input type="radio" name="hubq-${q.id}" ${a.option === o ? 'checked' : ''} onchange="HubApp.saveClientAnswer('${q.id}', 'option', HubApp.clientQuestions.find((x) => x.id === '${q.id}').options[${i}])" style="margin-top:3px;accent-color:#b45309;"> <span>${esc(o)}</span>
-              </label>`).join('');
-            return `<div id="hub-question-${q.id}" style="padding:8px 10px;border:1px solid #fde68a;background:#fff;border-radius:8px;">
-                <strong style="color:#92400e;">${q.id} · Cambio ${q.change}.</strong> <strong style="color:#1f2937;">${q.q}</strong>
-                <p style="margin:3px 0 0;font-size:0.82rem;color:#57534e;">${q.ctx}</p>
-                <div style="font-size:0.85rem;color:#1f2937;">${opts}</div>
-                <textarea rows="1" placeholder="Comentario (opcional)" oninput="HubApp.saveClientAnswer('${q.id}', 'note', this.value)" style="margin-top:6px;width:100%;box-sizing:border-box;font:inherit;font-size:0.84rem;padding:5px 8px;border:1px solid #e7e5e4;border-radius:6px;resize:vertical;">${esc(a.note || '')}</textarea>
-              </div>`;
-          }).join('');
-          const answeredCount = HubApp.clientQuestions.filter((q) => all[q.id] && all[q.id].option).length;
-          const hasUnanswered = answeredCount < HubApp.clientQuestions.length;
-          return `<details class="hub-questions-box"${hasUnanswered ? ' open' : ''}>
-              <summary class="hub-questions-summary">
-                <span class="hub-questions-summary-left">
-                  <span class="hub-change-chevron" aria-hidden="true" style="color:#b45309;">▶</span>
-                  <strong style="color:#92400e;">Dudas para confirmar antes de publicar · <span id="hub-questions-count">${HubApp.clientAnswersSummary()}</span></strong>
-                </span>
-                <button type="button" class="hub-btn-sm primary" onclick="event.preventDefault(); event.stopPropagation(); HubApp.copyClientAnswers(this)">Copiar respuestas</button>
-              </summary>
-              <div class="hub-questions-body">
-                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026), D13–D14 (22 de diciembre de 2026) y <strong>D15–D22 (28 de diciembre de 2026)</strong>, ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
-                <div style="display:grid;gap:8px;">${items}</div>
-              </div>
-            </details>`;
-        },
-        copyClientAnswers(btn) {
-          const all = HubApp.getClientAnswers();
-          const lines = ['Respuestas · dudas de cambios solicitados (Omova HUB)'];
-          HubApp.clientQuestions.forEach((q) => {
-            const a = all[q.id] || {};
-            lines.push(`${q.id} (cambio ${q.change}): ${a.option || 'SIN CONTESTAR'}${a.note ? ` · Comentario: ${a.note}` : ''}`);
-          });
-          const text = lines.join('\n');
-          const done = () => { if (btn) { btn.textContent = '✓ Copiadas · pégalas en el chat'; setTimeout(() => { btn.textContent = 'Copiar respuestas'; }, 2500); } };
-          const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} t.remove(); done(); };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
-        },
-        openChangesSummary() {
-          const isOn = !!HubDB.state.requestedChangesEnabled;
-          const done = HubApp.getChangesDone();
-          const withChecks = (html) => {
-            const tmp = document.createElement('div');
-            tmp.innerHTML = html;
-            tmp.querySelectorAll('.hub-changes-list > div').forEach((card) => {
-              const titleEl = card.querySelector(':scope > strong');
-              if (!titleEl) return;
-              const match = (titleEl.textContent || '').trim().match(/^(\d+)\./);
-              if (!match) return;
-              const n = match[1];
-              const isDone = !!done[n];
-
-              const details = document.createElement('details');
-              details.className = `hub-change-card${isDone ? ' is-done' : ''}`;
-              details.setAttribute('data-change-card', n);
-              if (!isDone) details.open = true;
-
-              const summary = document.createElement('summary');
-              summary.className = 'hub-change-summary';
-
-              const left = document.createElement('span');
-              left.className = 'hub-change-summary-left';
-
-              const chevron = document.createElement('span');
-              chevron.className = 'hub-change-chevron';
-              chevron.setAttribute('aria-hidden', 'true');
-              chevron.textContent = '▶';
-
-              titleEl.removeAttribute('style');
-              titleEl.className = 'hub-change-title';
-
-              left.appendChild(chevron);
-              left.appendChild(titleEl);
-
-              const label = document.createElement('label');
-              label.className = 'hub-change-done-label';
-              label.setAttribute('onclick', 'event.stopPropagation()');
-              label.innerHTML = `<input type="checkbox" ${isDone ? 'checked' : ''} onchange="HubApp.toggleChangeDone('${n}', this.checked)" style="width:16px;height:16px;accent-color:#16a34a;cursor:pointer;"> Listo`;
-
-              summary.appendChild(left);
-              summary.appendChild(label);
-
-              const body = document.createElement('div');
-              body.className = 'hub-change-body';
-              while (card.firstChild) {
-                body.appendChild(card.firstChild);
-              }
-
-              details.appendChild(summary);
-              details.appendChild(body);
-              card.replaceWith(details);
-            });
-            return tmp.innerHTML;
-          };
-          HubViews.showModal(
-            'Cambios solicitados al desarrollador (47)',
-            withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
-               Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
-             </p>
-             <div class="hub-changes-toolbar">
-               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 29 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #36, #42, #43 y #47; #46 publicado apagado)</span>
-               <div class="hub-changes-toolbar-actions">
-                 <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(true)">Expandir todas</button>
-                 <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(false)">Contraer todas</button>
-               </div>
-             </div>
-             <div style="margin:10px 0 12px;padding:10px 12px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:10px;font-size:0.85rem;color:#334155;line-height:1.5;">
-               <strong>Resumen de verificación en línea (29 de diciembre de 2026 · bloque #31–#47):</strong>
-               <ul style="margin:4px 0 0;padding-left:20px;">
-                 <li><strong style="color:#15803d;">Listos (10 de 16 · 62.5%):</strong> #32, #33, #35, #37, #38, #39, #40, #41, #44 y #45.</li>
-                 <li><strong style="color:#b45309;">Con detalles pendientes (5 de 16 · 31.3%):</strong> #31 (traslape menor de columna fija <code>REVISIÓN</code> a 1280px), #36 (<code>purchase_unit</code> sigue en <code>null</code> + aviso en Carga inicial), #42 (sublínea dice <code>kilos · m lineal</code> en vez de <code>g · cm²</code>), #43 (falta bloqueo de <code>E+</code> en formularios y confirmar XLSX texto) y #46 (estructura y matriz listas, pero roles apagados y sin crear en BD).</li>
-                 <li><strong style="color:#1d4ed8;">Nuevo solicitado (1 de 16 · 6.3%):</strong> #47 — Ajuste a la baja de existencias por diferencia, con confirmación de Coordinación (BIZOP).</li>
-               </ul>
-             </div>
-             ${HubApp.renderClientQuestions()}
-             <div class="hub-changes-list" style="display:grid;gap:8px;margin:12px 0;">
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">1. Ver y editar la receta en Carga de ventas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Actualmente en línea la columna <code>RECETA</code> solo muestra el ID (ej. <code>KFT-0001</code>). Con el cambio activo se muestran las piezas y el botón <strong>✎ Editar receta</strong> (tanto al capturar como en la tabla).</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">2. Modificar solo la venta, sin alterar la receta maestra</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Al editar piezas o cantidades de una venta, el ajuste viaja únicamente en esa venta hacia <em>Panel de surtido</em> y <em>Ver ventas</em>; la receta original en <em>Omova Hub</em> permanece intacta.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">3. Regresar canceladas o sin stock a Carga de ventas y rehabilitarlas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Si en <em>Panel de surtido</em> o <em>Ver ventas</em> se marca una venta como <em>Sin stock físico</em> o <em>Cancelada</em>, regresa a <em>Carga de ventas diarias</em> con botón para cambiar su estatus, habilitarla de nuevo, ajustar receta o reprogramar entrega.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">4. Permitir repetir # de venta si la anterior está cancelada</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Si un <code># VENTA</code> ya existía pero su registro previo está en estatus <code>CANCELADA</code>, el sistema permite cargarlo de nuevo. Si existe una venta activa con ese número, se sigue bloqueando.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">5. Selector inteligente para 800+ números de parte</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Órdenes (Nueva/Ampliar)</em>, <em>Ingresos (Carga histórica)</em>, <em>Traslados</em>, <em>Editar receta</em> y <em>Excepciones</em>, reemplaza el desplegable largo por un <strong>filtro opcional de Categoría + buscador instantáneo</strong> por clave, OEM o descripción con existencia visible.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">6. Sección Excepciones (equivalencias y códigos UPC en surtido)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Nueva sección en <em>Ventas → Excepciones</em> para crear reglas por tiempo o indeterminadas exclusivas del escáner de surtido: admitir una pieza equivalente (ej. otra junta) o validar el código UPC del envase (ej. aceite <code>OMAC-DRV-CVT</code>).</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">7. Editar costo unitario de la Orden de Compra</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Órdenes y releases</em>, el botón <strong>✎ Costos</strong> permite ajustar el costo unitario neto en MXN por partida y sincronizarlo con releases pendientes.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">8. Fecha y hora predeterminadas en Cargar ventas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Deja prellenada automáticamente la fecha y hora del día al entrar y después de cada carga, evitando capturarlas desde cero.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">9. No guardar escaneo incompleto en surtido</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Si almacén cierra la ventana de escaneo antes de completar toda la venta, no se guarda ningún avance parcial y el conteo vuelve a 0 para obligar a tener todo en la mesa y escanear de una sola vez.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">10. Permitir borrar registros operativos temporalmente</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">De momento, los usuarios pueden eliminar cualquier registro operativo para limpiar pruebas o corregir errores: <em>registros de venta</em> (en Carga de ventas, Panel de surtido y Ver ventas, incluidas ventas surtidas, devueltas y <strong>canceladas</strong>), <em>movimientos del kardex</em>, <em>traslados</em> y <em>entradas canceladas</em>.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">11. Permitir formatos distintos en <code>#_Publicación_ML</code> al cargar recetario</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Omova Hub</em>, quitar la restricción que exige únicamente 9 o 10 dígitos numéricos en <code>#_Publicación_ML</code>, para aceptar también claves alfanuméricas o con guiones y puntos (por ejemplo, <code>X-TRAIL-2.5-15-16</code>).</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">12. Quitar validación de formato en la columna 1 <code>ID_Omova</code> al cargar recetario</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Omova Hub</em>, eliminar la validación de formato y extensión fija en la columna 1 (<code>ID_Omova</code>) del archivo de carga de recetas, para que admita libremente letras y números sin ninguna extensión en particular.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">13. Hacer opcional <code>Transmisión</code> en recetario para Aceite o Fibra</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Omova Hub</em>, no pedir como obligatoria la columna <code>Transmisión</code> al cargar el recetario cuando la categoría/clasificación del producto o receta sea <strong>Aceite</strong> o <strong>Fibra</strong>.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">14. Validación del recetario para <code>Fibra de carbono</code></strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Omova Hub</em>, cuando la categoría del producto sea <strong>Fibra de carbono</strong>, no exigir como obligatorios <code>Transmisión</code>, <code>Modelo</code>, <code>Marca</code>, <code>Año Inicio</code> ni <code>Año Final</code>, y admitir en la receta números de parte con la nomenclatura de fibra de carbono (ej. <code>OM1</code>, <code>CF1</code>) en lugar del formato tradicional <code>OMJ-001</code>.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">15. Botón para eliminar ventas canceladas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Carga de ventas diarias</em>, habilitar el botón <strong>Eliminar cancelada</strong> en cada venta cancelada y el botón <strong>Eliminar canceladas</strong> para borrar todas las ventas canceladas de una vez, con confirmación previa.</p>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">16. Imprimir las comandas en el mismo orden que la lista de ventas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Problema detectado en operación:</strong> en <em>Panel de surtido → Imprimir comandas pendientes</em>, al imprimir un lote (~35 comandas) las hojas salen en un orden distinto al de la lista de ventas del HUB, así que el surtidor no puede seguir la lista con las comandas en la mano.</p>
-                 <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Causa probable:</strong> cada comanda se manda a la impresora como un trabajo independiente y asíncrono (varias llamadas a QZ Tray en paralelo, sin esperar a que termine la anterior). La impresora las recibe en el orden en que llegan, no en el orden de la lista. También puede pasar que la consulta de pendientes no use el mismo <code>ORDER BY</code> que la lista en pantalla.</p>
-                 <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué se necesita:</strong></p>
-                 <ul style="margin:4px 0 0;padding-left:20px;font-size:0.86rem;color:#475569;">
-                   <li>Armar la cola de impresión con <strong>exactamente las mismas ventas y el mismo orden</strong> que se ven en la lista (mismos filtros y el mismo criterio de ordenamiento, de preferencia reutilizando la misma función o consulta).</li>
-                   <li>Enviar las comandas <strong>en secuencia</strong>: esperar (<code>await</code>) a que la impresora confirme cada trabajo antes de mandar el siguiente, o mandar todo el lote como <strong>un solo trabajo</strong> con las comandas ya en orden. No usar <code>Promise.all</code> ni un <code>forEach</code> con llamadas asíncronas sin esperar.</li>
-                   <li>Imprimir en cada comanda un consecutivo visible <strong>"Comanda N de Total"</strong> y el # de venta, para revisar rápido que el lote salió completo y en orden.</li>
-                   <li>Si una comanda falla, detener el lote y avisar en cuál se quedó, en vez de seguir con las demás y desordenar el resto.</li>
-                 </ul>
-                 <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Cómo probarlo:</strong> con 35 o más ventas en surtido, imprimir pendientes y comparar las hojas contra la lista: deben coincidir una a una, de la primera a la última. En el prototipo, con el switch encendido, cada venta muestra su posición en la lista y al imprimir se ve la cola en el orden de envío.</p>
-<div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>La impresión masiva imprime <strong>las mismas ventas que muestra la lista con los filtros que estén puestos</strong> (Ver, canal, tipo de producto), en el mismo orden. Si hay un filtro activo, solo se imprime lo filtrado.</li>
-                     <li>Cada comanda del lote lleva <strong>"COMANDA N DE TOTAL · VENTA #…"</strong>, tanto en ticket térmico como en etiqueta 4×2. Al imprimir una sola comanda no aparece el consecutivo.</li>
-                     <li>Si una comanda falla, el lote se detiene y el aviso dice en qué comanda y venta se quedó; las siguientes no se mandan.</li>
-                     <li><strong>D1 confirmada:</strong> dejarlo así: incluye las ya impresas y se usa el filtro <em>Sin imprimir</em>.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">17. Ventas Full de Mercado Libre: directo a Ver ventas para validación</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#b45309;"><strong>Nota:</strong> este cambio <strong>ya está publicado en línea</strong> desde el 17 de diciembre de 2026.</p>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Carga de ventas diarias</em>, al <strong>Mandar a surtir</strong> una venta de Mercado Libre con el switch <strong>Full</strong> activado:</p>
-                 <ul style="margin:4px 0 0;padding-left:20px;font-size:0.86rem;color:#475569;">
-                   <li><strong>No</strong> debe entrar al <em>Panel de surtido</em> (no se imprime comanda ni se escanea, porque la surte Mercado Libre desde su bodega).</li>
-                   <li>Debe pasar directo a <em>Ver ventas</em> con estado <strong>Por revisar</strong> (no autorizada automáticamente), para que alguien la valide con <strong>Sí / No</strong>.</li>
-                   <li>El inventario <strong>no se descuenta</strong> al cargarla ni al mandarla: solo se descuenta del almacén FULL cuando la venta está autorizada y se le da <strong>salida de almacén</strong>, igual que las demás ventas.</li>
-                   <li>En <em>Ver ventas</em>, mostrar una <strong>etiqueta visible <code>FULL</code></strong> en cada fila Full y agregar un <strong>filtro de <code>Full</code></strong> (<em>Todos / Solo Full / Sin Full</em>).</li>
-                   <li>Las ventas que no son Full siguen yendo al <em>Panel de surtido</em> como hoy.</li>
-                 </ul>
-<div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Implementación en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>Una venta Full se descuenta solo del almacén FULL, nunca de AZ.</strong> Esta regla está en Omova HUB desde el 9 de noviembre (antes la salida tomaba de AZ porque era el único almacén con piezas) y ya fue confirmada como correcta.</li>
-                     <li><strong>Mientras FULL no tenga existencia</strong>, una venta Full se puede autorizar en <em>Ver ventas</em>, pero <strong>no se le puede dar salida de almacén</strong>: el sistema avisa qué pieza falta en FULL. Primero hay que pasar las piezas de AZ a FULL en <em>Inventario → Traslados</em>. Con este cambio todas las ventas Full llegan a <em>Ver ventas</em>, así que este aviso se verá más seguido.</li>
-                     <li><strong>D2 confirmada:</strong> sí, descontar la receta de la venta.</li>
-                     <li><strong>D3 confirmada:</strong> moverlas a <em>Ver ventas</em> para validación.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">18. Mantener fijo el switch <code>Full</code> en Cargar ventas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Hoy en producción, después de cargar una venta de Mercado Libre con <strong>Full</strong> activado, el formulario apaga el switch automáticamente. Debe <strong>quedarse encendido</strong> tras cargar cada venta hasta que el usuario lo apague manualmente o cambie de canal (fuera de Mercado Libre).</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: al guardar una venta, el formulario regresa el switch <strong>Full</strong> a apagado. Se corrige para que siga encendido hasta apagarlo o cambiar de canal.</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">19. Corregir bug de <code>Editar receta</code> y casilla bloqueada al cargar una venta</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Problema en producción:</strong> al crear una venta nueva (<code>POST /nova-vendor/sales/sales</code>), el servidor devuelve <code>status: null</code> en lugar de <code>"loaded"</code>. Eso hace que desaparezca el botón <strong>✎ Editar receta</strong> y se bloquee la casilla de selección hasta recargar la página.</p>
-                 <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué se necesita:</strong> devolver inmediatamente <code>status: "loaded"</code> en la respuesta al crear la venta para que la casilla quede habilitada y el botón <strong>✎ Editar receta</strong> sea visible sin recargar. Además, en <strong>ventas conjuntas</strong> (más de 1 producto), mostrar accesible <strong>✎ Editar receta</strong> en la columna <code>RECETA</code> sin que quede escondido únicamente dentro de <em>⌄ Ver productos</em>.</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: al crear la venta, la respuesta no trae el estatus <em>cargada</em>, por eso desaparecen <strong>✎ Editar receta</strong> y la casilla hasta recargar.</li>
-                     <li>En ventas conjuntas, la columna <code>RECETA</code> mostrará cada ID con su propio <strong>✎ Editar receta</strong>, como en el prototipo (hoy solo aparece al abrir <em>⌄ Ver productos</em>).</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">20. Corregir etiqueta de urgencia y orden en Panel de surtido</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Problema en producción:</strong> una venta con fecha de entrega vencida (día anterior) aparece etiquetada como <code>A TIEMPO</code> y arriba de una venta de hoy marcada como <code>URGENTE</code>.</p>
-                 <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué se necesita:</strong> toda venta con fecha/hora de entrega vencida debe marcarse como <strong><code>VENCIDA · URGENTE</code></strong> (o <code>URGENTE</code>), contabilizarse en el indicador de <em>Urgentes</em> y ordenarse primero por prioridad y luego por fecha/hora de entrega ascendente.</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: hoy la urgencia se calcula solo por día de calendario, así que una venta vencida de ayer sale <em>A TIEMPO</em>.</li>
-                     <li>Las vencidas se marcarán <strong>VENCIDA · URGENTE</strong>, contarán en <em>Urgentes</em>, aparecerán con el filtro <em>Urgentes</em> y se ordenarán primero. El mismo orden aplica a la impresión masiva (cambio 16).</li>
-                     <li><strong>D4 confirmada:</strong> por día de calendario + <strong>VENCIDA · URGENTE</strong> para las vencidas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">21. Agregar buscador en Ver ventas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Hoy <em>Ver ventas</em> solo tiene filtros por canal, revisión y periodo. Agregar un <strong>buscador instantáneo por <code># de venta</code>, publicación o SKU</strong> en la barra de filtros.</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: hoy <em>Ver ventas</em> no tiene buscador.</li>
-                     <li>Buscará por # de venta, publicación, ID Omova o número de parte (SKU), junto con los filtros de canal, revisión, Full y periodo.</li>
-                     <li><strong>D5 confirmada:</strong> buscar en todas las fechas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">22. Agregar paginación en Movimientos</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Hoy producción solo muestra los últimos 25 registros en <em>Inventario → Movimientos</em> sin forma de ver el historial anterior. Agregar <strong>paginación completa</strong> (Anterior / Siguiente, página actual/total) y <strong>selector de registros por página</strong> (25 / 50 / 100).</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: el servidor ya separa <em>Movimientos</em> en páginas de 25, pero la pantalla no tiene controles para pasar de página, así que solo se ven los últimos 25.</li>
-                     <li>Se agregan <em>Anterior / Siguiente</em>, página actual/total y selector de 25 / 50 / 100 por página. Los filtros y la descarga XLSX siguen funcionando igual.</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">23. Completar modal <code>＋ Carga histórica</code> en Ingresos</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Agregar en el modal <em>＋ Carga histórica</em> de <em>Inventario → Ingresos</em> los campos faltantes en producción: <strong>Almacén</strong>, <strong>Pedimento / Folio</strong>, <strong>Costo neto MXN</strong> y <strong>Piezas recibidas vs. Piezas disponibles</strong> (permitiendo capturar saldo disponible menor o igual a las recibidas).</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: hoy la <em>Carga histórica</em> solo pide propietario, proveedor, fecha, número de parte y piezas, y crea un release <em>por recibir</em>.</li>
-                     <li>Se agregan <strong>Almacén</strong>, <strong>Pedimento / Folio</strong>, <strong>Costo neto MXN</strong> y <strong>Piezas recibidas vs. disponibles</strong> (disponibles nunca mayores que recibidas, igual que la Hoja 6).</li>
-                     <li><strong>D6 confirmada:</strong> sí, deja existencia disponible de inmediato, igual que una fila de la Hoja 6.</li>
-                     <li><strong>D7 confirmada:</strong> varias partidas por carga.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">24. Buscador, filtros, paginación y <code>Descargar XLSX</code> en tablas de Inventario</strong>
-                 <ul style="margin:4px 0 0;padding-left:20px;font-size:0.86rem;color:#475569;">
-                   <li>En <strong>Órdenes y releases</strong> y <strong>Traslados</strong>: agregar buscador, filtros (estado/propietario o almacén/estado), paginación con selector por página y botón <strong>Descargar XLSX</strong>.</li>
-                   <li>En <strong>Ingresos</strong>: agregar <strong>buscador</strong> (por release, orden, proveedor, pedimento o parte) y <strong>paginación</strong> (la tabla en producción ya supera las 800 filas).</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: <em>Órdenes y releases</em> y <em>Traslados</em> no tienen buscador, filtros, paginación ni descarga XLSX. <em>Ingresos</em> ya tiene descarga XLSX, pero no buscador ni paginación.</li>
-                     <li>La descarga XLSX bajará lo que esté filtrado en pantalla.</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">25. Evitar tablas cortadas a la derecha en pantalla de laptop (<code>1280×800</code>)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Ver ventas</em>, <em>Listados base</em>, <em>Números de parte</em>, <em>Órdenes y releases</em> y <em>Movimientos</em>, los botones de acción a la derecha (<code>Sí/No</code>, <code>Editar</code>, <code>Costos</code>, <code>Eliminar</code>) se cortan fuera de la pantalla en laptops <code>1280×800</code>. Ajustar anchos de columna y asegurar contenedor responsivo con <code>min-width: 0</code> y <code>overflow-x: auto</code> limpio para que siempre se puedan ver y usar todas las acciones.</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Se ajustan las tablas de <em>Ver ventas</em>, <em>Listados base</em>, <em>Números de parte</em>, <em>Órdenes y releases</em> y <em>Movimientos</em> para que las acciones de la derecha siempre se vean en una laptop de 1280×800 (con desplazamiento horizontal cuando haga falta).</li>
-                     <li>Se revisará en pantalla con datos reales antes de publicar.</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">26. Consistencia de textos y avisos</strong>
-                 <ul style="margin:4px 0 0;padding-left:20px;font-size:0.86rem;color:#475569;">
-                   <li><strong>Cargar ventas:</strong> unificar nombres de canal para mostrar <strong><code>Amazon FBM</code></strong> y <strong><code>Mercado Libre</code></strong> (igual que en <em>Panel de surtido</em> y <em>Ver ventas</em>, en lugar de <code>Amazon</code> y <code>ML</code>).</li>
-                   <li><strong>Ver detalle en Ver ventas:</strong> cuando una venta se surtió con una pieza equivalente mediante una regla de <em>Excepciones</em>, mostrar el aviso claro <strong>"Surtido con pieza equivalente (excepción)"</strong> en lugar de decir <em>"El surtido coincide con la receta"</em>.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Confirmado: en <em>Cargar ventas</em> los canales dicen <em>ML</em> y <em>Amazon</em>; se cambian a <strong>Mercado Libre</strong> y <strong>Amazon FBM</strong>, igual que en <em>Panel de surtido</em> y <em>Ver ventas</em>.</li>
-                     <li>Confirmado: en <em>Ver detalle</em> una venta surtida con pieza equivalente dice <em>El surtido coincide con la receta</em>; se cambia por <strong>Surtido con pieza equivalente (excepción)</strong>.</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">27. Nota técnica: 3 errores de consola en producción</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En todas las pantallas de producción (<code>omova-comercializadora.com</code>) aparecen actualmente 3 errores de JavaScript en consola:</p>
-                 <ul style="margin:4px 0 0;padding-left:20px;font-size:0.86rem;color:#475569;">
-                   <li><code>ReferenceError: Vue is not defined</code> en <code>sanctum-tokens</code></li>
-                   <li><code>ReferenceError: Vue is not defined</code> en <code>nova-media-field</code></li>
-                   <li><code>TypeError: Cannot read properties of undefined (reading 'booting')</code></li>
-                 </ul>
-                 <p style="margin:6px 0 0;font-size:0.86rem;color:#475569;">Revisar el orden de carga de scripts/paquetes de Laravel Nova o retirar paquetes obsoletos que esperan <code>window.Vue</code> antes del boot de Nova.</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Los dos paquetes que provocan los errores (<code>sanctum-tokens</code> y <code>nova-media-field</code>) <strong>no se usan en ninguna pantalla</strong> de Omova HUB; la solución es retirarlos. No cambia nada de lo que ve el usuario.</li>
-                     <li>Nota interna: retirar paquetes requiere actualizar dependencias con acceso a Laravel Nova; se hará y probará en el equipo del desarrollador.</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">28. Identificar visualmente como <code>Full</code> en Ver ventas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">En <em>Ver ventas</em>, mostrar de manera visual una etiqueta/distintivo <strong><code>FULL</code></strong> en cada venta (tanto en la tabla como en <em>Ver detalle</em>) siempre que se haya marcado el switch <strong>Full</strong> en el panel <em>Cargar ventas</em>.</p>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado en línea el 17 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Ya incluido en el cambio 17: etiqueta <strong>FULL</strong> en la tabla y en <em>Ver detalle</em> de <em>Ver ventas</em>, más el filtro Full.</li>
-                     <li>Sin dudas.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">29. Fibra y Resina (OCF): validación, visualización y 21 números de parte</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Soporte completo para las <strong>7 categorías OCF</strong> (<code>KIT FIBRA</code>, <code>KIT FORRAR</code>, <code>FIBRA</code>, <code>RESINA</code>, <code>KIT FORRAR + FLAKES</code>, <code>KIT FIBRA + FLAKES</code>, <code>FIBRA + FLAKES</code>): mapeo de columnas <code>O–R</code> (Tejido/Resina, Color, Largo cm, Alto cm), regla <strong>Largo × Alto = cm³</strong> en fibra, prefijo oficial <code>CFF-###</code> para flakes y códigos cortos <code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code> (oficial), <code>OMUV2</code>, <code>CFUV2</code>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Omova Hub (Corroboración y Detalle) + Recetas Omova Hub:</strong> filtro <em>Todas | Automotriz (AFZ) | Fibra y Resina (OCF)</em>, columnas dinámicas OCF, verificación <code>Largo × Alto = cm³ ✓</code> y panel con la especificación completa.</li>
-                   <li><strong>Panel de surtido y Existencias:</strong> unidades visibles (<code>cm³</code>, <code>g</code>, <code>pza</code>) e instrucción de corte en fibra (<code>Cortar 100 × 25 cm → descuenta 2,500 cm³ de OCF-001</code>).</li>
-                   <li><strong>Números de parte:</strong> 21 claves OCF por dar de alta y nuevas unidades <code>CM3</code> y <code>GR</code> (junto a <code>PZA</code>).</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.86rem;color:#78350f;">
-                   <strong>Revisión en Omova HUB · implicaciones y dudas</strong> <span style="color:#15803d;">(publicado completo en línea el 22 de diciembre de 2026: partes A, B y C)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>Hoy la carga de Omova Hub solo reconoce <em>Fibra de carbono</em>: las 7 categorías OCF marcarían error (piden transmisión, marca, modelo y años), y <code>RESINA</code> no se reconoce. Se agregan con sus reglas: O = Tejido / Tipo de resina, P = Color, Q × R = Largo × Alto en cm.</li>
-                     <li>Los años se validan entre 1950 y 2100 y Año_Inicio ≤ Año_Final; en OCF se cambia por Largo y Alto &gt; 0 y el aviso <em>Largo × Alto ≠ cm³</em>.</li>
-                     <li>Los códigos cortos (<code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code>, <code>OMUV2</code>, <code>CFUV2</code>) hoy se aceptan solo en <em>Fibra de carbono</em>; el slot 32 se llama <code>CRN1</code> y debe aceptar <code>CN1</code>. <code>CCF-</code> marcará aviso para corregir a <code>CFF-</code>.</li>
-                     <li>La unidad de los números de parte ya existe en Omova HUB (texto libre); se muestra junto a existencias y cantidades.</li>
-                     <li><strong>Lo más grande:</strong> el surtido escanea pieza por pieza y el inventario solo guarda enteros. Por eso las dudas D8 a D12.</li>
-                     <li><strong>D8 confirmada:</strong> un escaneo por componente confirma toda su cantidad (los flakes <code>CFF-###</code> se escanean por pieza).</li>
-                     <li><strong>D9 confirmada:</strong> gramos enteros alcanzan (todo el inventario sigue en enteros).</li>
-                     <li><strong>D10 confirmada:</strong> Largo y Alto siempre en centímetros enteros.</li>
-                     <li><strong>D11 confirmada:</strong> se compran por <code>m²</code> (fibra en rollo) y <code>kg</code> (chopped y resinas), convirtiendo al recibir a enteros (<code>1 m² = 10,000 cm²</code> y <code>1 kg = 1,000 g</code>).</li>
-                     <li><strong>D12 confirmada:</strong> los carga el cliente con XLSX (ya se cargaron 31 claves OCF; se alinearán unidades a <code>CM3</code>/<code>CM2</code> y <code>GR</code>).</li>
-                   </ul>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Publicado en línea el 22 de diciembre de 2026 · partes A y B</strong>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>A · Carga y Recetas:</strong> las 7 categorías OCF con sus reglas (O = Tejido / Tipo de resina, P = Color, Q × R = Largo × Alto en cm enteros; <code>RESINA</code> solo pide O), aviso <em>Largo × Alto ≠ cm³</em>, códigos cortos, <code>CN1</code> en <code>CRN1</code>, aviso <code>CCF-</code> → <code>CFF-</code>, redondeo a entero y filtro Automotriz / Fibra y Resina.</li>
-                     <li><strong>B · Ventas y Panel:</strong> 1 escaneo confirma toda la cantidad de las partes en <code>CM2</code>/<code>CM3</code>/<code>GR</code> (los flakes, por pieza), unidades junto a cantidades y existencias, instrucción de corte en el Panel y la comanda, y las 7 categorías en <em>Tipo de producto</em>.</li>
-                     <li><strong>Antes de vender OCF:</strong> actualicen la unidad de las 31 claves OCF a <code>CM3</code>/<code>CM2</code> y <code>GR</code>; con esa unidad el sistema sabe que se surten con un solo escaneo.</li>
-                   </ul>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Duda D13 confirmada (22 de diciembre de 2026) · parte C (compras y recepción)</strong> <span style="color:#15803d;">(publicada en línea el 22 de diciembre de 2026)</span>
-                   <p style="margin:4px 0 0;">Confirmada la <strong>opción a), con decimales y costo unitario neto por <code>m²</code> o <code>kg</code></strong>:</p>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>D13.1 confirmada:</strong> opción <strong>a)</strong> — capturar órdenes de compra, releases y entradas en <code>m²</code> (fibra en rollo) y <code>kg</code> (chopped y resinas); el sistema convierte automáticamente a <code>cm²</code>/<code>cm³</code> (<code>× 10,000</code>) y <code>g</code> (<code>× 1,000</code>) enteros al registrar la entrada, mostrando la equivalencia como vista previa antes de guardar.</li>
-                     <li><strong>D13.2 confirmada:</strong> <strong>sí, permitir decimales</strong> (hasta 2 o 3, ej. <code>2.5 m²</code> o <code>1.25 kg</code>) en compras, releases y entradas de estas partes; el inventario final sigue en enteros.</li>
-                     <li><strong>D13.3 confirmada:</strong> capturar el <strong>costo unitario neto (MXN) por <code>m²</code> o <code>kg</code></strong> (igual que en factura y al editar costos en la OC), y calcular/guardar el costo interno por <code>cm²</code>/<code>g</code> con 6 decimales para evitar redondeo a <code>$0.00</code>.</li>
-                     <li><strong>Publicado:</strong> en <em>Órdenes y releases</em> e <em>Ingresos</em> (nueva orden, ampliación, release, ingreso a stock, costos y carga histórica) las partes en <code>CM2</code>/<code>CM3</code>/<code>GR</code> se capturan y muestran en <code>m²</code>/<code>kg</code> con hasta 3 decimales y la equivalencia debajo (ej. <code>= 25,000 cm³</code>). El costo se captura por <code>m²</code>/<code>kg</code> y se guarda por <code>cm²</code>/<code>g</code> con 6 decimales. Las tarjetas de piezas ya no suman cm² ni g. Existencias, ventas, traslados, kardex y las descargas XLSX siguen en <code>cm²</code>/<code>g</code>.</li>
-                   </ul>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Duda D14 confirmada (22 de diciembre de 2026) · carga de FLAKES y kits solo de resina</strong> <span style="color:#15803d;">(publicada en línea el 22 de diciembre de 2026)</span>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>D14.1 confirmada:</strong> son <strong>7 categorías</strong>: <code>FLAKES</code>, <code>KIT FIBRA</code>, <code>FIBRA</code>, <code>RESINA</code>, <code>KIT FORRAR</code>, <code>KIT FORRAR + FLAKES</code> y <code>KIT FIBRA + FLAKES</code> (ya no se usa <code>FIBRA + FLAKES</code>).</li>
-                     <li><strong>D14.2 confirmada:</strong> en filas <code>FLAKES</code>, solo <code>Marca_Auto</code> es obligatoria; color (<code>Modelo_Auto</code>) opcional y sin Largo × Alto (<code>0000</code> o vacío = sin medida).</li>
-                     <li><strong>D14.3 confirmada:</strong> sí, los <code>KIT FIBRA</code> sin fibra (ej. <code>KFI10100-10109</code>, <code>KFI10100-10110</code>) son kits solo de resina: cargarlos sin Largo × Alto (pedir Largo × Alto únicamente cuando la receta lleve fibra que se corta).</li>
-                     <li><strong>D14.4 confirmada:</strong> sí, <code>CCF-###</code> y <code>CFF-###</code> son los mismos flakes (error de captura en 17 filas); nosotros corregiremos <code>CCF-###</code> a <code>CFF-###</code> en el recetario.</li>
-                     <li><strong>Pendiente operativo:</strong> cambiar la unidad de las claves OCF (<code>M LINEAL</code> → <code>CM2</code>/<code>CM3</code>, <code>KILOS</code> → <code>GR</code>) y dar de alta <code>OMUV2</code> en Números de parte.</li>
-                     <li><strong>Publicado:</strong> <code>FLAKES</code> reemplaza a <code>FIBRA + FLAKES</code> en las 7 categorías; las filas <code>FLAKES</code> solo piden Marca_Auto; los kits piden Largo × Alto solo si la receta lleva fibra que se corta; y el precio acepta coma de miles (<code>$1,199.00</code>). Con el archivo de pruebas de fibra, 96 de 97 filas pasan la validación.</li>
-                     <li><strong>Para revisar en el archivo de pruebas:</strong> <code>KFI10100-10110</code> trae <code>750</code> en la cantidad de CF1 sin código (marca error). Y en 40 filas (ej. <code>KFI10100-10103</code>, <code>KFI10100-10118</code>, <code>KFO10100-10110</code>) la fibra solo viene en RECETA y no en la columna <code>OCF_Fibra</code>; como se usan las columnas, esas recetas quedarían sin fibra (aviso <em>RECETA no coincide</em>). En 7 filas <code>FIBRA</code> (ej. <code>FIB10100-10103</code>, <code>FIB10100-10109</code>) no hay ninguna columna llena.</li>
-                   </ul>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.setHubLineFilter('ocf'); HubApp.go('/omova-hub');">Ver validación OCF en Omova Hub</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.setNovaLineFilter('ocf'); HubApp.go('/resources/omova-hub-recipes');">Ver Recetas OCF</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Ver Panel de surtido</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setPartsMode('ocf21'); HubApp.go('/inventario/numeros-de-parte');">Ver 21 partes OCF</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">30. Cantidades separadas por coma emparejadas con los códigos en el importador de Omova Hub</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;">Permitir que en un mismo slot del recetario (columna de código + columna de cantidad), cuando hay varios códigos separados por coma y varias cantidades separados por coma, el importador de <em>Omova Hub</em> las <strong>empareje 1 a 1 por posición</strong>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Ejemplo:</strong> código <code>OMAC-MTL-DCT,OMAC-MTL-MHF</code> + cantidad <code>3, 1</code> debe guardar <strong><code>3</code></strong> para <code>OMAC-MTL-DCT</code> y <strong><code>1</code></strong> para <code>OMAC-MTL-MHF</code> (ignorando espacios alrededor de las comas).</li>
-                   <li><strong>Compatibilidad:</strong> si hay varios códigos separados por coma y una sola cantidad (ej. <code>2</code>), esa única cantidad sigue aplicando a todos los códigos del slot como hasta hoy.</li>
-                   <li><strong>Validación:</strong> si hay más de una cantidad separada por coma y el número de cantidades no coincide con el número de códigos (ej. 2 códigos y 3 cantidades), o alguna cantidad no es un número positivo válido, marcar error de validación claro en esa fila/slot.</li>
-                 </ul>
-                 <p style="margin:6px 0 0;font-size:0.86rem;color:#15803d;"><strong>Publicado en línea el 22 de diciembre de 2026.</strong> También se lee igual la columna RECETA (<code>OMAC-MTL-DCT,OMAC-MTL-MHF, 3, 1</code>).</p>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/omova-hub'); HubViewsHub.selectRowByIdOmova('KFT-0030');">Ver ejemplo en Omova Hub (KFT-0030)</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">31. Ampliar la columna <code>ID VENTA</code> en Ver Ventas para que no se tape con <code>CANAL</code></strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la columna <code>ID VENTA</code> tiene un ancho fijo demasiado angosto (<code>105px</code>), por lo que los IDs de 16 dígitos (~<code>134px</code>) se desbordan hacia la derecha y quedan tapados debajo de la etiqueta de <code>CANAL</code>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>En el CSS de <em>Ver Ventas</em> (<code>.sales-page .review-table</code>): aumentar el ancho de <code>ID VENTA</code> (<code>th:nth-child(2)</code>) de <code>105px</code> a <code>180px</code> y ajustar el <code>min-width</code> total de la tabla (de <code>1180px</code> a <code>1260px</code>).</li>
-                   <li>Agregar protección en <code>.review-sale-id</code> (<code>max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;</code>) para que ningún ID largo vuelva a invadir la columna vecina.</li>
-                   <li>Confirmar que la columna fija <code>REVISIÓN</code> a la derecha no se encime sobre <code>LO QUE SE SURTIÓ</code> / <code>FECHA Y HORA</code> en pantallas medianas.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
-                   <strong>Revisión en línea (29 de diciembre de 2026) · Detalle menor pendiente:</strong>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>Listo ✓:</strong> <code>ID VENTA</code> ya mide <code>180px</code> con <code>ellipsis</code>/<code>nowrap</code> y los IDs de 16 dígitos ya no se enciman con <code>CANAL</code>.</li>
-                     <li><strong>Pendiente:</strong> en pantallas medianas (<code>1280px</code>), como la tabla tiene scroll horizontal (<code>1260px</code>), la columna fija <code>REVISIÓN</code> a la derecha queda encima de parte de <code>LO QUE SE SURTIÓ</code> / <code>FECHA Y HORA</code> hasta que se desplaza horizontalmente.</li>
-                   </ul>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar en Ver ventas</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">32. Procesar descuentos de ventas de forma independiente y mostrar pop-up de resumen</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> al marcar salida de varias ventas juntas, si una sola falla (por falta de existencias u otro error), el servidor cancela todo el lote y no descuenta las que sí se podían. Además, solo sale un aviso temporal de 5 segundos sin detallar qué salió y qué no.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Servidor (<code>POST /nova-vendor/sales/reviews/warehouse-exit</code>):</strong> procesar cada venta en su propia transacción independiente (una por una) en lugar de todo-o-nada, devolviendo dos listas separadas: <strong>Descontadas</strong> (ID + números de parte y cantidades) y <strong>No descontadas</strong> (ID + motivo exacto + números de parte que impidieron la salida).</li>
-                   <li><strong>Pantalla (<code>markWarehouseExit</code>):</strong> reemplazar la notificación temporal de 5 segundos (<code>showToast</code>) por un <strong>pop-up (modal) de resumen</strong> que permanezca abierto hasta que el usuario lo cierre (aplica tanto para 1 venta como para 10+).</li>
-                   <li>Mostrar dos secciones claras dentro del pop-up (<strong>Ventas descontadas</strong> y <strong>Ventas no descontadas</strong>) y refrescar la tabla automáticamente siempre que al menos una venta se haya descontado.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> <code>markWarehouseExit</code> ya abre el modal permanente de resumen (<code>exitSummary</code>) separando ventas descontadas y no descontadas con motivo. <em>(Nota: no se ejecutó una salida real para no mover stock).</em>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar pop-up en Ver ventas</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">33. Congelar la receta al surtir y bloquear salidas con discrepancia real</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> las ventas ya surtidas se comparan contra la receta "en vivo". Si se actualiza el recetario días después (como ocurrió con la venta <code>2000016657990461</code> el 18 dic tras surtirse el 15 dic), aparecen piezas nuevas en <code>0x</code> y en rojo como error de escaneo. Además, el sistema permite autorizar y descontar ventas con discrepancia real (<code>has_discrepancy: true</code>).</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Congelar la receta (snapshot):</strong> al cargar o confirmar el surtido de una venta, guardar copia fija de los componentes y cantidades vigentes. Futuras actualizaciones del recetario solo aplican a ventas nuevas, nunca alteran retrospectivamente ventas ya surtidas.</li>
-                   <li><strong>Aviso claro si la receta cambió antes de salir:</strong> mostrar etiqueta explícita (ej. <code>Receta modificada después del surtido</code>) en lugar de mostrar <code>0x</code> en rojo como error de escaneo.</li>
-                   <li><strong>Bloquear salida con discrepancia real:</strong> impedir descontar (tanto en pantalla <code>canMarkWarehouseExit</code> como en el servidor <code>POST /nova-vendor/sales/reviews/warehouse-exit</code>) cualquier venta con <code>has_discrepancy: true</code> o <code>matches: false</code>, salvo que tenga una excepción explícita autorizada.</li>
-                   <li><strong>Consistencia visual en Ver detalle:</strong> marcar también en rojo (<code>class="mismatch"</code>) los componentes con diferencia en el modal <em>Ver detalle</em>, igual que en la tabla principal.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> bloqueo activo por discrepancia (<code>⚠ Discrepancia · salida bloqueada</code>), etiqueta de receta congelada (<code>↺ La receta cambió en Omova Hub · se conserva la original</code>) y marcado en rojo (<code>.mismatch</code>) dentro de <em>Ver detalle</em>.
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar ejemplos en Ver ventas</button>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Dudas D18 y D19 confirmadas (28 de diciembre de 2026)</strong>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>D18:</strong> Siempre se vuelve a surtir; nadie autoriza diferencias de cantidad (cancelar / sin stock → editar receta puntual si aplica → resurtir).</li>
-                     <li><strong>D19:</strong> Congelar la receta desde que se carga la venta y conservarla al reactivar, avisando si cambió en Omova Hub para que Operaciones decida si la edita.</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">34. Fibra y Resina (OCF): 1 solo escaneo en almacén por código de fibra/resina (la cantidad solo descuenta stock)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en las recetas de Fibra y Resina, el HUB está tomando la columna <code>Cantidad</code> (ej. <code>2,500</code> cm² de fibra o <code>300</code> g de resina) como el número de escaneos que debe hacer almacén en el <em>Panel de surtido</em>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Solo para Fibra y Resina (OCF):</strong> la columna <strong>Cantidad</strong> de la receta indica únicamente cuánto se <strong>descuenta del stock</strong> (fibra almacenada en <code>m²</code> con descuento en <code>cm²</code>/<code>cm³</code>; resina/catalizador y chopped almacenados en <code>kg</code> con descuento en <code>g</code>), <strong>no</strong> cuántos escaneos se hacen en almacén.</li>
-                   <li><strong>1 solo escaneo por código de fibra o resina:</strong> en el <em>Panel de surtido</em> únicamente es necesario escanear <strong>1 vez</strong> el código de la fibra y <strong>1 vez</strong> el de la resina/catalizador (no hay forma de validar con escaneos la cantidad física cortada o pesada). Al escanearlo 1 vez queda al 100% y al dar salida se descuenta del inventario la cantidad completa de la receta.</li>
-                   <li><strong>Blindaje por clave OCF (no depender solo de <code>CM2</code>/<code>CM3</code>/<code>GR</code>):</strong> aplicar esta regla de 1 escaneo a todas las claves de fibra y resina/catalizador (<code>OCF-###</code>, <code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code>, <code>CRN1</code>, <code>OMUV2</code>, <code>CFUV2</code>, <code>OMP1</code>) y a unidades <code>M2</code>, <code>M LINEAL</code>, <code>KG</code>, <code>KILOS</code> además de <code>CM2</code>, <code>CM3</code>, <code>GR</code>, para que nunca vuelva a pedir cientos o miles de escaneos.</li>
-                   <li><strong>Sin cambios para piezas:</strong> los <strong>flakes</strong> (<code>CFF-###</code>, <code>PZA</code>) y la línea <strong>Automotriz</strong> (<code>AFZ</code>) se siguen escaneando pieza por pieza como siempre.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Probar 1 escaneo en Panel de surtido</button>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Publicado en línea el 22 de diciembre de 2026</strong>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li>1 escaneo confirma toda la cantidad de la receta para <code>OCF-###</code>, <code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code>, <code>CRN1</code>, <code>OMUV2</code>, <code>CFUV2</code>, <code>OMP1</code> y cualquier parte en <code>CM2</code>, <code>CM3</code>, <code>GR</code>, <code>M2</code>, <code>M LINEAL</code>, <code>KG</code> o <code>KILOS</code>, aunque Números de parte aún diga <code>M LINEAL</code> o <code>KILOS</code>. Al dar salida se descuenta la cantidad completa de la receta.</li>
-                     <li>Los flakes (<code>CFF-###</code>) y la línea Automotriz se siguen escaneando pieza por pieza. La instrucción de corte siempre habla en <code>cm²</code>.</li>
-                     <li><strong>Para revisar:</strong> las existencias de fibra cargadas el 18 de diciembre están en metros (ej. <code>OCF-001</code>: 1,000 con costo $160.61), pero las recetas descuentan <code>cm²</code> (ej. 2,500). Al cambiar la unidad a <code>CM2</code> conviene recargar esas existencias en <code>cm²</code> (1 m² = 10,000 cm²); si no, la salida de almacén de una venta de 2,500 cm² se bloquea por existencia insuficiente (hay 1,000).</li>
-                   </ul>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">35. Prioridad 1 — Unidades base en Surtido/Ventas, aviso de pesado para fibra forjada y <code>cm²</code> / <code>g</code> en Existencias</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Panel de surtido</em> y <em>Ver ventas</em> se concatena la unidad de compra del catálogo (<code>500 m lineal</code>, <code>50 kilos</code>), contradiciendo el descuento real; <code>OCF-006</code>/<code>OCF-007</code> muestran aviso de corte; y en <em>Existencias</em> las fibras en rollo muestran <code>cm³</code> mientras Resina UV (<code>OMV2</code>/<code>OMUV2</code>) sale sin sufijo <code>g</code>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Panel de surtido y Ver ventas:</strong> mostrar siempre la <strong>unidad base de descuento</strong> (<code>cm²</code> para fibra en rollo, <code>g</code> para fibra forjada y resinas/catalizadores, <code>pza</code> para flakes).</li>
-                   <li><strong>Fibra forjada (<code>OCF-006</code> y <code>OCF-007</code>):</strong> el banner naranja dice <code>⚖ Pesar X g de OCF-006</code> (en lugar de <code>Cortar ... cm²</code>), ya que se pesa y no se corta.</li>
-                   <li><strong>Existencias (<code>/inventario/existencias</code>):</strong> corregir <code>cm³</code> → <code>cm²</code> en las 9 fibras en rollo (<code>OCF-001..005</code>, <code>008..011</code>) y garantizar sufijo <code>g</code> en Resina UV (<code>OMUV2</code> / alias <code>OMV2</code>) y fibra forjada.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> <em>Existencias</em> ya muestra <code>cm²</code> en fibras en rollo (<code>OCF-001..005</code>, <code>008..011</code>) y <code>g</code> en forjada y resinas (<code>OCF-006/007</code>, <code>OMUV2/OMV2</code>, <code>OM1</code>, <code>CF1</code>, <code>CFUV2</code>, <code>CN1</code>, <code>RN1</code>); <em>Ver ventas</em> y <em>Panel de surtido</em> ya muestran <code>cm²</code> y <code>g</code> con soporte <code>⚖ Pesar</code>.
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Probar en Panel de surtido</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Ver unidades en Ver ventas</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/existencias');">Verificar Existencias (cm² y g)</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">36. Prioridad 2 — Activar <code>purchase_unit</code> (<code>m²</code> y <code>kg</code> en Ingresos) + regla de Carga inicial</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la función <code>toStockQty</code> ya existe en el frontend, pero todos los números de parte devuelven <code>purchase_unit: null</code>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong><code>M2</code> → <code>cm²</code> × 10,000 (sin depender del ancho del rollo):</strong> <code>OCF-001</code>, <code>OCF-002</code>, <code>OCF-003</code>, <code>OCF-004</code>, <code>OCF-005</code>, <code>OCF-008</code>, <code>OCF-009</code>, <code>OCF-010</code>, <code>OCF-011</code>.</li>
-                   <li><strong><code>KILOS</code> → <code>g</code> × 1,000:</strong> <code>OCF-006</code>, <code>OCF-007</code>, <code>OM1</code>, <code>RN1</code>, <code>OMUV2</code> (y <code>OMV2</code>), <code>CF1</code>, <code>CFUV2</code>, <code>CN1</code>.</li>
-                   <li><strong>Catálogo, <code>+ Nueva orden</code> y <code>+ Carga histórica</code>:</strong> activar <code>purchase_unit</code> en Números de parte, permitir hasta 3 decimales (<code>step="0.001"</code>) y convertir automáticamente a <code>cm²</code> / <code>g</code> al ingresar a inventario.</li>
-                   <li><strong>Existencias iniciales (<code>/inventario/carga-inicial</code>):</strong> confirmado que <strong>no aplica</strong> esta conversión; siempre recibe cantidades ya en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>).</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
-                   <strong>Revisión en línea (29 de diciembre de 2026) · Parcial / pendiente:</strong>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>Listo ✓:</strong> el frontend ya implementa <code>toPurchaseQty</code>, <code>toStockQty</code>, <code>toPurchaseCost</code> y <code>toStockCost</code>.</li>
-                     <li><strong>Pendiente:</strong> la API (<code>/nova-vendor/inventario/purchase-orders/options</code>) sigue devolviendo <code>"purchase_unit": null</code> en todas las claves OCF (y <code>unit: "M LINEAL"</code> en catálogo), por lo que la conversión aún no se activa.</li>
-                     <li><strong>Pendiente:</strong> agregar en <em>Carga inicial</em> (<code>/inventario/carga-inicial</code>) el aviso de que ahí siempre se captura en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>) sin conversión.</li>
-                   </ul>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Probar conversión en Ingresos (REL-OCF-02)</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Duda D15 confirmada (28 de diciembre de 2026):</strong> se queda en <strong><code>m²</code> en todo el proceso (como D13)</strong> porque los rollos de fibra llegan en distintos anchos. Se descarta el cambio a <code>M LINEAL</code>.
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">37. Filtro de Salida de almacén en Ver ventas (Con salida / Sin salida)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué se necesita:</strong> en <em>Ver ventas</em>, agregar un filtro en la barra superior para separar rápidamente las ventas que <strong>ya tienen salida de almacén</strong> de las que <strong>aún no tienen salida</strong>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Opciones del selector: <strong>Salida: Todas</strong>, <strong>Con salida de almacén</strong> y <strong>Sin salida de almacén</strong>.</li>
-                   <li>Funciona combinado con el buscador y los demás filtros (canal, Full, revisión y periodo).</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> selector <strong>Salida: Todas</strong> (<code>Con salida de almacén</code> / <code>Sin salida de almacén</code>) visible y operando en <em>Ver ventas</em>.
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar filtro en Ver ventas</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">38. Conservar fecha del primer surtido y mostrar fecha de reactivación en ventas canceladas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> cuando una venta ya surtida se cancela en <em>Ver ventas</em>, regresa a <em>Cargar ventas</em> esperando reactivación. Si al reactivarla se muestra sin historial, una venta vieja parece recién cargada cada vez que se cancela y reactiva.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Conservar fecha del primer surtido:</strong> guardar de forma fija la fecha/hora del primer surtido (<code>first_picked_at</code>) cuando una venta se cancela en <em>Ver ventas</em>; nunca borrarla ni sobreescribirla aunque se reactive varias veces.</li>
-                   <li><strong>Mostrar fecha de reactivación:</strong> al reactivar la venta desde <em>Cargar ventas</em>, guardar y mostrar visiblemente <code>↺ Reactivada: fecha/hora</code> junto a <code>1.er surtido: fecha/hora</code> en <em>Cargar ventas</em>, <em>Panel de surtido</em> y <em>Ver ventas</em> (tabla y <em>Ver detalle</em>).</li>
-                   <li>Así se distingue de inmediato que no es una venta nueva, conservando su trazabilidad completa.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> <code>1.er surtido</code> (<code>first_picked_at</code>) y <code>↺ Reactivada</code> (<code>reactivated_at</code>) confirmados en <em>Ver ventas</em> (ej. venta <code>2000016881523671</code>), <em>Panel de surtido</em> y <em>Cargar ventas</em>.
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/cargar');">Probar reactivación en Cargar ventas</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Ver en Ver ventas</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">39. Devolución confirmando números de parte</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> <em>Devolución</em> regresa todas las piezas de la venta a DEV pidiendo solo el motivo.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Listar lo que salió por número de parte y entrada, sin nada marcado; el usuario confirma cuáles regresan y cuántas piezas.</li>
-                   <li>Permitir devolución parcial y registrar después lo pendiente, sin devolver dos veces.</li>
-                   <li>Ventas sin registro de entradas (ej. <code>VTA-0003</code>): confirmar la entrada de cada parte; si no existe, crear una entrada de devolución sin pedimento ni costo.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> el modal de <em>Devolución</em> ya lista cada pieza con casilla <code>Regresa</code>, <code>Pendiente</code>, <code>Cantidad</code> parcial, selector de entrada destino (<code>ENT-...</code>) y <code>Motivo *</code>. <em>(Nota: guardado real no ejecutado para no alterar stock).</em>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas');">Probar en Ver ventas</button>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Duda D20 confirmada (28 de diciembre de 2026):</strong> la fibra cortada (<code>cm²</code>) y resina/catalizador (<code>g</code>) devueltos <strong>se registran como merma</strong> sin sumarse a existencias disponibles (ni AZ ni DEV). Flakes y piezas (<code>pza</code>) sí regresan a DEV.
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">40. Ajuste a la baja de un release, con confirmación</strong>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>En <em>Órdenes y releases</em> → <em>Detalle</em>, botón <strong>− Ajustar</strong> en cada release: piezas a quitar (máximo lo pendiente por ingresar), motivo y quién solicita.</li>
-                   <li>Queda como <strong>Ajuste por confirmar</strong>; no cambia cantidades hasta que otra persona lo confirme. También se puede rechazar.</li>
-                   <li>Al confirmar, las piezas regresan a <em>Por pedir</em> de la orden (si la orden está cerrada, quedan como faltante cerrado).</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> implementado en código publicado (botón <strong>− Ajustar</strong>, modal <em>Ajustar release</em>, estado <em>Ajuste por confirmar</em> y permiso <code>releaseAdjustConfirm</code>). <em>(Nota: de las 65 órdenes actuales, 64 están <code>CONSUMIDA</code> y la única abierta no tiene releases, por lo que no se vio un release elegible en pantalla).</em>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ordenes-de-compra');">Probar en Órdenes y releases</button>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Duda D21 confirmada (28 de diciembre de 2026):</strong> confirma <strong>solo Coordinación</strong> (además de Superadministrador), validando en el servidor que el usuario en sesión sea distinto a quien solicitó.
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">41. Quitar error global de consola (<code>booting</code>) y habilitar Panel de Control</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> todas las pantallas en línea lanzan en consola <code>Cannot read properties of undefined (reading 'booting')</code> (línea 534) y el <em>Panel de Control</em> (<code>/dashboards/main</code>) abre completamente en blanco.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Corregir el script de arranque para eliminar el error global de consola en todas las pantallas.</li>
-                   <li>Mostrar un <strong>Panel de Control operativo</strong> en <code>/dashboards/main</code> con tarjetas clicables (ventas por surtir, por revisar, releases activos, partes con existencia) y accesos rápidos a las tareas del día.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> <strong>0 errores en consola</strong> (fin del error <code>booting</code>) y <code>/dashboards/main</code> ya abre operativo con 4 tarjetas KPI clicables y 8 accesos rápidos.
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/dashboards/main');">Probar en Panel de Control</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">42. Separar piezas, <code>g</code> y <code>cm²</code> en Existencias, etiquetas de Recepción/Ingresos y unidad base en Números de parte</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Existencias</em> se suman piezas, gramos y cm² como <code>55,173,049 piezas</code>; en <em>Recepción</em> e <em>Ingresos</em> la sublínea dice <code>kilos · m lineal</code>; y en <em>Números de parte</em> se reporta <code>13,487,300 M LINEAL</code> y <code>51,015 KILOS</code>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>En <code>/inventario/existencias</code>, separar <strong>piezas</strong>, <strong>g</strong> y <strong>cm²</strong> en las tarjetas (<code>AZ</code>, <code>FULL</code>, <code>DEV</code>) y en el total general.</li>
-                   <li>En <em>Recepción de material</em> e <em>Ingresos</em>, mostrar <code>cm²</code> y <code>g</code> en la sublínea de exclusión (en lugar de <code>kilos</code> y <code>m lineal</code>).</li>
-                   <li>En <em>Números de parte</em>, mostrar la unidad base real (<code>cm²</code>, <code>g</code>, <code>pza</code>) junto a la existencia.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
-                   <strong>Revisión en línea (29 de diciembre de 2026) · Pendiente:</strong>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>Listo ✓:</strong> los contadores principales de Recepción/Ingresos ya excluyen fibra y resina, y cada fila de Existencias muestra <code>g</code> y <code>cm²</code>.</li>
-                     <li><strong>Pendiente:</strong> separar <code>pza</code>, <code>g</code> y <code>cm²</code> en las tarjetas y total de <em>Existencias</em>, corregir <code>kilos · m lineal</code> → <code>g · cm²</code> en Recepción/Ingresos, y mostrar unidad base junto a la existencia en <em>Números de parte</em>.</li>
-                   </ul>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/existencias');">Ver tarjetas en Existencias</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Ver sublínea en Ingresos</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');">Ver Números de parte</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">43. Proteger Pedimentos contra notación científica de Excel (<code>E+14</code>)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> pedimentos importados desde Excel en notación científica (ej. <code>2.616186160037E+14</code>) se guardan y muestran sin aviso, perdiendo los últimos dígitos reales.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Alerta visible en registros ya dañados:</strong> mostrar la etiqueta roja <code>⚠ Notación científica · corregir</code> junto a cualquier pedimento con formato <code>E+</code> en <em>Ingresos</em>, <em>Recepción</em> y <em>Números de importación</em> (ver ejemplo <code>REL-HIST-PED</code> en etapa <em>Todas</em>).</li>
-                   <li><strong>Bloqueo al capturar o importar:</strong> rechazar pedimentos en notación científica en <em>Recibir material</em>, <em>Carga histórica</em>, <em>Números de importación</em> y <em>Carga inicial</em>, explicando que en Excel la columna debe ir en formato <strong>Texto</strong>.</li>
-                   <li><strong>Exportación XLSX como texto:</strong> al descargar XLSX, guardar siempre la columna <em>Pedimento</em> como texto para que Excel no vuelva a redondear los 15 dígitos.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
-                   <strong>Revisión en línea (29 de diciembre de 2026) · Parcial:</strong>
-                   <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>Listo ✓:</strong> la alerta roja <code>⚠ Notación científica · corregir</code> ya aparece en <em>Ingresos</em> (ej. <code>2.616186160037E+14</code>) y en <em>Listados base → Números de importación</em> (ej. <code>2.6161861601104E+14</code>).</li>
-                     <li><strong>Pendiente:</strong> no hay validación en los formularios del navegador que bloquee capturar/importar un pedimento <code>E+</code> antes de enviar (tampoco se probó en modo consulta si el servidor lo rechaza al guardar ni si la descarga XLSX exporta la columna Pedimento como texto).</li>
-                   </ul>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setReleaseStage('ingresos', ''); HubApp.go('/inventario/ingresos');">Ver pedimento dañado en Ingresos</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/carga-inicial');">Ver aviso en Carga inicial</button>
-                 </div>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.86rem;color:#14532d;">
-                   <strong>Duda D22 confirmada (28 de diciembre de 2026):</strong> botón para editar el pedimento en <em>Ingresos</em>, permitido únicamente a <strong>Coordinación y Finanzas</strong> (más Superadministrador), validando 15 dígitos en texto sin <code>E+</code> y guardando bitácora del cambio.
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">44. Evitar recortes en pantallas medianas (<code>Movimientos</code> y <code>Listados base</code>) y quitar fila fantasma al cargar</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en ventanas de laptop o pantallas medianas, el botón <strong>Buscar</strong> de <em>Movimientos</em> se corta a la derecha; en <em>Listados base</em> se recortan pestañas, formulario y tabla, y al cambiar a <em>Almacenes</em> o <em>Números de importación</em> aparece una fila vacía <code>— · — · ACTIVO</code> mientras dice <em>Cargando…</em>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>En <em>Movimientos</em>, permitir que la barra de filtros salte de renglón (<code>flex-wrap</code>) para que el botón <strong>Buscar</strong> siempre sea visible.</li>
-                   <li>En <em>Listados base</em>, ajustar pestañas y formulario en grilla adaptable con scroll horizontal limpio en la tabla.</li>
-                   <li>Mientras cargan las pestañas de <em>Listados base</em>, mostrar solo un mensaje limpio de carga (<em>Cargando registros…</em>) sin pintar filas vacías <code>— · — · ACTIVO</code>.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> a <code>1280px</code> el botón <strong>Buscar</strong> en <em>Movimientos</em> ya envuelve sin cortarse; <em>Listados base</em> ya no se desborda y muestra <em>Cargando registros…</em> sin la fila fantasma <code>— · — · ACTIVO</code>.
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/movimientos');">Probar en Movimientos</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/entidades-fiscales');">Probar en Listados base</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">45. Incluir años (Automotriz) o medida en cm (Fibra) en la descripción de la comanda impresa</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en la comanda impresa del <em>Panel de surtido</em> (ticket térmico y etiqueta 4×2), la descripción del producto a surtir sale sin el rango de años del vehículo ni la medida de la fibra.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Línea Automotriz (AFZ):</strong> agregar los años de la receta (<code>Año_Inicio–Año_Final</code>, ej. <code>2007–2016</code>) como parte de la descripción del producto en la comanda impresa.</li>
-                   <li><strong>Fibra y Resina (OCF):</strong> agregar la medida en centímetros (<code>Largo × Alto cm</code>, ej. <code>100 × 25 cm</code>, tomada de <code>Año_Inicio × Año_Final</code>) dentro de la descripción del producto (solo cuando la receta lleve medida &gt; 0; en <code>RESINA</code> o <code>FLAKES</code> no imprime vacío ni <code>0 × 0</code>).</li>
-                   <li><strong>Cómo probarlo aquí:</strong> en <em>Panel de surtido</em> haz clic en <strong>Imprimir comanda</strong> (en una venta Automotriz y en una de Fibra) para ver la vista previa comparando el switch apagado vs encendido.</li>
-                 </ul>
-                 <div style="margin-top:8px;padding:8px 10px;border:1px solid #86efac;background:#f0fdf4;border-radius:8px;font-size:0.85rem;color:#14532d;">
-                   <strong>Verificado en línea el 29 de diciembre de 2026:</strong> tanto el ticket como la etiqueta 4×2 ya imprimen <code>print_spec</code>; en Automotriz las ventas en cola ya traen el rango de años (ej. <code>2002–2007</code>, <code>2018–2023</code>) y en Resina no imprime <code>0×0</code>. <em>(Nota: sin venta de Fibra en cola hoy para confirmar una muestra viva de <code>Largo × Alto cm</code>).</em>
-                 </div>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Probar comanda en Panel de surtido</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">47. Ajuste a la baja de existencias por diferencia, con confirmación de Coordinación (BIZOP)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> el cambio #40 permite bajar piezas de un release <em>pendiente de ingresar</em>, pero no existe forma de ajustar la <strong>existencia ya ingresada en almacén</strong> cuando hay una diferencia física (conteo físico, pieza dañada o merma).</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Solo hacia abajo:</strong> nunca permite subir existencias (hacia arriba siempre entra por orden de compra y release).</li>
-                   <li><strong>Solicitud en <em>Existencias</em>:</strong> botón <strong>− Ajustar existencia</strong> (y por partida/entrada) para elegir almacén (<code>AZ</code>, <code>FULL</code> o <code>DEV</code>), entrada específica o descuento automático <strong>PEPS</strong>, cantidad a descontar (máximo disponible), motivo obligatorio y quién solicita.</li>
-                   <li><strong>Confirmación obligatoria de Coordinación (BIZOP):</strong> queda en estado <strong>Ajuste por confirmar</strong> sin mover inventario hasta que otra persona con rol <strong>Coordinación (BIZOP)</strong> (o Superadministrador, distinto a quien solicitó) lo confirme o rechace.</li>
-                   <li><strong>Trazabilidad en Kardex:</strong> al confirmarse, descuenta la existencia y registra movimiento tipo <code>AJUSTE</code> (−) en <em>Movimientos</em> con motivo, entrada afectada, quién solicitó y quién confirmó.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/existencias');">Probar ajuste en Existencias</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/movimientos');">Ver movimiento AJUSTE en Kardex</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">48. Validador de Omova Hub: aceptar claves con punto, validar catálogo y bloquear confirmación con errores</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la importación <code>#342</code> rechaza claves válidas con punto como <code>OMJ-452.05</code>, deja pasar códigos inexistentes (<code>CCF-001..CCF-010</code>) solo como advertencia y mantiene activo <code>CONFIRMAR IMPORTACIÓN</code> aunque existan filas inválidas.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Aceptar claves válidas con punto (<code>OMJ-###.##</code> y <code>OMJ-###.#</code>, ej. <code>OMJ-452.05</code>).</li>
-                   <li>Validar contra <em>Números de parte</em> que todos los códigos de cada receta existan y marcar error bloqueante cuando falte alguno (ej. <code>CCF-001</code>).</li>
-                   <li>Bloquear <code>CONFIRMAR IMPORTACIÓN</code> mientras haya filas con error, explicando cuántas faltan por corregir.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.selectImport(342); HubApp.go('/omova-hub');">Probar importación #342 en Omova Hub</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">49. Sincronizar venta autorizada sin salida en Ver ventas (caso <code>#2000020365301480</code>)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> una venta autorizada que aún no sale de almacén (<code>authorized</code> + <code>warehouse_exited: false</code>) sigue mostrando botones de revisión pendiente (<code>⊙ Sí</code>, <code>× No</code>, <code>Autorizar venta</code>) y ningún botón directo para darle salida.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Mostrar estado sincronizado <strong><code>✓ Autorizada · sin salida</code></strong> con botón directo <strong><code>🛒 Dar salida</code></strong> tanto en la fila como en <em>Ver detalle</em>.</li>
-                   <li>Dejar <em>Volver a revisión</em> como acción secundaria en lugar de botones contradictorios de aprobación.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsVentas.setField('reviewQuery', '2000020365301480'); HubApp.go('/ventas');">Ver caso #2000020365301480 en Ver ventas</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">50. No cerrar OC como <code>CONSUMIDA</code> con releases abiertos (<code>DC165</code>), tope de releases y validación en <code>Ingresar</code></strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> <code>DC165</code> marca <code>CONSUMIDA</code> teniendo el release <code>0000251</code> (240 pzas) todavía en <em>Por ingresar</em>; permite pedir más piezas que las autorizadas; y el modal <em>Ingresar</em> admite <code>0</code> o cantidades mayores al saldo.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Mantener la OC en <code>PARCIAL</code> mientras tenga releases en <em>Por recibir</em> o <em>Por ingresar</em>; solo pasa a <code>CONSUMIDA</code> al completar todos los ingresos.</li>
-                   <li>Impedir desde servidor que los releases superen las piezas autorizadas de la OC (salvo usando <code>＋ Ampliar</code>).</li>
-                   <li>En <em>Ingresar</em>, exigir <code>min="1"</code>, <code>max="pendiente"</code> y aceptar cantidad menor solo si se marca <em>Cerrar con faltante</em>.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setOrdFilter('ordQuery', 'DC165'); HubApp.go('/inventario/ordenes-de-compra');">Ver DC165 en Órdenes</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setReleaseStage('ingresos', 'to_ingress'); HubApp.go('/inventario/ingresos');">Probar modal Ingresar (0000251)</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">51. Candados en <code>✎ Editar receta</code> (solo enteros) y <code>+ Nuevo traslado</code> (mismo almacén, stock y entidad fiscal)</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> editar receta de venta permite decimales como <code>1.5</code>; y <em>+ Nuevo traslado</em> deja elegir el mismo almacén en <code>De *</code> y <code>A *</code>, no limita al disponible en origen y deja <code>Propietario</code> opcional (<code>Todos</code>).</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Editar receta (<code>/ventas/cargar</code>):</strong> exigir solo enteros (<code>step="1"</code> y validación en servidor).</li>
-                   <li><strong>Nuevo traslado (<code>/inventario/traslados</code>):</strong> bloquear <code>De *</code> = <code>A *</code>, forzar enteros, limitar al stock disponible en origen y exigir <strong>Propietario (entidad fiscal)</strong> obligatorio.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/traslados');">Probar en Traslados</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/cargar');">Probar en Cargar ventas</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">52. Candados contra duplicados y errores en Proveedores, Importaciones, Categorías y Órdenes</strong>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li><strong>Proveedores:</strong> impedir RFC / ID fiscal duplicados y validar formato (RFC nacional 12–13 caracteres o ID internacional).</li>
-                   <li><strong>Números de importación:</strong> advertir y bloquear pedimentos duplicados en dos importaciones distintas (ej. <code>5TH</code> y <code>6TH</code>).</li>
-                   <li><strong>Categorías:</strong> convertir <em>Categoría</em> en catálogo controlado y normalizado para evitar erratas y filtros fragmentados.</li>
-                   <li><strong>Órdenes de compra:</strong> impedir guardar sin folio o con código duplicado (ej. <code>DC061</code>) y alertar si un costo unitario varía ≥50 % frente al histórico.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setListadosTab('Números de importación'); HubApp.go('/inventario/entidades-fiscales');">Probar en Listados base</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');">Ver categorías controladas</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ordenes-de-compra');">Probar alerta de costo en OC</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">53. Cálculo de Ritmos de venta (3M, 6M, 12M) con meses reales de historial</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Números de parte</em> siempre divide entre <code>3</code>, <code>6</code> y <code>12</code> fijos aunque el sistema tenga menos meses de historial, subestimando el ritmo mensual real.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Dividir entre los meses reales con historial en periodos en curso (ej. 3M con 2 meses reales) y mostrar <code>—</code> hasta cumplir el periodo completo (6M y 12M).</li>
-                   <li>Actualizar la nota explicativa en <em>Detalle</em> del número de parte.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');">Ver ritmos en Números de parte</button>
-                 </div>
-               </div>
-               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">54. Trazabilidad de devoluciones (DEV vs Merma) y <code>Descargar XLSX</code> en Ver ventas</strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <code>/ventas</code> las devoluciones quedan mezcladas dentro de <em>Con salida de almacén</em>, <em>Ver detalle</em> no muestra qué regresó a <code>DEV</code> vs <em>merma</em> y no existe botón <em>Descargar XLSX</em>.</p>
-                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>Agregar filtro dedicado <strong><code>Devueltas</code></strong> separado de <em>Con salida (sin devolución)</em>.</li>
-                   <li>Mostrar en <em>Ver detalle</em> el desglose de piezas que regresaron a <code>DEV</code> y las registradas como <strong>merma</strong> (caso <code>#2000016704663301</code>).</li>
-                   <li>Agregar <strong><code>Descargar XLSX</code></strong> en <code>/ventas</code> respetando todos los filtros aplicados y guardando el ID de venta de 16 dígitos como texto.</li>
-                 </ul>
-                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsVentas.setField('reviewExitFilter', 'returned'); HubApp.go('/ventas');">Ver Devueltas y XLSX en Ver ventas</button>
-                 </div>
-               </div>
-             </div>
-             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
-               <span style="font-size:0.84rem;color:#64748b;">Estado actual: <strong>${isOn ? 'Cambios solicitados ENCENDIDO' : 'Modo actual en línea (APAGADO)'}</strong></span>
-               <button type="button" class="hub-btn-sm primary" onclick="HubApp.toggleRequestedChanges(${!isOn}); document.getElementById('hub-modal-root').remove();">
-                 ${isOn ? 'Probar modo actual en línea (Apagar)' : 'Activar cambios solicitados'}
-               </button>
-             </div>`)
-          );
-          const summary = document.getElementById('hub-modal-root');
-          summary?.querySelector('.hub-modal-card > div:last-child')?.insertAdjacentHTML('beforeend',
-            `<section class="hub-access-summary">
-               <strong>Cambio 46 · Roles y permisos</strong>
-               <p>En la barra superior, enciende <strong>Simular roles</strong> y elige un perfil en <strong>Simular usuario</strong>. Apaga el mismo interruptor para volver a la vista habitual. Funciona con <strong>Cambios solicitados</strong> encendido o apagado.</p>
-               <p>Usuarios está en <strong>Recursos → Other</strong>. Roles, Permisos y la matriz están en <strong>Recursos → Roles &amp; Permisos</strong> para Superadministrador y Coordinación.</p>
-               <p style="margin-top:6px;padding:6px 8px;border:1px solid #86efac;background:#f0fdf4;border-radius:6px;font-size:0.84rem;color:#14532d;"><strong>D16 y D17 confirmadas (28 dic):</strong> al activar roles se retiran los borrados temporales (cambios 10 y 15); <strong>Operaciones y Coordinación</strong> entran al Panel de surtido para consultar e imprimir comandas, sin escanear.</p>
-               <div style="margin:8px 0;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
-                 <strong>Revisión en línea (29 de diciembre de 2026) · Estructura publicada, roles apagados:</strong> ya aparece <em>Recursos → Roles &amp; Permisos → Matriz de permisos</em> (<code>/seguridad/accesos</code>) con los 9 perfiles y 45 procesos y <em>Permisos</em> lista 234 permisos ✓. Pendiente crear los 9 roles en <em>Roles</em> (hoy tiene 0) y encender el modo de roles cuando se confirme su activación.
-               </div>
-               ${HubRoles.canVisit('/seguridad/accesos') ? `<a class="hub-btn-sm" href="#/seguridad/accesos" onclick="document.getElementById('hub-modal-root').remove()">Abrir guía y matriz</a>` : ''}
-             </section>`);
-          if (summary) HubRoles.applyControls(summary);
-          HubApp.toggleChangeDone('__init__', false);
+        openChangesSummary(tab) {
+          if (window.HubLayersGuide) HubLayersGuide.open(tab);
         },
         toggleUserMenu(e) {
           if (e) e.stopPropagation();
@@ -1524,9 +629,79 @@
         }
       };
 
+      // Puente para que las vistas de Capa 3 (v2) operen integradas sobre HubApp y HubRoles
+      const FIN_TO_HUB_USER = {
+        finanzas: 'finance',
+        direccion: 'admin',
+        autorizador: 'coord',
+        solicitante: 'planning',
+        almacen: 'receiving'
+      };
+
+      window.HubAppV2 = {
+        go: HubApp.go,
+        render: HubApp.render,
+        closeUserMenu: HubApp.closeUserMenu,
+        switchRole(finRoleId) {
+          if (window.FinStore) FinStore.setRole(finRoleId);
+          const mapped = FIN_TO_HUB_USER[finRoleId];
+          if (mapped && HubRoles.isEnabled()) {
+            HubRoles.selectUser(mapped);
+            return;
+          }
+          HubApp.render();
+        },
+        openRoleMatrix() {
+          if (!window.FinStore) {
+            HubApp.go('/seguridad/accesos');
+            return;
+          }
+          const current = FinStore.getRole().id;
+          const rows = [
+            ['Crear Borrador y pasar a Solicitada', 'Sí', 'Sí', 'No', 'Sí', 'Lectura'],
+            ['Pasar a En validación y Autorizada', 'No', 'Sí', 'No', 'Sí (según tope)', 'Sí'],
+            ['Crear Release (órdenes autorizadas)', 'Sí (Armando)', 'Lectura', 'No', 'Lectura', 'Lectura'],
+            ['Recepción de material e Ingresos', 'Lectura', 'Lectura', 'Sí', 'Lectura', 'Lectura'],
+            ['Subir facturas, anticipos y pagos en CXP', 'No', 'No', 'No', 'Sí', 'Lectura'],
+            ['Gestionar Proveedores (finanzas) y Precios', 'Catálogos', 'Sí', 'No', 'Sí', 'Lectura'],
+            ['Ver Resumen financiero y exportar reportes', 'No', 'Sí', 'No', 'Sí', 'Sí']
+          ];
+          HubViews.showModal(
+            'Matriz de roles en Compras y Finanzas (Capa 3)',
+            `<p style="margin-top:0;font-size:12.5px;color:#475569;">Regla de separación de 3 roles en el ciclo de compra (sincronizada con el usuario activo de Capa 2). Haz clic en un perfil para probarlo:</p>
+             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+               ${Object.values(FinStore.ROLES).map((r) => `<button type="button" class="fin-btn ${r.id === current ? 'primary' : ''}" onclick="HubAppV2.switchRole('${r.id}'); document.getElementById('hub-modal-root').remove();">${r.label} (${r.person})</button>`).join('')}
+               <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/seguridad/accesos');">Ver matriz general P-01 a P-45 →</button>
+             </div>
+             <div class="table-wrap">
+               <table style="width:100%;font-size:12px;">
+                 <thead>
+                   <tr>
+                     <th>ACCIÓN / PANTALLA</th>
+                     <th>Solicitante</th>
+                     <th>Validador / Autoriz.</th>
+                     <th>Almacén</th>
+                     <th>Finanzas / CXP</th>
+                     <th>Dirección</th>
+                   </tr>
+                 </thead>
+                 <tbody>
+                   ${rows.map((r) => `<tr>${r.map((c, i) => i === 0 ? `<td><strong>${c}</strong></td>` : `<td style="text-align:center;">${c}</td>`).join('')}</tr>`).join('')}
+                 </tbody>
+               </table>
+             </div>`,
+            'fin-modal-wide'
+          );
+        }
+      };
+
       window.HubApp = HubApp;
 
-      // Atajo de teclado '/' para buscador global y cierre de popovers
+      HubRoles.install();
+      // Sincronizar estado inicial consistente según layerLevel (0..3)
+      HubDB.state.requestedChangesEnabled = layerLevel >= 1;
+      HubRoles.setEnabled(layerLevel >= 2, { silent: true });
+
       document.addEventListener('keydown', (e) => {
         if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
           e.preventDefault();
@@ -1561,6 +736,11 @@
         }
       });
 
+      if (window.FinStore && typeof FinStore.subscribe === 'function') {
+        FinStore.subscribe(() => {
+          if (layerLevel >= 3) HubApp.render();
+        });
+      }
       HubDB.subscribe((st) => {
         updateSheetsMenuBadge(st);
         HubApp.render();
@@ -1568,6 +748,9 @@
 
       window.addEventListener('hashchange', () => HubApp.render());
 
+      if (window.Terminologia && typeof Terminologia.install === 'function') {
+        Terminologia.install();
+      }
       HubApp.render();
       HubDB.sync();
     })();

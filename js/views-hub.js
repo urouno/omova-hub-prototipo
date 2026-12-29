@@ -230,7 +230,6 @@
             <h1>Panel de Control</h1>
             <p>Resumen operativo del día en Omova HUB.</p>
           </div>
-          <span class="dashboard-console-ok" title="Cambio #41: sin error Uncaught TypeError (booting) en consola">✓ Consola sin errores de arranque</span>
         </header>
 
         <section class="purchase-summary dashboard-kpis">
@@ -431,8 +430,6 @@
             <button type="button" class="confirm-button" ${blockConfirm ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''} onclick="HubViewsHub.confirmImport(${currentImport.id})">CONFIRMAR IMPORTACIÓN</button>
             ${blockConfirm
               ? `<span style="padding:6px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.84rem;font-weight:600;">⚠ Bloqueado: corrige las ${currentImport.invalidRows} fila(s) con error antes de confirmar (Cambio #48).</span>`
-              : hasInvalid
-              ? `<span style="padding:6px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.82rem;">En línea permite confirmar parcialmente aun con ${currentImport.invalidRows} fila(s) inválida(s).</span>`
               : ''}
           </div>`
         : '';

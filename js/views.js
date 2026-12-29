@@ -15,14 +15,14 @@
     rootEl.querySelectorAll('*').forEach((el) => el.setAttribute(attr, ''));
   }
 
-  function showModal(title, bodyHtml) {
+  function showModal(title, bodyHtml, extraCardClass) {
     const existing = document.getElementById('hub-modal-root');
     if (existing) existing.remove();
     const wrap = document.createElement('div');
     wrap.id = 'hub-modal-root';
     wrap.className = 'hub-modal-backdrop';
     wrap.innerHTML = `
-      <div class="hub-modal-card" role="dialog" aria-modal="true">
+      <div class="hub-modal-card ${extraCardClass ? esc(extraCardClass) : ''}" role="dialog" aria-modal="true">
         <div class="hub-modal-header">
           <h3>${esc(title)}</h3>
           <button type="button" class="hub-modal-close" id="hub-modal-close-btn">Cerrar ✕</button>
@@ -37,11 +37,17 @@
   const HubViews = {
     esc,
     showModal,
-    setPartsQuery(q) { HubViewsInv.setPartsQuery(q); },
+    setPartsQuery(q) {
+      HubViewsInv.setPartsQuery(q);
+      if (global.HubViewsInvV2 && typeof global.HubViewsInvV2.setPartsFilter === 'function') {
+        global.HubViewsInvV2.setPartsFilter('partsQuery', q);
+      }
+    },
 
     render(route, db, container) {
       if (global.HubPartPicker) HubPartPicker.close();
       const cleanRoute = (route || '/omova-hub').split('?')[0];
+      const comprasOn = !!(global.HubApp && typeof global.HubApp.getLayerLevel === 'function' && global.HubApp.getLayerLevel() >= 3);
       let out = null;
 
       if (cleanRoute === '/dashboards/main') {
@@ -52,20 +58,32 @@
         out = HubViewsHub.renderReferenceView(cleanRoute);
       } else if (cleanRoute.startsWith('/resources/')) {
         out = HubViewsHub.renderNovaResourceRoute(cleanRoute, db);
+      } else if (comprasOn && cleanRoute === '/finanzas/resumen' && global.HubViewsFin) {
+        out = HubViewsFin.renderResumen(db);
+      } else if (comprasOn && cleanRoute === '/finanzas/ordenes-de-pago' && global.HubViewsFin) {
+        out = HubViewsFin.renderOrdenesDePago(db);
+      } else if (comprasOn && cleanRoute === '/finanzas/cuentas-por-pagar' && global.HubViewsFin) {
+        out = HubViewsFin.renderCuentasPorPagar(db);
+      } else if (comprasOn && cleanRoute === '/finanzas/precios' && global.HubViewsFin) {
+        out = HubViewsFin.renderPrecios(db);
+      } else if (comprasOn && cleanRoute === '/finanzas/facturacion' && global.HubViewsFin) {
+        out = HubViewsFin.renderFacturacion(db);
+      } else if (cleanRoute.startsWith('/finanzas/')) {
+        out = HubViewsInv.renderOrdenes(db);
       } else if (cleanRoute === '/inventario/entidades-fiscales') {
-        out = HubViewsInv.renderListadosBase(db);
+        out = (comprasOn && global.HubViewsInvV2) ? HubViewsInvV2.renderListadosBase(db) : HubViewsInv.renderListadosBase(db);
       } else if (cleanRoute === '/inventario/numeros-de-parte') {
-        out = HubViewsInv.renderNumerosDeParte(db);
+        out = (comprasOn && global.HubViewsInvV2) ? HubViewsInvV2.renderNumerosDeParte(db) : HubViewsInv.renderNumerosDeParte(db);
       } else if (cleanRoute === '/inventario/movimientos') {
         out = HubViewsInv.renderMovimientos(db);
       } else if (cleanRoute === '/inventario/carga-inicial') {
         out = HubViewsInv.renderCargaInicial(db);
       } else if (cleanRoute === '/inventario/ordenes-de-compra') {
-        out = HubViewsInv.renderOrdenes(db);
+        out = (comprasOn && global.HubViewsInvV2) ? HubViewsInvV2.renderOrdenes(db) : HubViewsInv.renderOrdenes(db);
       } else if (cleanRoute === '/inventario/recepcion-de-material') {
-        out = HubViewsInv.renderReleasesScreen(db, 'recepcion');
+        out = (comprasOn && global.HubViewsInvV2) ? HubViewsInvV2.renderRecepcion(db) : HubViewsInv.renderReleasesScreen(db, 'recepcion');
       } else if (cleanRoute === '/inventario/ingresos') {
-        out = HubViewsInv.renderReleasesScreen(db, 'ingresos');
+        out = (comprasOn && global.HubViewsInvV2) ? HubViewsInvV2.renderIngresos(db) : HubViewsInv.renderReleasesScreen(db, 'ingresos');
       } else if (cleanRoute === '/inventario/existencias') {
         out = HubViewsInv.renderExistencias(db);
       } else if (cleanRoute === '/inventario/traslados') {

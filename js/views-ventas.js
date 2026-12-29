@@ -644,9 +644,6 @@
                     : `<button type="button" class="print-order" onclick="HubViewsVentas.printOrder(${s.id})">${SVG_PRINT}${s.printed ? 'Reimprimir comanda' : 'Imprimir comanda'}</button>
                        ${s.printed ? '<span class="printed-order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>Comanda impresa</span>' : ''}
                        <button type="button" class="scan-button" onclick="HubViewsVentas.openScanModal(${s.id})">${SVG_BARS}Escanear y validar</button>`}
-                  ${pending
-                    ? `<button type="button" class="review-detail-link" style="color:#b91c1c;margin-top:4px;" data-hub-permission="${saleDeletePermission(s)}" onclick="HubViewsVentas.openDeleteSale(${s.id})">Eliminar venta</button>`
-                    : ''}
                 </div>
               </article>`;
           })

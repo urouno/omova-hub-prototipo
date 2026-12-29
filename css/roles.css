@@ -7,13 +7,256 @@
   display: none;
 }
 
+.roles-legacy-level {
+  white-space: nowrap;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
 .hub-prototype-toggles {
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .hub-prototype-topbar [dusk="global-search-component"] {
-  min-width: 90px;
+  min-width: 135px;
+  max-width: 175px !important;
   margin-right: 8px;
+  flex: 1 1 145px;
+}
+
+/* Barra de 3 capas acumulativas (Base en línea → Capa 1 → Capa 2 → Capa 3) */
+.hub-layers-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 3px 6px;
+  flex-shrink: 0;
+}
+
+.hub-layer-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  user-select: none;
+  margin: 0;
+  padding: 2px 3px;
+  border-radius: 999px;
+}
+
+.hub-layer-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.hub-layer-slider {
+  width: 26px;
+  height: 16px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  transition: background-color 0.14s ease;
+  flex: 0 0 26px;
+}
+
+.hub-layer-slider::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  top: 2px;
+  left: 2px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  transition: transform 0.14s ease;
+}
+
+.hub-layer-switch input:checked + .hub-layer-slider::after {
+  transform: translateX(10px);
+}
+
+.hub-layer-switch.layer-1 input:checked + .hub-layer-slider {
+  background: #2563eb;
+}
+
+.hub-layer-switch.layer-2 input:checked + .hub-layer-slider {
+  background: #4f46e5;
+}
+
+.hub-layer-switch.layer-3 input:checked + .hub-layer-slider {
+  background: #0f766e;
+}
+
+.hub-layer-switch input:focus-visible + .hub-layer-slider {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.hub-layer-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.hub-layer-switch input:checked ~ .hub-layer-label {
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.hub-layer-sep {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  user-select: none;
+}
+
+.hub-layer-sep.is-active {
+  color: #2563eb;
+}
+
+/* Modal de cambios pendientes por capa */
+.hub-layers-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.hub-layer-step-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  cursor: pointer;
+  text-align: left;
+  font-size: 12px;
+}
+
+.hub-layer-step-btn strong {
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.hub-layer-step-btn small {
+  font-size: 11px;
+  color: #475569;
+}
+
+.hub-layer-step-btn.is-included {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.hub-layer-step-btn.is-current {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.hub-layer-step-btn.is-current strong,
+.hub-layer-step-btn.is-current small {
+  color: #ffffff;
+}
+
+.hub-layer-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 8px;
+}
+
+.hub-layer-tab {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hub-layer-tab.is-active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.hub-pending-card {
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+.hub-pending-card.layer-1 {
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.hub-pending-card.layer-2 {
+  border-color: #c7d2fe;
+  background: #f5f7ff;
+}
+
+.hub-pending-card.layer-3 {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+}
+
+.hub-pending-card-title {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.hub-pending-card p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.hub-pending-card ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.45;
+}
+
+.hub-pending-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+@media (max-width: 1240px) {
+  .hub-prototype-topbar {
+    flex-wrap: wrap;
+    height: auto !important;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    gap: 6px;
+  }
 }
 
 .hub-roles-switch {
@@ -37,28 +280,29 @@
 }
 
 .hub-roles-profile {
-  display: grid;
-  gap: 2px;
+  display: inline-flex;
+  align-items: center;
   color: #475569;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  margin: 0;
 }
 
 .hub-roles-profile select,
 .hub-access-tools input,
 .hub-access-tools select {
-  min-height: 32px;
+  min-height: 30px;
   max-width: 100%;
-  padding: 4px 8px;
+  padding: 3px 6px;
   background: #fff;
   border: 1px solid #cbd5e1;
   border-radius: 5px;
   color: #1e293b;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .hub-roles-profile select {
-  width: 9.75rem;
+  width: 8.75rem;
 }
 
 .hub-roles-active #roles-user-name {

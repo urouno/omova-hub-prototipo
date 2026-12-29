@@ -490,7 +490,8 @@
   }
 
   function nowIsoFull() {
-    return new Date().toISOString().replace('T', ' ').slice(0, 19);
+    const d = new Date();
+    return `${todayIso()} ${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}`;
   }
 
   // ---------- Datos iniciales realistas del HUB ----------
@@ -515,13 +516,13 @@
     ];
 
     const parts = [
-      { np: 'OMF-006', oem: '31726-1XF00', desc: 'FILTRO CARTUCHO JF011E NISSAN SENTRA / X-TRAIL', cat: 'FILTRO CARTUCHO JF011 IMPORTACIÓN', unit: 'PZA', r1: '42', r3: '38', r6: '35', r12: '31' },
-      { np: 'OMJ-011', oem: '31397-1XF0C', desc: 'JUNTA DE CÁRTER JF011E HULE-METAL 18 HOYOS', cat: 'JUNTA JF011 NISSAN IMPORTACIÓN', unit: 'PZA', r1: '39', r3: '34', r6: '30', r12: '28' },
-      { np: 'OMC-004', oem: '31728-1XF03', desc: 'FILTRO CUERPO DE VÁLVULAS JF011E TOMA CORTA', cat: 'FILTRO CUERPO VALVULAS', unit: 'PZA', r1: '27', r3: '25', r6: '22', r12: '19' },
-      { np: 'OMA-001', oem: '999MP-NS200P', desc: 'ACEITE TRANSMISIÓN CVT NS-2 / NS-3 BOTELLA 946ML', cat: 'ACEITE TRANSMISION CVT', unit: 'LT', r1: '185', r3: '164', r6: '150', r12: '140' },
-      { np: 'OMOR-002', oem: '31526-1XG0A', desc: 'O-RING ENFRIADOR TRANSMISIÓN CVT JF011E', cat: 'O-RING', unit: 'PZA', r1: '40', r3: '36', r6: '32', r12: '29' },
-      { np: 'OMSL-001', oem: 'JF011-SOL-01', desc: 'KIT DE SOLENOIDES JF011E RE0F10A', cat: 'SOLENOIDE', unit: 'KIT', r1: '11', r3: '9', r6: '8', r12: '7' },
-      { np: 'OMSTK-01', oem: 'N/A', desc: 'STICKER GARANTÍA Y KILOMETRAJE AFINAZONE', cat: 'STICKER', unit: 'PZA', r1: '90', r3: '85', r6: '80', r12: '75' },
+      { np: 'OMF-006', oem: '31726-1XF00', desc: 'FILTRO CARTUCHO JF011E NISSAN SENTRA / X-TRAIL', cat: 'FILTRO CARTUCHO JF011 IMPORTACIÓN', unit: 'PZA', r1: '42', r3: '114', r6: '210', r12: '372' },
+      { np: 'OMJ-011', oem: '31397-1XF0C', desc: 'JUNTA DE CÁRTER JF011E HULE-METAL 18 HOYOS', cat: 'JUNTA JF011 NISSAN IMPORTACIÓN', unit: 'PZA', r1: '39', r3: '102', r6: '180', r12: '336' },
+      { np: 'OMC-004', oem: '31728-1XF03', desc: 'FILTRO CUERPO DE VÁLVULAS JF011E TOMA CORTA', cat: 'FILTRO CUERPO VALVULAS', unit: 'PZA', r1: '27', r3: '75', r6: '132', r12: '228' },
+      { np: 'OMA-001', oem: '999MP-NS200P', desc: 'ACEITE TRANSMISIÓN CVT NS-2 / NS-3 BOTELLA 946ML', cat: 'ACEITE TRANSMISION CVT', unit: 'LT', r1: '185', r3: '492', r6: '900', r12: '1680' },
+      { np: 'OMOR-002', oem: '31526-1XG0A', desc: 'O-RING ENFRIADOR TRANSMISIÓN CVT JF011E', cat: 'O-RING', unit: 'PZA', r1: '40', r3: '108', r6: '192', r12: '348' },
+      { np: 'OMSL-001', oem: 'JF011-SOL-01', desc: 'KIT DE SOLENOIDES JF011E RE0F10A', cat: 'SOLENOIDE', unit: 'KIT', r1: '11', r3: '27', r6: '48', r12: '84' },
+      { np: 'OMSTK-01', oem: 'N/A', desc: 'STICKER GARANTÍA Y KILOMETRAJE AFINAZONE', cat: 'STICKER', unit: 'PZA', r1: '90', r3: '255', r6: '480', r12: '900' },
       { np: 'OMAC-DRV-CVT', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN CVT DRIVE', cat: 'ACEITE TRANSMISIÓN CVT', unit: 'LITRO', r1: '0', r3: '0', r6: '0', r12: '0' }
     ];
 
@@ -563,7 +564,7 @@
     const releases = [
       {
         id: 1,
-        number: 'REL-000001',
+        number: '0000001',
         oc: 'OC-000001',
         owner: 'MOVO9710209P9',
         supplier: 'LIYUN TRANSMISSION PARTS',
@@ -585,7 +586,7 @@
       },
       {
         id: 2,
-        number: 'REL-000002',
+        number: '0000002',
         oc: 'OC-000002',
         owner: 'MOVO9710209P9',
         supplier: 'STUNT MÉXICO S.A.',
@@ -604,7 +605,7 @@
       },
       {
         id: 3,
-        number: 'REL-000003',
+        number: '0000003',
         oc: 'OC-000002',
         owner: 'MOVO9710209P9',
         supplier: 'STUNT MÉXICO S.A.',
@@ -623,7 +624,7 @@
       },
       {
         id: 4,
-        number: 'REL-000004',
+        number: '0000004',
         oc: 'OC-000002',
         owner: 'MOVO9710209P9',
         supplier: 'STUNT MÉXICO S.A.',
@@ -643,27 +644,27 @@
     ];
 
     const entries = [
-      { id: 1, entryNumber: 'ENT-000001', np: 'OMF-006', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 68.5, costUsd: 3.42, qtyInitial: 80, stock: { AZ: 62, FULL: 15, DEV: 1 } },
-      { id: 2, entryNumber: 'ENT-000002', np: 'OMJ-011', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 49.0, costUsd: 2.45, qtyInitial: 80, stock: { AZ: 64, FULL: 14, DEV: 0 } },
-      { id: 3, entryNumber: 'ENT-000003', np: 'OMC-004', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 112.0, costUsd: 5.60, qtyInitial: 50, stock: { AZ: 40, FULL: 8, DEV: 0 } },
-      { id: 4, entryNumber: 'ENT-000004', np: 'OMOR-002', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 14.5, costUsd: 0.72, qtyInitial: 100, stock: { AZ: 82, FULL: 16, DEV: 0 } },
-      { id: 5, entryNumber: 'ENT-000005', np: 'OMA-001', owner: 'MOVO9710209P9', oc: 'OC-000002', releaseNumber: 'REL-000002', supplier: 'STUNT MÉXICO S.A.', pedimento: 'F4025', receivedAt: '2026-12-01', condition: 'Nuevo', costMxn: 135.0, costUsd: 6.75, qtyInitial: 120, stock: { AZ: 90, FULL: 24, DEV: 0 } }
+      { id: 1, entryNumber: 'ENT-0000001', np: 'OMF-006', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: '0000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 68.5, costUsd: 3.42, qtyInitial: 80, stock: { AZ: 62, FULL: 15, DEV: 1 } },
+      { id: 2, entryNumber: 'ENT-0000002', np: 'OMJ-011', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: '0000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 49.0, costUsd: 2.45, qtyInitial: 80, stock: { AZ: 64, FULL: 14, DEV: 0 } },
+      { id: 3, entryNumber: 'ENT-0000003', np: 'OMC-004', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: '0000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 112.0, costUsd: 5.60, qtyInitial: 50, stock: { AZ: 40, FULL: 8, DEV: 0 } },
+      { id: 4, entryNumber: 'ENT-0000004', np: 'OMOR-002', owner: 'MOVO9710209P9', oc: 'OC-000001', releaseNumber: '0000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', condition: 'Nuevo', costMxn: 14.5, costUsd: 0.72, qtyInitial: 100, stock: { AZ: 82, FULL: 16, DEV: 0 } },
+      { id: 5, entryNumber: 'ENT-0000005', np: 'OMA-001', owner: 'MOVO9710209P9', oc: 'OC-000002', releaseNumber: '0000002', supplier: 'STUNT MÉXICO S.A.', pedimento: 'F4025', receivedAt: '2026-12-01', condition: 'Nuevo', costMxn: 135.0, costUsd: 6.75, qtyInitial: 120, stock: { AZ: 90, FULL: 24, DEV: 0 } }
     ];
 
     const transfers = [
-      { id: 1, code: 'TR-000001', date: '2026-12-02 10:15', np: 'OMF-006', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 15, entriesText: 'ENT-000001 (15)', allocations: [{ entryNumber: 'ENT-000001', qty: 15 }], reason: 'Envío a Mercado Libre Full', user: 'GOD', cancelled: false },
-      { id: 2, code: 'TR-000002', date: '2026-12-02 10:22', np: 'OMJ-011', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 14, entriesText: 'ENT-000002 (14)', allocations: [{ entryNumber: 'ENT-000002', qty: 14 }], reason: 'Envío a Mercado Libre Full', user: 'GOD', cancelled: false },
-      { id: 3, code: 'TR-000003', date: '2026-12-02 11:05', np: 'OMA-001', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 24, entriesText: 'ENT-000005 (24)', allocations: [{ entryNumber: 'ENT-000005', qty: 24 }], reason: 'Reabasto Full semana 49', user: 'GOD', cancelled: false }
+      { id: 1, code: 'TRA-000001', date: '2026-12-02 10:15', np: 'OMF-006', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 15, entriesText: 'ENT-0000001 (15)', allocations: [{ entryNumber: 'ENT-0000001', qty: 15 }], reason: 'Envío a Mercado Libre Full', user: 'GOD', cancelled: false },
+      { id: 2, code: 'TRA-000002', date: '2026-12-02 10:22', np: 'OMJ-011', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 14, entriesText: 'ENT-0000002 (14)', allocations: [{ entryNumber: 'ENT-0000002', qty: 14 }], reason: 'Envío a Mercado Libre Full', user: 'GOD', cancelled: false },
+      { id: 3, code: 'TRA-000003', date: '2026-12-02 11:05', np: 'OMA-001', owner: 'MOVO9710209P9', from: 'AZ', to: 'FULL', qty: 24, entriesText: 'ENT-0000005 (24)', allocations: [{ entryNumber: 'ENT-0000005', qty: 24 }], reason: 'Reabasto Full semana 49', user: 'GOD', cancelled: false }
     ];
 
     const movements = [
-      { id: 'MOV-0001', date: '2026-11-24 16:00', type: 'INGRESO', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'AZ', qty: 80, balanceBefore: 0, balanceAfter: 80, origin: 'REL-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
-      { id: 'MOV-0002', date: '2026-11-24 16:02', type: 'INGRESO', np: 'OMJ-011', entryNumber: 'ENT-000002', owner: 'MOVO9710209P9', wh: 'AZ', qty: 80, balanceBefore: 0, balanceAfter: 80, origin: 'REL-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
-      { id: 'MOV-0003', date: '2026-11-24 16:05', type: 'INGRESO', np: 'OMC-004', entryNumber: 'ENT-000003', owner: 'MOVO9710209P9', wh: 'AZ', qty: 50, balanceBefore: 0, balanceAfter: 50, origin: 'REL-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
-      { id: 'MOV-0004', date: '2026-12-01 12:30', type: 'INGRESO', np: 'OMA-001', entryNumber: 'ENT-000005', owner: 'MOVO9710209P9', wh: 'AZ', qty: 120, balanceBefore: 0, balanceAfter: 120, origin: 'REL-000002', condition: 'Nuevo', supplier: 'STUNT MÉXICO S.A.', reason: 'Ingreso proveedor nacional', user: 'GOD' },
-      { id: 'MOV-0005', date: '2026-12-02 10:15', type: 'TRASLADO', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'AZ → FULL', qty: -15, balanceBefore: 77, balanceAfter: 62, origin: 'TR-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Envío a Mercado Libre Full', user: 'GOD' },
-      { id: 'MOV-0006', date: '2026-12-03 14:20', type: 'VENTA', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'AZ', qty: -2, balanceBefore: 64, balanceAfter: 62, origin: '2000013894510291', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Salida de almacén por venta', user: 'GOD' },
-      { id: 'MOV-0007', date: '2026-12-03 17:10', type: 'DEVOLUCIÓN', np: 'OMF-006', entryNumber: 'ENT-000001', owner: 'MOVO9710209P9', wh: 'DEV', qty: 1, balanceBefore: 0, balanceAfter: 1, origin: '2000013894510291', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Devolución de cliente por compatibilidad', user: 'GOD' }
+      { id: 'MOV-0001', date: '2026-11-24 16:00', type: 'INGRESO', np: 'OMF-006', entryNumber: 'ENT-0000001', owner: 'MOVO9710209P9', wh: 'AZ', qty: 80, balanceBefore: 0, balanceAfter: 80, origin: '0000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
+      { id: 'MOV-0002', date: '2026-11-24 16:02', type: 'INGRESO', np: 'OMJ-011', entryNumber: 'ENT-0000002', owner: 'MOVO9710209P9', wh: 'AZ', qty: 80, balanceBefore: 0, balanceAfter: 80, origin: '0000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
+      { id: 'MOV-0003', date: '2026-11-24 16:05', type: 'INGRESO', np: 'OMC-004', entryNumber: 'ENT-0000003', owner: 'MOVO9710209P9', wh: 'AZ', qty: 50, balanceBefore: 0, balanceAfter: 50, origin: '0000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Ingreso de compra internacional', user: 'GOD' },
+      { id: 'MOV-0004', date: '2026-12-01 12:30', type: 'INGRESO', np: 'OMA-001', entryNumber: 'ENT-0000005', owner: 'MOVO9710209P9', wh: 'AZ', qty: 120, balanceBefore: 0, balanceAfter: 120, origin: '0000002', condition: 'Nuevo', supplier: 'STUNT MÉXICO S.A.', reason: 'Ingreso proveedor nacional', user: 'GOD' },
+      { id: 'MOV-0005', date: '2026-12-02 10:15', type: 'TRASLADO', np: 'OMF-006', entryNumber: 'ENT-0000001', owner: 'MOVO9710209P9', wh: 'AZ → FULL', qty: -15, balanceBefore: 77, balanceAfter: 62, origin: 'TRA-000001', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Envío a Mercado Libre Full', user: 'GOD' },
+      { id: 'MOV-0006', date: '2026-12-03 14:20', type: 'VENTA', np: 'OMF-006', entryNumber: 'ENT-0000001', owner: 'MOVO9710209P9', wh: 'AZ', qty: -2, balanceBefore: 64, balanceAfter: 62, origin: '2000013894510291', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Salida de almacén por venta', user: 'GOD' },
+      { id: 'MOV-0007', date: '2026-12-03 17:10', type: 'DEVOLUCIÓN', np: 'OMF-006', entryNumber: 'ENT-0000001', owner: 'MOVO9710209P9', wh: 'DEV', qty: 1, balanceBefore: 0, balanceAfter: 1, origin: '2000013894510291', condition: 'Nuevo', supplier: 'LIYUN TRANSMISSION PARTS', reason: 'Devolución de cliente por compatibilidad', user: 'GOD' }
     ];
 
     const recipes = [
@@ -931,7 +932,7 @@
         returned: false,
         returnReason: '',
         allocations: [
-          { np: 'OMF-006', qty: 2, entryNumber: 'ENT-000001', oc: 'OC-000001', releaseNumber: 'REL-000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', unitCostMxn: 68.5 }
+          { np: 'OMF-006', qty: 2, entryNumber: 'ENT-0000001', oc: 'OC-000001', releaseNumber: '0000001', supplier: 'LIYUN TRANSMISSION PARTS', pedimento: '261618616003697', receivedAt: '2026-11-24', unitCostMxn: 68.5 }
         ],
         items: [
           {
@@ -1121,9 +1122,9 @@
     ];
 
     const initialImports = [
-      { id: 1, fileName: 'Plantilla_Numeros_de_parte.xlsx', type: 'Números de parte', status: 'SINCRONIZADO', rows: parts.length, date: '2026-12-03 17:10' },
-      { id: 2, fileName: 'Plantilla_Base_inicial_HUB.xlsx', type: 'Releases · Hoja 6 (Base inicial)', status: 'SINCRONIZADO', rows: entries.length, date: '2026-12-03 17:12' },
-      { id: 3, fileName: 'Plantilla_Recetario_OMOVA_HUB.xlsx', type: 'Recetario', status: 'SINCRONIZADO', rows: recipes.length, date: '2026-12-03 17:15' }
+      { id: 1, fileName: 'Plantilla_Numeros_de_parte.xlsx', type: 'Números de parte', status: 'CONFIRMED', rows: parts.length, date: '2026-12-03 17:10' },
+      { id: 2, fileName: 'Plantilla_Base_inicial_HUB.xlsx', type: 'Releases (Hoja 6)', status: 'CONFIRMED', rows: entries.length, date: '2026-12-03 17:12' },
+      { id: 3, fileName: 'Plantilla_Recetario_OMOVA_HUB.xlsx', type: 'Recetario', status: 'READY_TO_CONFIRM', rows: recipes.length, date: '2026-12-03 17:15' }
     ];
 
     const users = [
@@ -1802,7 +1803,7 @@
       const stages = ['complete', 'to_ingress', 'to_receive'];
       const needed = 30 - ops.releases.length;
       for (let i = 1; i <= needed; i += 1) {
-        const relNum = `REL-D${pad(i, 4)}`;
+        const relNum = pad(9100 + i, 7);
         if (ops.releases.some((r) => r.number === relNum)) continue;
         const np = sampleNps[(i - 1) % sampleNps.length];
         const sup = sampleSups[(i - 1) % sampleSups.length];
@@ -1834,11 +1835,11 @@
     // 4. Traslados adicionales (activos y cancelados, entre AZ/FULL/DEV) (Cambio 24)
     ops.transfers = Array.isArray(ops.transfers) ? ops.transfers : [];
     const extraTransfers = [
-      { code: 'TR-000004', date: `${tYest} 11:20`, np: 'OMOR-002', owner, from: 'AZ', to: 'FULL', qty: 16, entriesText: 'ENT-000004 (16)', allocations: [], reason: 'Reabasto Full O-Rings CVT', user: 'Chaires', cancelled: false },
-      { code: 'TR-000005', date: `${tYest} 14:45`, np: 'OMC-004', owner, from: 'AZ', to: 'FULL', qty: 8, entriesText: 'ENT-000003 (8)', allocations: [], reason: 'Envío Full semana 50', user: 'GOD', cancelled: false },
-      { code: 'TR-000006', date: `${tToday} 09:10`, np: 'OMF-006', owner, from: 'DEV', to: 'AZ', qty: 1, entriesText: 'ENT-000001 (1)', allocations: [], reason: 'Pieza devuelta revisada en buen estado', user: 'Chaires', cancelled: false },
-      { code: 'TR-000007', date: `${tToday} 09:40`, np: 'OMA-001', owner, from: 'AZ', to: 'FULL', qty: 10, entriesText: 'ENT-000005 (10)', allocations: [], reason: 'Traslado capturado por error de cantidad', user: 'Armando', cancelled: true },
-      { code: 'TR-000008', date: `${tToday} 10:15`, np: 'OMJ-011', owner, from: 'AZ', to: 'DEV', qty: 2, entriesText: 'ENT-000002 (2)', allocations: [], reason: 'Separación para inspección de calidad', user: 'GOD', cancelled: false }
+      { code: 'TRA-000004', date: `${tYest} 11:20`, np: 'OMOR-002', owner, from: 'AZ', to: 'FULL', qty: 16, entriesText: 'ENT-0000004 (16)', allocations: [], reason: 'Reabasto Full O-Rings CVT', user: 'Chaires', cancelled: false },
+      { code: 'TRA-000005', date: `${tYest} 14:45`, np: 'OMC-004', owner, from: 'AZ', to: 'FULL', qty: 8, entriesText: 'ENT-0000003 (8)', allocations: [], reason: 'Envío Full semana 50', user: 'GOD', cancelled: false },
+      { code: 'TRA-000006', date: `${tToday} 09:10`, np: 'OMF-006', owner, from: 'DEV', to: 'AZ', qty: 1, entriesText: 'ENT-0000001 (1)', allocations: [], reason: 'Pieza devuelta revisada en buen estado', user: 'Chaires', cancelled: false },
+      { code: 'TRA-000007', date: `${tToday} 09:40`, np: 'OMA-001', owner, from: 'AZ', to: 'FULL', qty: 10, entriesText: 'ENT-0000005 (10)', allocations: [], reason: 'Traslado capturado por error de cantidad', user: 'Armando', cancelled: true },
+      { code: 'TRA-000008', date: `${tToday} 10:15`, np: 'OMJ-011', owner, from: 'AZ', to: 'DEV', qty: 2, entriesText: 'ENT-0000002 (2)', allocations: [], reason: 'Separación para inspección de calidad', user: 'GOD', cancelled: false }
     ];
     let nextTrId = Math.max(20, ...ops.transfers.map((t) => Number(t.id) || 0)) + 1;
     extraTransfers.forEach((et) => {
@@ -1856,7 +1857,7 @@
       const mWhs = ['AZ', 'FULL', 'DEV', 'AZ → FULL'];
       const needed = 38 - ops.movements.length;
       for (let i = 1; i <= needed; i += 1) {
-        const movId = `MOV-D${pad(i, 3)}`;
+        const movId = `MOV-1${pad(i, 3)}`;
         if (ops.movements.some((m) => m.id === movId)) continue;
         const type = mTypes[(i - 1) % mTypes.length];
         const np = mNps[(i - 1) % mNps.length];
@@ -1869,13 +1870,13 @@
           date: `${daysFromTodayIso(-Math.min(25, Math.ceil(i / 2)))} ${pad(9 + (i % 9), 2)}:${pad((i * 7) % 60, 2)}`,
           type,
           np,
-          entryNumber: `ENT-00000${((i - 1) % 5) + 1}`,
+          entryNumber: `ENT-000000${((i - 1) % 5) + 1}`,
           owner: i % 5 === 0 ? owner2 : owner,
           wh,
           qty: delta,
           balanceBefore: balBefore,
           balanceAfter: balAfter,
-          origin: type === 'VENTA' ? `200001389${pad(1000 + i, 7)}` : type === 'TRASLADO' ? `TR-00000${((i - 1) % 8) + 1}` : `REL-00000${((i - 1) % 4) + 1}`,
+          origin: type === 'VENTA' ? `200001389${pad(1000 + i, 7)}` : type === 'TRASLADO' ? `TRA-00000${((i - 1) % 8) + 1}` : `000000${((i - 1) % 4) + 1}`,
           condition: 'Nuevo',
           supplier: i % 2 === 0 ? 'STUNT MÉXICO S.A.' : 'LIYUN TRANSMISSION PARTS',
           reason: `Movimiento histórico de prueba #${i}`,
@@ -1920,22 +1921,22 @@
     ops.entries = Array.isArray(ops.entries) ? ops.entries : [];
     let nextEntryId = Math.max(50, ...ops.entries.map((e) => Number(e.id) || 0)) + 1;
     const ocfSeedEntries = [
-      { entryNumber: 'ENT-OCF-001', np: 'OCF-001', qtyInitial: 50000, az: 50000, costMxn: 0.010707, supplier: 'PROVEEDOR FIBRA OCF' },
-      { entryNumber: 'ENT-OCF-002', np: 'OCF-006', qtyInitial: 30800, az: 30800, costMxn: 0.11, supplier: 'PROVEEDOR FIBRA OCF' },
-      { entryNumber: 'ENT-OCF-003', np: 'CFF-003', qtyInitial: 40, az: 40, costMxn: 28, supplier: 'PROVEEDOR FIBRA OCF' },
-      { entryNumber: 'ENT-OCF-004', np: 'OM1', qtyInitial: 5000, az: 5000, costMxn: 0.24, supplier: 'PROVEEDOR RESINAS MX' },
-      { entryNumber: 'ENT-OCF-005', np: 'CF1', qtyInitial: 2500, az: 2500, costMxn: 0.28, supplier: 'PROVEEDOR RESINAS MX' },
-      { entryNumber: 'ENT-OCF-006', np: 'RN1', qtyInitial: 2000, az: 2000, costMxn: 0.26, supplier: 'PROVEEDOR RESINAS MX' },
-      { entryNumber: 'ENT-OCF-007', np: 'CN1', qtyInitial: 500, az: 500, costMxn: 0.35, supplier: 'PROVEEDOR RESINAS MX' },
-      { entryNumber: 'ENT-OCF-008', np: 'OMUV2', qtyInitial: 3000, az: 3000, costMxn: 0.31, supplier: 'PROVEEDOR RESINAS MX' },
-      { entryNumber: 'ENT-OCF-009', np: 'OCF-004', qtyInitial: 20000, az: 20000, costMxn: 0.0165, supplier: 'PROVEEDOR FIBRA OCF' }
+      { entryNumber: 'ENT-0009001', np: 'OCF-001', qtyInitial: 50000, az: 50000, costMxn: 0.010707, supplier: 'PROVEEDOR FIBRA OCF' },
+      { entryNumber: 'ENT-0009002', np: 'OCF-006', qtyInitial: 30800, az: 30800, costMxn: 0.11, supplier: 'PROVEEDOR FIBRA OCF' },
+      { entryNumber: 'ENT-0009003', np: 'CFF-003', qtyInitial: 40, az: 40, costMxn: 28, supplier: 'PROVEEDOR FIBRA OCF' },
+      { entryNumber: 'ENT-0009004', np: 'OM1', qtyInitial: 5000, az: 5000, costMxn: 0.24, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-0009005', np: 'CF1', qtyInitial: 2500, az: 2500, costMxn: 0.28, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-0009006', np: 'RN1', qtyInitial: 2000, az: 2000, costMxn: 0.26, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-0009007', np: 'CN1', qtyInitial: 500, az: 500, costMxn: 0.35, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-0009008', np: 'OMUV2', qtyInitial: 3000, az: 3000, costMxn: 0.31, supplier: 'PROVEEDOR RESINAS MX' },
+      { entryNumber: 'ENT-0009009', np: 'OCF-004', qtyInitial: 20000, az: 20000, costMxn: 0.0165, supplier: 'PROVEEDOR FIBRA OCF' }
     ];
     ocfSeedEntries.forEach((se) => {
       if (!ops.entries.some((e) => e.entryNumber === se.entryNumber)) {
         ops.entries.push({
           id: nextEntryId++,
           entryNumber: se.entryNumber,
-          releaseNumber: 'REL-OCF-01',
+          releaseNumber: '0009011',
           oc: 'OC-OCF-001',
           np: se.np,
           owner,
@@ -1955,11 +1956,11 @@
 
     // Release OCF de muestra en etapa POR INGRESAR para probar conversión automática purchase_unit (M LINEAL / KILOS -> cm² / g)
     ops.releases = Array.isArray(ops.releases) ? ops.releases : [];
-    if (!ops.releases.some((r) => r.number === 'REL-OCF-02')) {
+    if (!ops.releases.some((r) => r.number === '0009012')) {
       const nextRelId = Math.max(50, ...ops.releases.map((r) => Number(r.id) || 0)) + 1;
       ops.releases.unshift({
         id: nextRelId,
-        number: 'REL-OCF-02',
+        number: '0009012',
         oc: 'OC-OCF-002',
         owner,
         supplier: 'PROVEEDOR FIBRA OCF',
@@ -1982,11 +1983,11 @@
     }
 
     // Cambio #42: release OCF ya ingresado (en cm²/g + 40 pza de flakes) para comparar tarjetas de PIEZAS sin sumar cm² ni g
-    if (!ops.releases.some((r) => r.number === 'REL-OCF-01')) {
+    if (!ops.releases.some((r) => r.number === '0009011')) {
       const nextRelId = Math.max(50, ...ops.releases.map((r) => Number(r.id) || 0)) + 1;
       ops.releases.push({
         id: nextRelId,
-        number: 'REL-OCF-01',
+        number: '0009011',
         oc: 'OC-OCF-001',
         owner,
         supplier: 'PROVEEDOR FIBRA OCF',
@@ -2014,11 +2015,11 @@
     }
 
     // Cambio #43: release histórico con pedimento en notación científica (como los dañados por Excel en producción)
-    if (!ops.releases.some((r) => r.number === 'REL-HIST-PED')) {
+    if (!ops.releases.some((r) => r.number === '0009020')) {
       const nextRelId = Math.max(50, ...ops.releases.map((r) => Number(r.id) || 0)) + 1;
       ops.releases.push({
         id: nextRelId,
-        number: 'REL-HIST-PED',
+        number: '0009020',
         oc: 'OC-HIST-01',
         owner,
         supplier: 'LIYUN TRANSMISSION PARTS',
@@ -2035,11 +2036,11 @@
           { np: 'OMF-006', ordered: 25, ingressed: 25, costMxn: 68.5 }
         ]
       });
-      if (!ops.entries.some((e) => e.entryNumber === 'ENT-HIST-PED')) {
+      if (!ops.entries.some((e) => e.entryNumber === 'ENT-0009020')) {
         ops.entries.push({
           id: nextEntryId++,
-          entryNumber: 'ENT-HIST-PED',
-          releaseNumber: 'REL-HIST-PED',
+          entryNumber: 'ENT-0009020',
+          releaseNumber: '0009020',
           oc: 'OC-HIST-01',
           np: 'OMF-006',
           owner,
@@ -2097,9 +2098,9 @@
         purchase_factor: 1,
         historyMonths: 2,
         r1: '18',
-        r3: '6',
-        r6: '3',
-        r12: '1.5'
+        r3: '18',
+        r6: '18',
+        r12: '18'
       });
     }
     if (!ops.parts.some((p) => String(p.np || '').toUpperCase() === 'OMAC-NSN-CVT')) {
@@ -2113,9 +2114,9 @@
         purchase_factor: 1,
         historyMonths: 2,
         r1: '120',
-        r3: '40',
-        r6: '20',
-        r12: '10'
+        r3: '120',
+        r6: '120',
+        r12: '120'
       });
     }
     // Asignar historial de meses realistas (Cambio #53) para demostrar ritmo real vs divisor fijo 3/6/12
@@ -2126,10 +2127,10 @@
         p.historyMonths = shortHistoryParts[codeU] || 2;
       }
       if (codeU === 'CF1' && (!p.r1 || p.r1 === '0')) {
-        p.r1 = '2985'; p.r3 = '995'; p.r6 = '497.5'; p.r12 = '248.75';
+        p.r1 = '2985'; p.r3 = '2985'; p.r6 = '2985'; p.r12 = '2985';
       }
       if (codeU === 'CFF-002' && (!p.r1 || p.r1 === '0')) {
-        p.r1 = '1'; p.r3 = '0.33'; p.r6 = '0.17'; p.r12 = '0.08';
+        p.r1 = '1'; p.r3 = '1'; p.r6 = '1'; p.r12 = '1';
       }
     });
 
@@ -2150,7 +2151,7 @@
         lines: [{ np: 'OMAC-NSN-CVT', authorized: 480, costMxn: 150, ordered: 480, closedShort: 0 }]
       });
     }
-    if (!ops.releases.some((r) => r.number === '0000251')) {
+    if (!ops.releases.some((r) => r.oc === 'DC165' && r.number === '0000251')) {
       ops.releases.unshift({
         id: 9502,
         number: '0000251',
@@ -2250,18 +2251,18 @@
         returned: true,
         returnReason: 'Cliente devolvió paquete abierto (flakes intactos a DEV; fibra cortada y resina a merma)',
         allocations: [
-          { np: 'CFF-001', entryNumber: 'ENT-000335', qty: 1, wh: 'AZ' },
-          { np: 'OCF-001', entryNumber: 'ENT-000336', qty: 1200, wh: 'AZ' },
-          { np: 'OM1', entryNumber: 'ENT-000337', qty: 120, wh: 'AZ' }
+          { np: 'CFF-001', entryNumber: 'ENT-0000335', qty: 1, wh: 'AZ' },
+          { np: 'OCF-001', entryNumber: 'ENT-0000336', qty: 1200, wh: 'AZ' },
+          { np: 'OM1', entryNumber: 'ENT-0000337', qty: 120, wh: 'AZ' }
         ],
         returns: [
           {
             at: `${tToday} 13:20`,
             reason: 'Cliente devolvió paquete abierto (flakes intactos a DEV; fibra cortada y resina a merma)',
             lines: [
-              { np: 'CFF-001', qty: 1, unit: 'pza', entryNumber: 'ENT-000335', merma: false },
-              { np: 'OCF-001', qty: 1200, unit: 'cm²', entryNumber: 'ENT-000336', merma: true },
-              { np: 'OM1', qty: 120, unit: 'g', entryNumber: 'ENT-000337', merma: true }
+              { np: 'CFF-001', qty: 1, unit: 'pza', entryNumber: 'ENT-0000335', merma: false },
+              { np: 'OCF-001', qty: 1200, unit: 'cm²', entryNumber: 'ENT-0000336', merma: true },
+              { np: 'OM1', qty: 120, unit: 'g', entryNumber: 'ENT-0000337', merma: true }
             ]
           }
         ],
@@ -2704,6 +2705,17 @@
       }
     });
 
+    // En línea cada traslado deja un movimiento por almacén (sale de uno y entra al otro)
+    ops.movements = ops.movements.flatMap((m) => {
+      const [from, to] = String(m.wh || '').split(' → ');
+      if (!to) return [m];
+      const qty = Math.abs(num(m.qty));
+      ops.seq.mov += 1;
+      return [
+        { ...m, id: `MOV-${pad(ops.seq.mov, 4)}`, wh: to, qty, balanceBefore: 0, balanceAfter: qty },
+        { ...m, wh: from, qty: -qty }
+      ];
+    });
     return ops;
   }
 
@@ -3079,19 +3091,26 @@
         } else if (!traditionalNp.test(code)) {
           const isShortOcf = OCF_SHORT_CODES.includes(code);
           if (!(ocfEnabled && isShortOcf)) {
-            const hasDot = /\.\d{1,2}$/.test(code);
             rowIssues.push({
               row: rowNum,
               severity: 'error',
-              rule: hasDot ? 'component-code-format' : 'RECIPE_PART_FORMAT',
-              field: hasDot ? (code.split('-')[0] || 'RECETA') : 'RECETA',
-              message: hasDot
-                ? `En línea se rechaza "${code}" por llevar punto decimal (error component-code-format). Activa Cambios solicitados (#48) para aceptar OMJ-###.## y OMJ-###.#.`
-                : isOcf && isShortOcf
-                ? `En línea se rechaza el código corto "${code}" por no tener guion; con el perfil OCF se habilitan OM1, CF1, RN1, CN1, OMUV2 y CFUV2.`
-                : `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001${isOcf ? ', OCF-###, CFF-### o OM1/CF1/RN1/CN1/OMUV2/CFUV2' : ''}).`,
+              rule: 'component-code-format',
+              field: code.split('-')[0] || 'RECETA',
+              message: reqOn
+                ? `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001${isOcf ? ', OCF-###, CFF-### o OM1/CF1/RN1/CN1/OMUV2/CFUV2' : ''}).`
+                : 'El código del componente no sigue el patrón esperado.',
               raw: code
             });
+            if (!rowIssues.some((x) => x.rule === 'recipe-raw-code-format')) {
+              rowIssues.push({
+                row: rowNum,
+                severity: 'error',
+                rule: 'recipe-raw-code-format',
+                field: 'recipe_raw',
+                message: 'La receta compacta contiene un código con formato inválido.',
+                raw: String(r.RECETA || code)
+              });
+            }
           }
         }
         if (catalogSet.size && !catalogSet.has(code)) {
@@ -3198,11 +3217,26 @@
     ];
   }
 
+  // Lo guardado antes del 29-dic-2026 usaba folios más cortos; en línea son ENT-0000001, TRA-000001 y releases sin prefijo
+  function upgradeCodes(text) {
+    return text
+      .replace(/\bENT-OCF-00(\d)/g, 'ENT-000900$1')
+      .replace(/\bENT-HIST-PED\b/g, 'ENT-0009020')
+      .replace(/\bENT-(\d{6})\b/g, 'ENT-0$1')
+      .replace(/\bTR-(\d{6})\b/g, 'TRA-$1')
+      .replace(/\bREL-(\d{6})\b/g, '0$1')
+      .replace(/\bREL-HIST-PED\b/g, '0009020')
+      .replace(/\bREL-OCF-0(\d)\b/g, '000901$1')
+      .replace(/\bREL-D0(\d{3})\b/g, '0009$1')
+      .replace(/\bREL-H0(\d{4})\b/g, '000$1')
+      .replace(/\bMOV-D(\d{3})\b/g, 'MOV-1$1');
+  }
+
   function loadOps() {
     try {
       const saved = localStorage.getItem(OPS_STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = JSON.parse(upgradeCodes(saved));
         if (parsed && parsed.seq && parsed.parts) {
           if (!Array.isArray(parsed.exceptions)) parsed.exceptions = buildDefaultExceptions();
           if (!Array.isArray(parsed.stockAdjustments)) parsed.stockAdjustments = [];
@@ -3320,36 +3354,35 @@
       stockByPart[e.np] = (stockByPart[e.np] || 0) + totalEntry;
     });
 
+    const byText = (a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+    const byDateDesc = (a, b) => byText(b.date, a.date);
     const reqOn = !!state.requestedChangesEnabled;
     const fmtRhythm = (v) => {
       if (v === '—' || v == null || v === '') return '—';
       const n = Number(v);
       if (!Number.isFinite(n)) return String(v);
-      return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+      return n.toLocaleString('es-MX', { maximumFractionDigits: 2 });
     };
     const numerosDeParte = ops.parts.map((p) => {
       const histMonths = Math.max(1, Number(p.historyMonths || 2));
       const r1Raw = p.r1 != null ? String(p.r1) : '0';
-      const r3Raw = p.r3 != null ? String(p.r3) : '0';
-      const r6Raw = p.r6 != null ? String(p.r6) : '0';
-      const r12Raw = p.r12 != null ? String(p.r12) : '0';
-      const total3 = num(r3Raw) * 3;
-      const total6 = num(r6Raw) * 6;
-      const total12 = num(r12Raw) * 12;
-      const r3Eff = reqOn ? fmtRhythm(total3 / Math.min(3, histMonths)) : r3Raw;
-      const r6Eff = reqOn ? (histMonths < 6 ? '—' : fmtRhythm(total6 / Math.min(6, histMonths))) : r6Raw;
-      const r12Eff = reqOn ? (histMonths < 12 ? '—' : fmtRhythm(total12 / Math.min(12, histMonths))) : r12Raw;
+      const total3 = num(p.r3);
+      const total6 = num(p.r6);
+      const total12 = num(p.r12);
+      const r3Eff = reqOn ? fmtRhythm(total3 / Math.min(3, histMonths)) : fmtRhythm(total3 / 3);
+      const r6Eff = reqOn ? (histMonths < 6 ? '—' : fmtRhythm(total6 / Math.min(6, histMonths))) : fmtRhythm(total6 / 6);
+      const r12Eff = reqOn ? (histMonths < 12 ? '—' : fmtRhythm(total12 / Math.min(12, histMonths))) : fmtRhythm(total12 / 12);
       return {
         ...p,
         cat: reqOn ? normalizeCategory(p.cat) : p.cat,
         existencia: stockByPart[p.np] || 0,
         historyMonths: histMonths,
-        r1Eff: r1Raw,
+        r1Eff: fmtRhythm(r1Raw),
         r3Eff,
         r6Eff,
         r12Eff
       };
-    });
+    }).sort((a, b) => byText(a.np, b.np));
 
     // Cambio #50 y #52: recalcular estado efectivo de OC (no CONSUMIDA si tiene releases abiertos) y detectar códigos duplicados
     const ocCounts = {};
@@ -3413,14 +3446,14 @@
 
     state.derived = {
       numerosDeParte,
-      existencias: Object.values(stockMap),
+      existencias: Object.values(stockMap).sort((a, b) => byText(a.np, b.np) || byText(a.owner, b.owner)),
       surtidasSinSalida,
       ordenes,
       releases: ops.releases,
       entries: ops.entries,
-      transfers: ops.transfers,
+      transfers: [...ops.transfers].sort((a, b) => byDateDesc(a, b) || byText(b.code, a.code)),
       stockAdjustments: ops.stockAdjustments || [],
-      movimientos: ops.movements,
+      movimientos: [...ops.movements].sort((a, b) => byDateDesc(a, b) || num(String(b.id).slice(4)) - num(String(a.id).slice(4))),
       recetas: ops.recipes,
       componentes,
       hubImports: ops.hubImports,
@@ -3429,7 +3462,7 @@
       sales: ops.sales,
       fiscalEntities: ops.fiscalEntities,
       suppliers: ops.suppliers,
-      warehouses: ops.warehouses,
+      warehouses: [...(ops.warehouses || [])].sort((a, b) => byText(a.code, b.code)),
       importNumbers: ops.importNumbers,
       users: ops.users,
       roles: ops.roles,
@@ -4007,11 +4040,11 @@
       });
 
       const sheetReleases = sortedReleases.map((rel, idx) => {
-        const number = `REL-${pad(idx + 1, 6)}`;
+        const number = pad(idx + 1 >= 251 ? idx + 2 : idx + 1, 7);
         rel.number = number;
         rel.pendingEntries.forEach((pe) => {
           const entryId = sheetEntries.length + 1;
-          const entryNumber = `ENT-${pad(entryId, 6)}`;
+          const entryNumber = `ENT-${pad(entryId, 7)}`;
           const stock = { AZ: 0, FULL: 0, DEV: 0 };
           stock[pe.wh] = pe.availQty;
           sheetEntries.push({
@@ -4041,8 +4074,8 @@
               wh: pe.wh,
               qty: pe.qtyInitial || pe.availQty,
               balanceBefore: 0,
-              balanceAfter: pe.availQty,
-              origin: number,
+              balanceAfter: pe.qtyInitial || pe.availQty,
+              origin: `CI-2-${entryId}`,
               condition: pe.condition,
               supplier: pe.supplier,
               reason: pe.impNum ? `Carga inicial importación ${pe.impNum}` : `Carga inicial orden ${pe.oc}`,
@@ -4152,14 +4185,14 @@
     if (raw.Traslados && raw.Traslados.length > 0) {
       const sheetTransfers = [];
       raw.Traslados.forEach((t, idx) => {
-        const code = cleanSheetVal(pick(t, ['Traslado']));
+        const code = cleanSheetVal(pick(t, ['Traslado'])).replace(/^TR-(?:\d{4}-)?(\d+)$/, (m, n) => `TRA-${pad(Number(n), 6)}`);
         if (!code) return;
         const date = cleanSheetVal(pick(t, ['Fecha'])) || syncStamp;
         const np = cleanSheetVal(pick(t, ['Numero_de_parte']));
         const from = cleanSheetVal(pick(t, ['De'])).toUpperCase() || 'AZ';
         const to = cleanSheetVal(pick(t, ['A'])).toUpperCase() || 'FULL';
         const qty = num(pick(t, ['Piezas']));
-        const entriesText = cleanSheetVal(pick(t, ['Entradas']));
+        const entriesText = cleanSheetVal(pick(t, ['Entradas'])).replace(/\bENT-(\d{1,6})\b/g, (m, n) => `ENT-${pad(Number(n), 7)}`);
         const reason = cleanSheetVal(pick(t, ['Motivo']));
         const user = cleanSheetVal(pick(t, ['Usuario'])) || 'GOD';
         const owner = (ops.fiscalEntities[0] && ops.fiscalEntities[0].rfc) || 'MOVO9710209P9';
@@ -4364,9 +4397,9 @@
 
     // 8. Resumen real en Carga inicial
     ops.initialImports = [
-      { id: 1, fileName: 'Numeros_de_parte (Google Sheets)', type: 'Números de parte', status: 'SINCRONIZADO', rows: ops.parts.length, date: syncStamp },
-      { id: 2, fileName: 'Base_inicial_HUB (Google Sheets)', type: 'Releases · Hoja 6 (Base inicial)', status: 'SINCRONIZADO', rows: (raw.Base_inicial_HUB || []).length, date: syncStamp },
-      { id: 3, fileName: 'Recetario_OMOVA_HUB (Google Sheets)', type: 'Recetario', status: 'SINCRONIZADO', rows: ops.recipes.length, date: syncStamp }
+      { id: 1, fileName: 'Plantilla_Numeros_de_parte.xlsx', type: 'Números de parte', status: 'CONFIRMED', rows: ops.parts.length, date: syncStamp },
+      { id: 2, fileName: 'Plantilla_Base_inicial_HUB.xlsx', type: 'Releases (Hoja 6)', status: 'CONFIRMED', rows: (raw.Base_inicial_HUB || []).length, date: syncStamp },
+      { id: 3, fileName: 'Plantilla_Recetario_OMOVA_HUB.xlsx', type: 'Recetario', status: 'READY_TO_CONFIRM', rows: ops.recipes.length, date: syncStamp }
     ];
 
     ensureDemoScenarios(ops);
@@ -4981,9 +5014,13 @@
     assignOrderNumber(orderId, type) {
       const o = state.ops.orders.find((x) => x.id === orderId);
       if (!o) return;
-      if (type === 'oc' && !String(o.oc).startsWith('OC-')) {
+      if (type === 'oc' && String(o.oc).startsWith('OP-')) {
+        // La orden solo tenía OP: conserva ese número y sus releases y entradas pasan al nuevo folio OC
+        const prev = o.oc;
         state.ops.seq.oc += 1;
+        o.op = prev;
         o.oc = `OC-${pad(state.ops.seq.oc, 6)}`;
+        [...state.ops.releases, ...state.ops.entries].forEach((x) => { if (x.oc === prev) x.oc = o.oc; });
       }
       if (type === 'op' && !o.op) {
         state.ops.seq.op += 1;
@@ -4996,7 +5033,7 @@
       const o = state.ops.orders.find((x) => x.id === orderId);
       if (!o) return;
       newLines.forEach((l) => {
-        o.lines.push({ np: l.np, authorized: num(l.authorized), costMxn: num(l.costMxn), ordered: 0, closedShort: 0 });
+        o.lines.push({ np: l.np, authorized: num(l.authorized), costMxn: num(l.costMxn), ordered: 0, closedShort: 0, amended: true });
       });
       saveOps();
       notify();
@@ -5034,7 +5071,7 @@
       state.ops.seq.rel += 1;
       state.ops.releases.unshift({
         id: Date.now(),
-        number: `REL-${pad(state.ops.seq.rel, 6)}`,
+        number: pad(state.ops.seq.rel, 7),
         oc: o.oc,
         owner: o.owner,
         supplier,
@@ -5056,7 +5093,7 @@
       return { ok: true };
     },
     // Cambio #40: ajuste a la baja de un release (solicitud → confirmación)
-    requestReleaseAdjust(releaseId, { lines, reason, by }) {
+    requestReleaseAdjust(releaseId, { lines, reason, by = 'GOD' }) {
       const r = state.ops.releases.find((x) => x.id === releaseId);
       if (!r || r.pendingAdjust) return { ok: false, error: 'Este release ya tiene un ajuste por confirmar.' };
       if (!by || !reason) return { ok: false, error: 'Indica quién solicita y el motivo.' };
@@ -5252,6 +5289,8 @@
       });
       o.status = 'CERRADA';
       o.closedReason = reason;
+      o.closedAt = `${nowIsoFull().slice(0, 16)}:00`;
+      o.closedBy = (global.HubRoles && HubRoles.isEnabled() && HubRoles.activeUserName()) || 'GOD';
       saveOps();
       notify();
     },
@@ -5354,7 +5393,7 @@
         const line = r.lines.find((l) => l.np === it.np);
         if (line) line.ingressed = +(num(line.ingressed) + qInput).toFixed(3);
         state.ops.seq.ent += 1;
-        const entryNumber = `ENT-${pad(state.ops.seq.ent, 6)}`;
+        const entryNumber = `ENT-${pad(state.ops.seq.ent, 7)}`;
         const wh = it.warehouse || r.warehouse || 'AZ';
         const stock = { AZ: 0, FULL: 0, DEV: 0 };
         stock[wh] = qStock;
@@ -5428,7 +5467,7 @@
       const costUnitStock = applyConv ? toStockUnitCost(num(costMxn), np, state.ops.parts) : num(costMxn);
       const wh = warehouse || 'AZ';
       state.ops.seq.rel += 1;
-      const relNum = `REL-H${pad(state.ops.seq.rel, 5)}`;
+      const relNum = pad(8000 + state.ops.seq.rel, 7);
       state.ops.releases.unshift({
         id: Date.now(),
         number: relNum,
@@ -5447,7 +5486,7 @@
         lines: [{ np, ordered: applyConv ? +rawRec.toFixed(3) : qRec, ingressed: applyConv ? +rawRec.toFixed(3) : qRec, costMxn: num(costMxn) }]
       });
       state.ops.seq.ent += 1;
-      const entryNumber = `ENT-${pad(state.ops.seq.ent, 6)}`;
+      const entryNumber = `ENT-${pad(state.ops.seq.ent, 7)}`;
       const stock = { AZ: 0, FULL: 0, DEV: 0 };
       stock[wh] = qAvail;
       state.ops.entries.push({
@@ -5622,7 +5661,7 @@
         if (e) e.stock[to] = num(e.stock[to]) + a.qty;
       });
       state.ops.seq.tr += 1;
-      const code = `TR-${pad(state.ops.seq.tr, 6)}`;
+      const code = `TRA-${pad(state.ops.seq.tr, 6)}`;
       state.ops.transfers.unshift({
         id: Date.now(),
         code,
@@ -5644,10 +5683,25 @@
           np,
           entryNumber: a.entryNumber,
           owner: owner || 'MOVO9710209P9',
-          wh: `${from} → ${to}`,
+          wh: from,
           qty: -a.qty,
           balanceBefore: a.balanceAfter + a.qty,
           balanceAfter: a.balanceAfter,
+          origin: code,
+          supplier: a.supplier,
+          reason
+        });
+        const dest = state.ops.entries.find((x) => x.id === a.entryId);
+        const destAfter = dest ? num(dest.stock[to]) : a.qty;
+        addMovement({
+          type: 'TRASLADO',
+          np,
+          entryNumber: a.entryNumber,
+          owner: owner || 'MOVO9710209P9',
+          wh: to,
+          qty: a.qty,
+          balanceBefore: destAfter - a.qty,
+          balanceAfter: destAfter,
           origin: code,
           supplier: a.supplier,
           reason
@@ -5672,19 +5726,19 @@
           const before = num(e.stock[tr.to]);
           e.stock[tr.to] = Math.max(0, before - a.qty);
           e.stock[tr.from] = num(e.stock[tr.from]) + a.qty;
-          addMovement({
+          [[tr.to, -a.qty], [tr.from, a.qty]].forEach(([wh, qty]) => addMovement({
             type: 'CANCELACIÓN',
             np: tr.np,
             entryNumber: a.entryNumber,
             owner: tr.owner,
-            wh: `${tr.to} → ${tr.from}`,
-            qty: a.qty,
-            balanceBefore: num(e.stock[tr.from]) - a.qty,
-            balanceAfter: num(e.stock[tr.from]),
-            origin: tr.code,
+            wh,
+            qty,
+            balanceBefore: num(e.stock[wh]) - qty,
+            balanceAfter: num(e.stock[wh]),
+            origin: `CAN-${tr.code}`,
             supplier: e.supplier,
             reason: `Cancelación de traslado ${tr.code}`
-          });
+          }));
         }
       });
       tr.cancelled = true;
@@ -5707,7 +5761,7 @@
           }
         });
       }
-      state.ops.movements = state.ops.movements.filter((m) => m.origin !== tr.code);
+      state.ops.movements = state.ops.movements.filter((m) => m.origin !== tr.code && m.origin !== `CAN-${tr.code}`);
       state.ops.transfers = state.ops.transfers.filter((t) => t.id !== transferId);
       saveOps();
       notify();
@@ -5755,12 +5809,17 @@
       notify();
       return true;
     },
+    removeInitialImport(id) {
+      state.ops.initialImports = state.ops.initialImports.filter((x) => x.id !== id);
+      saveOps();
+      notify();
+    },
     addInitialImportLog(fileName, type, rows) {
       state.ops.initialImports.unshift({
         id: Date.now(),
         fileName,
         type,
-        status: 'VALIDADO',
+        status: 'READY_TO_CONFIRM',
         rows,
         date: nowIsoFull().slice(0, 16)
       });
@@ -5824,6 +5883,7 @@
           price: num(match.Precio_lista),
           recipeModified: useCustom,
           originalComponents: baseComps.map((c) => ({ ...c })),
+          hubBase: baseComps.map((c) => ({ np: c.np, qty: c.qty })),
           components: (useCustom ? customComps : baseComps).map((c) => ({ np: c.np, qty: num(c.qty) || 1, scanned: 0 }))
         });
       });
@@ -6087,7 +6147,7 @@
             const pickedNp = c.pickedNp || c.np;
             const npDiff = String(pickedNp).toUpperCase() !== String(c.np || '').toUpperCase();
             if (pickedQty !== expectedQty) {
-              list.push(`${c.np} (esperado × ${expectedQty}, surtido × ${pickedQty})`);
+              list.push(`${c.np} · receta ${formatQtyWithUnit(expectedQty, c.np)}, surtido ${formatQtyWithUnit(pickedQty, c.np)}`);
             } else if (npDiff && !c.usedException) {
               list.push(`${c.np} → ${pickedNp} (sin excepción autorizada)`);
             }
@@ -6162,7 +6222,7 @@
             const need = totalsByNp[np];
             const avail = getAvailableStock(np, s.owner, wh);
             if (avail < need) {
-              missingParts.push(`${np} (requiere ${need}, disponible ${avail} en ${wh})`);
+              missingParts.push(`${np} · pide ${formatQtyWithUnit(need, np)}, hay ${formatQtyWithUnit(avail, np)}`);
             }
           });
 

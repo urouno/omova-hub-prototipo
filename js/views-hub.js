@@ -209,6 +209,10 @@
   // =========================================================================
   // 1. PANEL DE CONTROL (/dashboards/main) — Cambio #41 verificado en línea (29-dic-2026)
   // =========================================================================
+  // En línea el slot es un número y la cantidad siempre lleva 3 decimales
+  const slotNumber = (slot) => esc((String(slot).match(/\d+/) || [slot])[0]);
+  const qty3 = (q) => HubDB.num(q).toFixed(3);
+
   function renderDashboard(db) {
     if (!db) {
       return `<div dusk="dashboard-main"><div class="mb-3"></div></div>`;
@@ -223,52 +227,34 @@
     const relActivos = releases.filter((r) => r.stage === 'to_receive' || r.stage === 'to_ingress').length;
     const stockParts = new Set(entries.filter((e) => e.status !== 'CANCELADA' && ((e.stock && (e.stock.AZ + e.stock.FULL + e.stock.DEV)) > 0)).map((e) => e.np)).size;
 
+    const figures = [
+      ['/ventas/surtido', 'Ventas por surtir', porSurtir, 'Panel de surtido'],
+      ['/ventas', 'Ventas por revisar', porRevisar, 'Ver ventas'],
+      ['/inventario/ingresos', 'Releases por recibir / ingresar', relActivos, 'Ingresos'],
+      ['/inventario/existencias', 'Partes con existencia', stockParts, 'Existencias']
+    ];
+    const shortcuts = [
+      ['/ventas/cargar', 'Cargar ventas', 'Registrar ventas del día'],
+      ['/ventas/surtido', 'Panel de surtido', 'Escanear e imprimir comandas'],
+      ['/ventas', 'Ver ventas', 'Autorizar y dar salida de almacén'],
+      ['/inventario/ordenes-de-compra', 'Órdenes y releases', 'Seguimiento de compras'],
+      ['/inventario/recepcion-de-material', 'Recepción de material', 'Registrar llegada física'],
+      ['/inventario/ingresos', 'Ingresos', 'Subir material recibido a stock'],
+      ['/inventario/existencias', 'Existencias', 'Consultar saldo por almacén'],
+      ['/omova-hub', 'Omova Hub', 'Validar y cargar recetario']
+    ];
+
     return `
-      <main class="inventory-page dashboard-page" dusk="dashboard-main">
-        <header class="catalog-header">
-          <div>
-            <h1>Panel de Control</h1>
-            <p>Resumen operativo del día en Omova HUB.</p>
-          </div>
-        </header>
-
-        <section class="purchase-summary dashboard-kpis">
-          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/ventas/surtido')">
-            <span>VENTAS POR SURTIR</span>
-            <strong>${porSurtir}</strong>
-            <small>Abrir Panel de surtido →</small>
-          </button>
-          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/ventas')">
-            <span>VENTAS POR REVISAR</span>
-            <strong>${porRevisar}</strong>
-            <small>Abrir Ver ventas →</small>
-          </button>
-          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/inventario/ingresos')">
-            <span>RELEASES POR RECIBIR / INGRESAR</span>
-            <strong>${relActivos}</strong>
-            <small>Abrir Ingresos →</small>
-          </button>
-          <button type="button" class="dashboard-kpi-card" onclick="HubApp.go('/inventario/existencias')">
-            <span>PARTES CON EXISTENCIA</span>
-            <strong>${stockParts}</strong>
-            <small>Abrir Existencias →</small>
-          </button>
+      <main class="hub-dashboard" dusk="dashboard-main">
+        <h1>Panel de Control</h1>
+        <p class="hub-dashboard-intro">Resumen operativo del día en Omova HUB.</p>
+        <section class="hub-dashboard-figures">
+          ${figures.map(([path, title, value, link]) => `<a href="#${path}" class="hub-dashboard-figure"><span>${title}</span><strong>${value.toLocaleString('es-MX')}</strong><small>Abrir ${link} →</small></a>`).join('')}
         </section>
-
-        <section class="catalog-card dashboard-quick-card">
-          <div class="dashboard-quick-head">
-            <h2>Accesos rápidos</h2>
-            <p>Pantallas de operación diaria de Ventas e Inventario.</p>
-          </div>
-          <div class="dashboard-quick-grid">
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/ventas/cargar')"><strong>Cargar ventas</strong><span>Registrar ventas del día</span></button>
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/ventas/surtido')"><strong>Panel de surtido</strong><span>Escanear e imprimir comandas</span></button>
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/ventas')"><strong>Ver ventas</strong><span>Autorizar y dar salida de almacén</span></button>
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/ordenes-de-compra')"><strong>Órdenes y releases</strong><span>Seguimiento de compras y ajustes</span></button>
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/recepcion-de-material')"><strong>Recepción de material</strong><span>Registrar llegada física</span></button>
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/ingresos')"><strong>Ingresos</strong><span>Subir material recibido a stock</span></button>
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/inventario/existencias')"><strong>Existencias</strong><span>Consultar saldo por almacén</span></button>
-            <button type="button" class="dashboard-quick-btn" onclick="HubApp.go('/omova-hub')"><strong>Omova Hub</strong><span>Validar y cargar recetario</span></button>
+        <section class="hub-dashboard-shortcuts">
+          <h2>Accesos rápidos</h2>
+          <div>
+            ${shortcuts.map(([path, title, text]) => `<a href="#${path}"><strong>${title}</strong><span>${text}</span></a>`).join('')}
           </div>
         </section>
       </main>`;
@@ -576,7 +562,7 @@
             <div class="recipe-raw">${esc(sel.recipeRaw || '—')}</div>
             <table class="inner-table">
               <thead><tr><th>Slot</th><th>Clave</th><th>Código</th><th>Cantidad</th></tr></thead>
-              <tbody>${(sel.components || []).map((c) => `<tr><td>${esc(c.slot)}</td><td>${esc(c.clave)}</td><td>${esc(c.codigo || '—')}</td><td>${esc(c.cantidad || '—')}</td></tr>`).join('')}</tbody>
+              <tbody>${(sel.components || []).map((c) => `<tr><td>${slotNumber(c.slot)}.${c.indice || 1}</td><td>${esc(c.clave)}</td><td>${esc(c.codigo || '—')}</td><td>${c.cantidad ? qty3(c.cantidad) : '—'}</td></tr>`).join('')}</tbody>
             </table>
           </div>
         </div>
@@ -1001,7 +987,7 @@
         items: (d.componentes || []).map((c) => ({
           id: c.id,
           raw: c,
-          cells: [c.id, `<strong>${esc(c.receta)}</strong>`, esc(c.slot), c.indice, esc(c.clave), `<strong>${esc(c.codigo)}</strong>`, esc(c.cantidad), c.orden]
+          cells: [c.id, `<strong>${esc(c.receta)}</strong>`, slotNumber(c.slot), c.indice, esc(c.clave), `<strong>${esc(c.codigo)}</strong>`, qty3(c.cantidad), c.orden]
         }))
       };
     }
@@ -1016,7 +1002,7 @@
         items: (d.hubErrors || []).map((e) => ({
           id: e.id,
           raw: e,
-          cells: [e.id, `Importación #${e.importId}`, esc(e.sheet), e.row, `<span class="nova-resource-badge ${e.severity === 'error' ? 'red' : 'amber'}">${esc(e.severity)}</span>`, `<code>${esc(e.ruleCode)}</code>`, esc(e.field)]
+          cells: [e.id, esc(((d.hubImports || []).find((i) => i.id === e.importId) || {}).fileName || `Importación #${e.importId}`), esc(e.sheet), e.row, `<span class="nova-resource-badge ${e.severity === 'error' ? 'red' : 'amber'}">${esc(e.severity)}</span>`, `<code>${esc(e.ruleCode)}</code>`, esc(e.field)]
         }))
       };
     }
@@ -1091,7 +1077,7 @@
         items: (d.roles || []).map((r) => ({
           id: r.id,
           raw: r,
-          cells: [r.id, `<strong>${esc(r.name)}</strong>`, `<span class="nova-resource-badge">${esc(r.guard)}</span>`, esc(r.createdAt), esc(r.updatedAt), `<a href="#/resources/permissions" class="text-primary font-bold no-underline">Ver (${r.permissionsCount})</a>`]
+          cells: [r.id, `<strong>${esc(r.name)}</strong>`, `<span class="nova-resource-badge">${esc(r.guard)}</span>`, esc(r.createdAt), esc(r.updatedAt), `<a href="#/resources/permissions" class="text-primary font-bold no-underline">Ver</a>`]
         }))
       };
     }
@@ -1120,6 +1106,7 @@
     const subId = parts[2] || '';
     const cfg = getNovaResourceConfig(baseRoute, db);
     if (!cfg) return renderReferenceView(route);
+    cfg.items = [...cfg.items].sort((a, b) => Number(b.id) - Number(a.id));
 
     // Vista detalle (/resources/{slug}/{id})
     if (subId && subId !== 'new') {

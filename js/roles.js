@@ -141,7 +141,12 @@
     '/ventas/cargar': ['saleCreate', 'saleRecipe', 'saleDispatch', 'saleEnable'],
     '/ventas/surtido': ['print', 'scan', 'scanReport'],
     '/ventas': ['saleReview', 'saleExit', 'saleTrace', 'saleReturn'],
-    '/ventas/excepciones': ['exceptions']
+    '/ventas/excepciones': ['exceptions'],
+    '/finanzas/resumen': ['fiscal', 'orderCost', 'accessRead'],
+    '/finanzas/ordenes-de-pago': ['orderCreate', 'orderOp', 'orderCost', 'orderRead'],
+    '/finanzas/cuentas-por-pagar': ['fiscal', 'orderCost', 'accessRead'],
+    '/finanzas/precios': ['orderCreate', 'orderCost', 'orderRead'],
+    '/finanzas/facturacion': ['fiscal', 'orderCost', 'accessRead']
   };
 
   function canVisit(path) {
@@ -357,16 +362,43 @@
     }
   }
 
+  function syncFinStoreRole() {
+    if (!global.FinStore || typeof global.FinStore.setRole !== 'function') return;
+    if (!config.enabled) return;
+    const roleMap = {
+      admin: 'direccion',
+      coord: 'autorizador',
+      finance: 'finanzas',
+      planning: 'solicitante',
+      ops: 'solicitante',
+      receiving: 'almacen',
+      picking: 'almacen',
+      recipes: 'almacen',
+      read: 'almacen'
+    };
+    const mapped = roleMap[activeUser().role] || 'direccion';
+    if (global.FinStore.getRole().id !== mapped) {
+      global.FinStore.setRole(mapped);
+    }
+  }
+
   function refreshShell() {
     document.body.classList.toggle('hub-roles-active', config.enabled);
-    document.getElementById('roles-visibility-toggle').checked = config.enabled;
-    document.getElementById('roles-visibility-status').textContent = config.enabled ? 'Encendida' : 'Apagada';
-    document.getElementById('roles-guide-link').hidden = !canVisit(matrixRoute);
-    document.getElementById('roles-matrix-nav').hidden = !config.enabled || !canVisit(matrixRoute);
-    document.getElementById('roles-profile').hidden = !config.enabled;
+    const oldToggle = document.getElementById('roles-visibility-toggle');
+    if (oldToggle) oldToggle.checked = config.enabled;
+    const oldStatus = document.getElementById('roles-visibility-status');
+    if (oldStatus) oldStatus.textContent = config.enabled ? 'Encendida' : 'Apagada';
+    const guideLink = document.getElementById('roles-guide-link');
+    if (guideLink) guideLink.hidden = !canVisit(matrixRoute);
+    const matrixNav = document.getElementById('roles-matrix-nav');
+    if (matrixNav) matrixNav.hidden = config.enabled ? !canVisit(matrixRoute) : false;
+    const profileBox = document.getElementById('roles-profile');
+    if (profileBox) profileBox.hidden = !config.enabled;
+    const userNameEl = document.getElementById('roles-user-name');
+    if (userNameEl) userNameEl.textContent = config.enabled ? activeUser().name : 'GOD';
 
     const selector = document.getElementById('roles-user-select');
-    if (config.enabled) {
+    if (config.enabled && selector) {
       const esc = HubViews.esc;
       const options = config.users.filter((user) => user.active).map((user) => {
         const sample = seedUsers.find((seed) => seed.id === user.id && seed.name === user.name && seed.role === user.role);
@@ -380,17 +412,34 @@
       selector.value = activeUser().id;
     }
 
+    syncFinStoreRole();
+
+    const comprasOn = !!(global.HubApp && typeof global.HubApp.getLayerLevel === 'function' && global.HubApp.getLayerLevel() >= 3);
     for (const link of document.querySelectorAll('#hub-sidebar [data-route]')) {
-      link.hidden = !canVisit(link.dataset.route);
+      const rt = link.dataset.route || '';
+      if (rt.startsWith('/finanzas/') && !comprasOn) {
+        link.hidden = true;
+      } else {
+        link.hidden = !canVisit(rt);
+      }
     }
     for (const group of document.querySelectorAll('#hub-sidebar details')) {
-      group.hidden = config.enabled && !group.querySelector('[data-route]:not([hidden])');
+      if (group.id === 'v2-finance-nav') {
+        group.hidden = !comprasOn || (config.enabled && !group.querySelector('[data-route]:not([hidden])'));
+      } else {
+        group.hidden = config.enabled && !group.querySelector('[data-route]:not([hidden])');
+      }
     }
-    document.getElementById('roles-resources-title').hidden = config.enabled &&
-      !document.querySelector('#hub-sidebar .nova-resource-group:not([hidden])');
-    document.getElementById('roles-base-menu').hidden = !isSupport();
-    document.getElementById('roles-reset-menu').hidden = config.enabled;
-    document.getElementById('roles-cart').hidden = !isSupport();
+    const resTitle = document.getElementById('roles-resources-title');
+    if (resTitle) {
+      resTitle.hidden = config.enabled && !document.querySelector('#hub-sidebar .nova-resource-group:not([hidden])');
+    }
+    const baseMenu = document.getElementById('roles-base-menu');
+    if (baseMenu) baseMenu.hidden = !isSupport();
+    const resetMenu = document.getElementById('roles-reset-menu');
+    if (resetMenu) resetMenu.hidden = config.enabled;
+    const cartEl = document.getElementById('roles-cart');
+    if (cartEl) cartEl.hidden = !isSupport();
   }
 
   function switchContext(destination) {
@@ -407,12 +456,18 @@
     HubApp.go(destination);
   }
 
-  function setEnabled(enabled) {
-    if (config.enabled === enabled) return;
-    config.enabled = enabled;
+  function setEnabled(enabled, opts) {
+    const next = !!enabled;
+    if (config.enabled === next) return;
+    config.enabled = next;
+    syncFinStoreRole();
+    if (opts && opts.silent) {
+      persist();
+      return;
+    }
     const path = location.hash.slice(1) || '/omova-hub';
     const resource = path.match(securityResource);
-    if (!enabled && resource) {
+    if (!next && resource) {
       switchContext('/resources/' + resource[1]);
     } else if (canVisit(path)) {
       switchContext(path);
@@ -597,28 +652,30 @@
   }
 
   function renderGuide() {
-    return accessPage('Matriz de permisos', 'Cambio 46 · Roles del prototipo 1',
+    if (!config.enabled) {
+      return accessPage('Matriz de permisos', 'Referencia de roles y procesos del Omova HUB.',
+        `<section class="catalog-card hub-access-card" style="background:#fffbeb;border-color:#fde68a;color:#78350f;">
+          <p style="margin:0;font-weight:600;">Los roles están apagados: hoy siguen aplicando los permisos anteriores. Los roles aún no se han creado; se muestra la matriz base.</p>
+        </section>
+        ${renderMatrix()}`);
+    }
+    return accessPage('Matriz de permisos', 'Capa 2 · Roles y permisos activos (Cambio #46)',
       `<section class="catalog-card hub-access-card">
-        <h2>Cómo probar los roles</h2>
-        <ol class="hub-access-steps">
-          <li>En la barra superior, junto a <strong>Cambios solicitados</strong>, enciende <strong>Simular roles</strong>.</li>
-          <li>En <strong>Simular usuario</strong>, elige un perfil. Cada usuario de prueba tiene un rol operativo. <strong>Superadministrador</strong> puede editar y <strong>Coordinación</strong> puede consultar.</li>
-          <li>Apaga <strong>Simular roles</strong> para volver a la vista habitual. El interruptor <strong>Cambios solicitados</strong> conserva su posición.</li>
-        </ol>
-        ${config.enabled ? '' : '<button class="hub-btn-sm primary hub-access-guide-action" type="button" onclick="HubRoles.setEnabled(true)">Encender Simular roles</button>'}
+        <h2>Simulación de roles activa</h2>
+        <p style="margin:0 0 8px;">Cambia de perfil en el selector <strong>Usuario</strong> de la barra superior. <strong>Superadministrador</strong> puede editar permisos; <strong>Coordinación</strong> audita en solo lectura. Apaga <strong>Capa 2 · Roles</strong> para volver a la vista sin roles.</p>
       </section>
+      ${renderMatrix()}
       <section class="catalog-card hub-access-card">
-        <details class="hub-access-guide" open>
+        <details class="hub-access-guide">
           <summary>Integración en el HUB para Luis</summary>
           <ul>
             <li><strong>Recursos → Other → Usuarios.</strong> En <em>Detalles de Usuario → Roles → Adjuntar Rol</em> se asigna el rol operativo en la ficha existente.</li>
             <li><strong>Recursos → Roles &amp; Permisos → Roles.</strong> En <em>Actualizar Rol → Permisos</em> se marcan los permisos del rol. Desde la ficha de Rol también se pueden revisar los usuarios vinculados y usar <em>Adjuntar Usuario</em>.</li>
-            <li><strong>Recursos → Roles &amp; Permisos → Permisos.</strong> Aquí se consultan los permisos y los roles asociados. La propuesta agrega <strong>Matriz de permisos</strong> en ese mismo grupo para auditar los procesos P-01 a P-45.</li>
-            <li>Para llevarlo a producción, relaciona cada proceso con los permisos del HUB y aplícalos tanto a los botones como al guardar en el servidor. El alcance incluye las pantallas de Inventario y Ventas, además de Recursos. El borrado del Kardex queda bloqueado para todos los roles.</li>
+            <li><strong>Recursos → Roles &amp; Permisos → Permisos.</strong> Aquí se consultan los permisos y los roles asociados. La propuesta usa <strong>Matriz de permisos</strong> en ese mismo grupo para auditar los procesos P-01 a P-45.</li>
+            <li>Al activar roles se retiran los borrados temporales (D16) y Operaciones/Coordinación consultan e imprimen comandas en el Panel de surtido sin escanear (D17). El borrado del Kardex queda bloqueado para todos los roles.</li>
           </ul>
         </details>
-      </section>
-      ${config.enabled ? renderMatrix() : ''}`);
+      </section>`);
   }
 
   function render(path, container) {
@@ -695,6 +752,7 @@
 
   global.HubRoles = {
     allows, canVisit, install, refreshShell, applyControls, render, setEnabled, selectUser, saveUser, assignRole, toggleUser,
-    setPermission, isSupport, canDeleteSale, activeUserName: () => activeUser().name, simulating: () => config.enabled, generation: () => generation
+    setPermission, isSupport, canDeleteSale, activeUserName: () => activeUser().name, activeRole: () => activeUser().role,
+    isEnabled: () => config.enabled, simulating: () => config.enabled, generation: () => generation, syncFinStoreRole
   };
 })(window);

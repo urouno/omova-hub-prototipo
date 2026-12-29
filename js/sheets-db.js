@@ -1134,11 +1134,18 @@
     ];
 
     const roles = [
-      { id: 1, name: 'admin', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 234 },
-      { id: 2, name: 'Submaster', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 95 },
-      { id: 3, name: 'Contabilidad', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 42 },
-      { id: 4, name: 'Despachador', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 18 },
-      { id: 5, name: 'Operador de inventario', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-11-13 12:00:00', permissionsCount: 54 }
+      { id: 1, name: 'god', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 234 },
+      { id: 2, name: 'submaster', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 95 },
+      { id: 3, name: 'contabilidad', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 42 },
+      { id: 4, name: 'auxiliar contabilidad', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 28 },
+      { id: 5, name: 'marketing', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 24 },
+      { id: 6, name: 'publicador', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 16 },
+      { id: 7, name: 'despachador', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 18 },
+      { id: 8, name: 'Omova', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 12 },
+      { id: 9, name: 'Afinazone', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 12 },
+      { id: 10, name: 'E commerce landing', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 10 },
+      { id: 11, name: 'omova_hub_operator', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 38 },
+      { id: 12, name: 'inventory_operator', guard: 'web', createdAt: '2026-09-01 10:00:00', updatedAt: '2026-12-28 12:00:00', permissionsCount: 54 }
     ];
 
     const permissions = [
@@ -3199,6 +3206,9 @@
         if (parsed && parsed.seq && parsed.parts) {
           if (!Array.isArray(parsed.exceptions)) parsed.exceptions = buildDefaultExceptions();
           if (!Array.isArray(parsed.stockAdjustments)) parsed.stockAdjustments = [];
+          if (!Array.isArray(parsed.roles) || parsed.roles.length < 12 || !parsed.roles.some((r) => r && r.name === 'god')) {
+            parsed.roles = buildSeedOps().roles;
+          }
           return ensureDemoScenarios(parsed);
         }
       }
@@ -4348,7 +4358,7 @@
           sheetPerms.push({ ...base, roles: cleanSheetVal(pick(rp, ['Asignaciones'])) });
         }
       });
-      if (sheetRoles.length) ops.roles = sheetRoles;
+      if (sheetRoles.length >= 12) ops.roles = sheetRoles;
       if (sheetPerms.length) ops.permissions = sheetPerms;
     }
 
@@ -5551,8 +5561,8 @@
       notify();
     },
     deleteMovement(movId) {
-      if (state.requestedChangesEnabled) {
-        return { ok: false, error: 'El borrado de movimientos del Kardex está bloqueado para todos los perfiles (D16 / Cambio #46).' };
+      if (global.HubRoles && typeof global.HubRoles.isEnabled === 'function' && global.HubRoles.isEnabled()) {
+        return { ok: false, error: 'El borrado de movimientos del Kardex está bloqueado para todos los perfiles (Capa 2 · Roles / D16).' };
       }
       state.ops.movements = state.ops.movements.filter((m) => m.id !== movId);
       saveOps();
@@ -5683,8 +5693,8 @@
       return { ok: true };
     },
     deleteTransfer(transferId) {
-      if (state.requestedChangesEnabled) {
-        return { ok: false, error: 'El borrado temporal de traslados está retirado (D16 / Cambio #46). Usa Cancelar si el traslado sigue activo.' };
+      if (global.HubRoles && typeof global.HubRoles.isEnabled === 'function' && global.HubRoles.isEnabled()) {
+        return { ok: false, error: 'El borrado temporal de traslados está retirado al activar Roles (Capa 2 / D16). Usa Cancelar si el traslado sigue activo.' };
       }
       const tr = state.ops.transfers.find((t) => t.id === transferId);
       if (!tr) return;
@@ -5951,8 +5961,8 @@
     deleteSale(id) {
       const s = state.ops.sales.find((x) => x.id === id);
       if (s && s.exited) {
-        if (state.requestedChangesEnabled) {
-          return { ok: false, error: 'No se pueden eliminar ventas que ya tienen salida de almacén (D16 / Cambio #46).' };
+        if (global.HubRoles && typeof global.HubRoles.isEnabled === 'function' && global.HubRoles.isEnabled()) {
+          return { ok: false, error: 'No se pueden eliminar ventas que ya tienen salida de almacén al activar Roles (Capa 2 / D16).' };
         }
         const wh = s.exitedWarehouse || (s.full ? 'FULL' : 'AZ');
         const returnedLines = (s.returns || []).flatMap((r) => r.lines);

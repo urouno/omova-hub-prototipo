@@ -499,6 +499,7 @@
     });
 
     const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
+    const rolesActive = !!(global.HubRoles && typeof global.HubRoles.isEnabled === 'function' && global.HubRoles.isEnabled());
     const perPage = reqEnabled ? (invState.movPerPage || 25) : 25;
     const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
     if (invState.movPage > totalPages) invState.movPage = totalPages;
@@ -520,7 +521,7 @@
           <input id="inv-mov-search" placeholder="Parte, venta, release, folio u orden" value="${esc(invState.movQuery)}" oninput="HubViewsInv.setMovFilter('movQuery', this.value)">
           <select onchange="HubViewsInv.setMovFilter('movType', this.value)">
             <option value="">Todos los tipos</option>
-            ${['AJUSTE', 'CANCELACIÓN', 'CARGA INICIAL', 'DEVOLUCIÓN', 'INGRESO', 'TRASLADO', 'VENTA']
+            ${(pending ? ['AJUSTE', 'CANCELACIÓN', 'CARGA INICIAL', 'DEVOLUCIÓN', 'INGRESO', 'TRASLADO', 'VENTA'] : ['CANCELACIÓN', 'CARGA INICIAL', 'DEVOLUCIÓN', 'INGRESO', 'TRASLADO', 'VENTA'])
               .map((t) => `<option value="${t}" ${invState.movType === t ? 'selected' : ''}>${t}</option>`)
               .join('')}
           </select>
@@ -564,7 +565,7 @@
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openMovDetail('${esc(m.id)}')">Detalle</button>
                             ${m.entryNumber ? `<button type="button" onclick="HubViewsInv.openTrace('${esc(m.entryNumber)}')">Trazabilidad</button>` : ''}
-                            ${!pending ? `<button type="button" class="delete-record" data-hub-permission="movementDelete" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
+                            ${!rolesActive ? `<button type="button" class="delete-record" data-hub-permission="movementDelete" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
                           </td>
                         </tr>`;
                       })
@@ -1256,6 +1257,7 @@
   // =========================================================================
   function renderTraslados(db) {
     const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
+    const rolesActive = !!(global.HubRoles && typeof global.HubRoles.isEnabled === 'function' && global.HubRoles.isEnabled());
     const list = (db.derived && db.derived.transfers) || [];
     const activeWhs = ((db.derived && db.derived.warehouses) || []).filter((w) => w.active);
 
@@ -1298,7 +1300,7 @@
               <td>${esc(t.user || '—')}</td>
               <td class="row-actions">
                 ${t.cancelled ? '' : `<button type="button" class="delete-record" onclick="HubViewsInv.cancelTransfer(${t.id}, '${esc(t.code)}', '${esc(t.from)}')">Cancelar</button>`}
-                ${!pending ? `<button type="button" class="delete-record" data-hub-permission="movementDelete" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
+                ${!rolesActive ? `<button type="button" class="delete-record" data-hub-permission="movementDelete" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
               </td>
             </tr>`
           )

@@ -5,6 +5,14 @@
 
   const LAYER_1_ITEMS = [
     {
+      code: '#55',
+      title: 'Quitar el color de los estatus en Listados base',
+      summary: 'Muestra ACTIVO e INACTIVO con el mismo color de texto de la tabla, sin fondo ni borde de color, en las cuatro pestañas.',
+      actions: [
+        { label: 'Ver en Listados base', layer: 1, route: '/inventario/entidades-fiscales' }
+      ]
+    },
+    {
       code: '#47',
       title: 'Ajuste a la baja de existencias con confirmación de Coordinación (BIZOP)',
       summary: 'Permite descontar diferencias físicas en inventario ya ingresado (solo hacia abajo, nunca hacia arriba), por PEPS o entrada elegida en AZ/FULL/DEV, dejando movimiento AJUSTE (−) en Kardex al confirmarlo otra persona con perfil Coordinación.',
@@ -231,7 +239,7 @@
   ];
 
   const ALL_LAYERS = {
-    1: { label: 'Capa 1 · Ajustes menores', short: 'Capa 1', items: LAYER_1_ITEMS, note: 'Activa únicamente la Capa 1 (12 ajustes menores sobre el HUB en línea v3.32.0).' },
+    1: { label: 'Capa 1 · Ajustes menores', short: 'Capa 1', items: LAYER_1_ITEMS, note: `Activa únicamente la Capa 1 (${LAYER_1_ITEMS.length} ajustes menores sobre el HUB en línea v3.32.0).` },
     2: { label: 'Capa 2 · Roles', short: 'Capa 2', items: LAYER_2_ITEMS, note: 'Suma Roles y permisos encima de Capa 1 (activa Capa 1 + Capa 2).' },
     3: { label: 'Capa 3 · Compras', short: 'Capa 3', items: LAYER_3_ITEMS, note: 'Suma Compras y Finanzas encima de Roles y Ajustes (activa Capa 1 + Capa 2 + Capa 3).' }
   };

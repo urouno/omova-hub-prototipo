@@ -651,14 +651,32 @@
     </section>`;
   }
 
+  // Roles apagados: la matriz base tal como está en línea (los ajustes de existencia #47 siguen pendientes)
+  function renderBaseMatrix() {
+    const names = Object.entries(roles);
+    const pendingKeys = new Set(['stockAdjustRequest', 'stockAdjustConfirm']);
+    const groups = permissionGroups.map(([module, rows]) =>
+      [module, rows.filter(([, key]) => HubDB.state.requestedChangesEnabled || !pendingKeys.has(key))]);
+    return `<div class="hub-access">
+      <h1>Matriz de permisos</h1>
+      <p class="hub-access-intro">Qué puede hacer cada rol en Omova HUB. Es de consulta: los permisos se marcan en Roles y el rol se asigna desde Usuarios.</p>
+      <p class="hub-access-note is-warning">Los roles están <strong>apagados</strong>: hoy siguen aplicando los permisos anteriores. Los roles aún no se han creado; se muestra la matriz base.</p>
+      <div class="hub-access-roles">${names.map(([key, name]) => `<div><strong>${name}</strong><span>${key === 'admin' ? 'GOD' : 'Sin usuarios'}</span></div>`).join('')}</div>
+      <div class="hub-access-table" tabindex="0"><table>
+        <thead><tr><th scope="col">Permiso</th>${names.map(([, name]) => `<th scope="col">${name}</th>`).join('')}</tr></thead>
+        <tbody>${groups.map(([module, rows]) => `
+          <tr class="hub-access-group"><th scope="rowgroup" colspan="${names.length + 1}">${module}</th></tr>
+          ${rows.map(([code, key, label]) => `<tr>
+            <td><small>${code}</small> ${label}${key === 'movementDelete' ? '<em>Bloqueado para todos los perfiles</em>' : ''}</td>
+            ${names.map(([role]) => `<td class="hub-access-mark">${key !== 'movementDelete' && baseAllows(role, key) ? '<b>✓</b>' : '<span>·</span>'}</td>`).join('')}
+          </tr>`).join('')}`).join('')}
+        </tbody>
+      </table></div>
+    </div>`;
+  }
+
   function renderGuide() {
-    if (!config.enabled) {
-      return accessPage('Matriz de permisos', 'Referencia de roles y procesos del Omova HUB.',
-        `<section class="catalog-card hub-access-card" style="background:#fffbeb;border-color:#fde68a;color:#78350f;">
-          <p style="margin:0;font-weight:600;">Los roles están apagados: hoy siguen aplicando los permisos anteriores. Los roles aún no se han creado; se muestra la matriz base.</p>
-        </section>
-        ${renderMatrix()}`);
-    }
+    if (!config.enabled) return renderBaseMatrix();
     return accessPage('Matriz de permisos', 'Capa 2 · Roles y permisos activos (Cambio #46)',
       `<section class="catalog-card hub-access-card">
         <h2>Simulación de roles activa</h2>

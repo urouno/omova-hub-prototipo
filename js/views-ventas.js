@@ -57,7 +57,8 @@
 
   const salesState = {
     // Cargar ventas
-    channel: 'mercado_libre',
+    channel: 'pagina_web',
+    loadPage: 1,
     ownerId: '',
     saleNumber: '',
     full: false,
@@ -169,12 +170,48 @@
     return { key: 'ontime', label: 'A TIEMPO', cls: 'priority-ontime', badgeCls: 'priority-ontime', rank: 4, isUrgent: false, ts };
   }
 
+  // Fechas como en línea: "29 Dec · 10:16" (o "29 Dec, 10:16" en Ver ventas)
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTHS_ES = { ene: 'Jan', abr: 'Apr', ago: 'Aug', dic: 'Dec' };
+  function saleDate(value, sep = ' · ') {
+    const txt = String(value || '').trim();
+    const num = txt.match(/^(?:\d{4}-)?(\d{2})-(\d{2})(?:\s*[·,T]?\s*(\d{2}:\d{2}))?/);
+    if (num && MONTHS[Number(num[1]) - 1]) return `${num[2]} ${MONTHS[Number(num[1]) - 1]}${num[3] ? sep + num[3] : ''}`;
+    const slash = txt.match(/^(\d{1,2})\/(\d{1,2})\/\d{4}(?:\s+(\d{1,2}:\d{2}))?/);
+    if (slash && MONTHS[Number(slash[2]) - 1]) return `${slash[1].padStart(2, '0')} ${MONTHS[Number(slash[2]) - 1]}${slash[3] ? sep + slash[3].padStart(5, '0') : ''}`;
+    const named = txt.match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]*\.?(?:\s*[·,]?\s*(\d{2}:\d{2}))?/);
+    if (named) return `${named[1].padStart(2, '0')} ${MONTHS_ES[named[2].toLowerCase()] || named[2]}${named[3] ? sep + named[3] : ''}`;
+    return txt;
+  }
+
+  const unitOf = (np) => (HubDB.ocf ? HubDB.ocf.unitShort(HubDB.ocf.getStockUnit(np)) : 'pza') || 'pza';
+  const qtyUnit = (qty, np) => `${Number(qty || 0).toLocaleString('es-MX')} ${unitOf(np)}`;
+  const qtyTag = (qty, np) => (unitOf(np) === 'pza' ? `${qty}x` : qtyUnit(qty, np));
+  const piecesText = (list) => (list || []).map((c) => (unitOf(c.np) === 'pza' ? `${c.np} × ${c.qty}` : `${c.np} · ${qtyUnit(c.qty, c.np)}`)).join(', ');
+
+  // Receta de hoy en Omova Hub contra la que se usó al cargar la venta
+  function currentHubPieces(item) {
+    const match = ((HubDB.state.derived && HubDB.state.derived.recetas) || []).find((r) => String(r.ID_Omova) === String(item.idOmova));
+    return match ? HubDB.parseRecipeComponents(match.RECETA).map((c) => ({ np: c.codigo, qty: HubDB.num(c.cantidad) || 1 })) : [];
+  }
+  function recipeChangedToday(item) {
+    if (!Array.isArray(item.hubBase)) return false;
+    const key = (list) => list.map((c) => `${c.np}×${Number(c.qty)}`).sort().join('|');
+    return key(item.hubBase) !== key(currentHubPieces(item));
+  }
+  const recipeChangedBadge = (item) => (recipeChangedToday(item)
+    ? `<span class="recipe-changed-badge" title="Hoy en Omova Hub: ${esc(piecesText(currentHubPieces(item)) || 'sin piezas')}">↺ La receta cambió en Omova Hub · se conserva la original</span>`
+    : '');
+  const canEditSaleRecipe = (sale) => !sale.exited && ['loaded', 'cancelled', 'out_of_stock'].includes(sale.status);
+  const reactivatedNote = (sale) => (sale.reactivatedAt ? `<small class="sale-history reactivated">↺ Reactivada: ${esc(saleDate(sale.reactivatedAt))}</small>` : '');
+  const firstPickedNote = (sale) => (sale.firstPickedAt ? `<small class="sale-history">1.er surtido: ${esc(saleDate(sale.firstPickedAt))}</small>` : '');
+
   function renderRecipeCell(item, sale, itemIdx, reqEnabled) {
     if (!reqEnabled) {
       return esc(item.idOmova);
     }
-    const canEdit = !sale.exited && sale.status === 'loaded';
-    return `<div class="recipe-cell"><strong>${esc(item.idOmova)}</strong>${item.recipeModified ? '<span class="recipe-modified-badge">Ajustada en venta · Base intacta</span>' : ''}<small>${item.components.map((c) => `${esc(c.np)} × ${c.qty}`).join(', ')}</small>${canEdit ? `<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openEditSaleRecipe(${sale.id}, ${itemIdx})">✎ Editar receta</button>` : ''}</div>`;
+    const canEdit = canEditSaleRecipe(sale);
+    return `<div class="recipe-cell"><strong>${esc(item.idOmova)}</strong>${item.recipeModified ? '<span class="recipe-modified-badge">Ajustada en venta · Base intacta</span>' : ''}${recipeChangedBadge(item)}<small>${esc(piecesText(item.components))}</small>${canEdit ? `<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openEditSaleRecipe(${sale.id}, ${itemIdx})">✎ Editar receta</button>` : ''}</div>`;
   }
 
   function channelSvg(ch) {
@@ -190,15 +227,16 @@
 
   function renderJointRecipeCell(sale, reqEnabled) {
     if (!reqEnabled) return '—';
-    const canEdit = !sale.exited && sale.status === 'loaded';
+    const canEdit = canEditSaleRecipe(sale);
     return `<div class="recipe-cell joint-recipes">${sale.items
-      .map((it, idx) => `<div class="joint-recipe"><strong>${esc(it.idOmova)}</strong>${it.recipeModified ? '<span class="recipe-modified-badge">Ajustada</span>' : ''}${canEdit ? `<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openEditSaleRecipe(${sale.id}, ${idx})">✎ Editar receta</button>` : ''}</div>`)
+      .map((it, idx) => `<div class="joint-recipe"><strong>${esc(it.idOmova)}</strong>${it.recipeModified ? '<span class="recipe-modified-badge">Ajustada</span>' : ''}${recipeChangedBadge(it)}${canEdit ? `<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openEditSaleRecipe(${sale.id}, ${idx})">✎ Editar receta</button>` : ''}</div>`)
       .join('')}</div>`;
   }
 
   // =========================================================================
   // 1. CARGAR VENTAS (/ventas/cargar)
   // =========================================================================
+  const LOAD_PER_PAGE = 12;
   function renderCargarVentas(db) {
     const d = db.derived || {};
     const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
@@ -227,8 +265,11 @@
       Boolean(salesState.deliveryTime) &&
       salesState.pubs.some((p) => String(p || '').trim().length > 0);
 
+    const loadPages = Math.max(1, Math.ceil(sales.length / LOAD_PER_PAGE));
+    const loadPage = Math.min(salesState.loadPage, loadPages);
     const rowsHtml = sales.length
       ? sales
+          .slice((loadPage - 1) * LOAD_PER_PAGE, loadPage * LOAD_PER_PAGE)
           .map((s) => {
             const isSel = !!salesState.selectedLoaded[s.id];
             const isExp = !!salesState.expandedProducts[s.id];
@@ -265,16 +306,15 @@
             return `<tr class="${isSel ? 'is-selected' : ''} ${isCancelled ? 'is-cancelled' : ''}">
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || isOutOfStock || s.status !== 'loaded' ? 'disabled' : ''} onchange="HubViewsVentas.toggleLoaded(${s.id}, this.checked)"></td>
               <td>
-                ${esc(s.loadedAt)}
-                ${s.reactivatedAt ? `<small class="report-tag" style="color:#1d4ed8;display:block;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
-                ${s.firstPickedAt ? `<small class="report-tag" style="color:#64748b;display:block;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+                ${esc(saleDate(s.loadedAt))}
+                ${reactivatedNote(s)}${firstPickedNote(s)}
               </td>
               <td>
-                <strong>${esc(s.number)}</strong>
+                ${esc(s.number)}
                 ${pending && s.replacedCancelled ? '<span class="req-change-badge">Reemplaza cancelada</span>' : ''}
               </td>
               <td>${esc(loadChannelLabel(s.channel, reqEnabled))}</td>
-              <td>${isOutOfStock ? 'Entrega por reprogramar' : esc(s.deliveryAt)}</td>
+              <td>${isOutOfStock ? 'Entrega por reprogramar' : esc(saleDate(s.deliveryAt))}</td>
               <td>
                 <span class="badge">${formatLabel}</span>
                 ${isCancelled && s.reportNote ? `<small class="report-tag">${esc(s.reportNote)}</small>` : isOutOfStock ? `<small class="report-tag">${esc(s.reportNote || 'Sin stock físico')}</small>` : ''}
@@ -289,7 +329,7 @@
               <td>
                 <div class="row-actions-cell">
                   ${reqEnabled && isCancelled
-                    ? `<button type="button" class="sale-status-btn danger" data-hub-permission="${saleDeletePermission(s)}" onclick="HubViewsVentas.openDeleteSale(${s.id})">🗑 Eliminar cancelada</button>`
+                    ? `<button type="button" class="sale-status-btn danger" title="Eliminar venta cancelada" data-hub-permission="${saleDeletePermission(s)}" onclick="HubViewsVentas.openDeleteSale(${s.id})">🗑 Eliminar cancelada</button>`
                     : s.status === 'loaded' || reqEnabled
                     ? `<button type="button" class="delete-sale" title="Eliminar venta" data-hub-permission="${saleDeletePermission(s)}" onclick="HubViewsVentas.openDeleteSale(${s.id})">
                         <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0v14h10V6"></path></svg>
@@ -341,7 +381,7 @@
                     <span class="switch-slider"></span>
                     <span>Full</span>
                   </label>
-                  <small>ⓘ Solo Mercado Libre.</small>
+                  ${salesState.channel !== 'mercado_libre' ? '<small>ⓘ Solo Mercado Libre.</small>' : ''}
                 </div>
               </div>
               ${salesState.saleNumberError ? `<small class="field-error">${esc(salesState.saleNumberError)}</small>` : ''}
@@ -377,7 +417,7 @@
                         : ''}
                       </div>
                       ${matched
-                        ? `<div class="draft-recipe"><button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openDraftRecipeEditor(${idx})">✎ Editar receta</button>${customComps ? `<small class="recipe-modified-badge">Ajustada en venta · ${shownComps.map((c) => `${esc(c.np)} × ${c.qty}`).join(', ')}</small>` : ''}</div>`
+                        ? `<div class="draft-recipe"><button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.openDraftRecipeEditor(${idx})">✎ Editar receta</button>${customComps ? `<small class="recipe-modified-badge">Ajustada en venta · ${esc(piecesText(shownComps))}</small>` : ''}</div>`
                         : ''}
                     </div>`;
                 })
@@ -398,7 +438,7 @@
                 × Marcar cancelada <span class="selection-count">(${selectedIds.length})</span>
               </button>
               ${reqEnabled
-                ? `<button type="button" class="cancel-selected" ${cancelledCount ? '' : 'disabled'} onclick="HubViewsVentas.openDeleteCancelled()">
+                ? `<button type="button" class="cancel-selected" title="Eliminar todas las ventas canceladas" ${cancelledCount ? '' : 'disabled'} onclick="HubViewsVentas.openDeleteCancelled()">
                     🗑 Eliminar canceladas <span class="selection-count">(${cancelledCount})</span>
                   </button>`
                 : ''}
@@ -425,6 +465,13 @@
               <tbody>${rowsHtml}</tbody>
             </table>
           </section>
+          ${loadPages > 1
+            ? `<nav class="sales-pagination" aria-label="Paginación de ventas">
+                <button type="button" ${loadPage <= 1 ? 'disabled' : ''} onclick="HubViewsVentas.setField('loadPage', ${loadPage - 1})">Anterior</button>
+                <span>Página ${loadPage} de ${loadPages} · ${sales.length} ventas</span>
+                <button type="button" ${loadPage >= loadPages ? 'disabled' : ''} onclick="HubViewsVentas.setField('loadPage', ${loadPage + 1})">Siguiente</button>
+              </nav>`
+            : ''}
 
           ${renderRecipeEditorModal(db)}
           ${renderSalesModal(db)}
@@ -624,11 +671,10 @@
                     <b>${prioText}</b>
                   </div>
                   <span>Fecha entrega</span>
-                  <em>${esc(s.deliveryAt)}</em>
+                  <em>${esc(saleDate(s.deliveryAt))}</em>
                   <small># Venta: ${esc(s.number)}</small>
-                  <small># Publicación: ${esc(first.pubCode || '—')}</small>
-                  
-                  ${s.reactivatedAt ? `<small class="req-change-badge" style="align-self:flex-start;margin-top:4px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">↺ Reactivada: ${esc(s.reactivatedAt)}${s.firstPickedAt ? ` · 1.er surtido: ${esc(s.firstPickedAt)}` : ''}</small>` : ''}
+                  ${s.items.length === 1 && first.pubCode ? `<small># Publicación: ${esc(first.pubCode)}</small>` : ''}
+                  ${reactivatedNote(s)}${firstPickedNote(s)}
                 </div>
 
                 <div class="sale-product">
@@ -721,7 +767,7 @@
                 </select>
               </label>
               <button type="button" class="clear-filters" onclick="HubViewsVentas.clearSurtidoFilters()">× Limpiar filtros</button>
-              <span>Mostrando ${shown.length} de ${allInFulfillment.length} ventas</span>
+              <span>Mostrando ${shown.length ? (surtPage - 1) * salesState.surtidoPerPage + 1 : 0}–${(surtPage - 1) * salesState.surtidoPerPage + surtRows.length} de ${shown.length} ventas</span>
             </div>
           </section>
 
@@ -745,6 +791,15 @@
   // =========================================================================
   // 3. VER VENTAS (/ventas)
   // =========================================================================
+  function compMismatch(c) {
+    const expQ = Number(c.qty || 0);
+    const pickQ = c.pickedQty != null ? Number(c.pickedQty) : expQ;
+    const pickNp = c.pickedNp || c.np;
+    const npDiff = String(pickNp).toUpperCase() !== String(c.np || '').toUpperCase();
+    return pickQ !== expQ || (npDiff && !c.usedException);
+  }
+  const saleHasDiscrepancy = (s) => (s.items || []).some((it) => (it.components || []).some(compMismatch));
+
   function renderVerVentas(db) {
     const d = db.derived || {};
     const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
@@ -760,12 +815,10 @@
     const rq = reqEnabled ? (salesState.reviewQuery || '').trim().toLowerCase() : '';
     const periodOf = (s) => {
       const t = new Date();
-      const m = String(s.loadedAt || '').match(/^(\d\d)[- ](\d\d|[A-Za-z]{3})/);
+      const m = saleDate(s.loadedAt).match(/^(\d\d) ([A-Z][a-z]{2})/);
       if (!m) return 'today';
-      const names = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-      const named = names.indexOf(m[2].toLowerCase()) + 1 || { ene: 1, abr: 4, ago: 8, dic: 12 }[m[2].toLowerCase()];
-      const month = named || Number(m[1]);
-      const day = named ? Number(m[1]) : Number(m[2]);
+      const month = MONTHS.indexOf(m[2]) + 1;
+      const day = Number(m[1]);
       if (month === t.getMonth() + 1) return day === t.getDate() ? 'today' : 'days';
       return month < t.getMonth() + 1 ? 'months' : 'years';
     };
@@ -810,6 +863,14 @@
 
     const selectedIds = Object.keys(salesState.selectedReviews).filter((k) => salesState.selectedReviews[k]).map(Number);
 
+    const selectedSales = allSales.filter((s) => selectedIds.includes(s.id));
+    const blockedSales = selectedSales.filter(saleHasDiscrepancy);
+    const exitBlockedReason = blockedSales.length
+      ? `Salida bloqueada por discrepancia: ${blockedSales.map((s) => s.number).join(', ')}. Quítala(s) de la selección para continuar.`
+      : selectedSales.some((s) => s.reviewStatus !== 'authorized')
+      ? 'Autoriza todas las ventas seleccionadas para marcar su salida.'
+      : '';
+
     const totalPages = Math.max(1, Math.ceil(shown.length / salesState.reviewPerPage));
     const page = Math.min(salesState.reviewPage, totalPages);
     const start = (page - 1) * salesState.reviewPerPage;
@@ -822,30 +883,15 @@
             const first = s.items[0] || {};
             const isCancelled = s.status === 'cancelled';
 
-            const compMismatch = (c) => {
-              const expQ = Number(c.qty || 0);
-              const pickQ = c.pickedQty != null ? Number(c.pickedQty) : expQ;
-              const pickNp = c.pickedNp || c.np;
-              const npDiff = String(pickNp).toUpperCase() !== String(c.np || '').toUpperCase();
-              return pickQ !== expQ || (npDiff && !c.usedException);
-            };
-            const hasRealDiscrepancy = !isCancelled && (s.items || []).some((it) => (it.components || []).some(compMismatch));
-
-            const ocf = HubDB.ocf;
-            const partsRef = (d && d.numerosDeParte) || [];
-            const fmtSaleCompQty = (qty, np) => {
-              if (!ocf) return `× ${qty}`;
-              const code = String(np || '').trim().toUpperCase();
-              const isOcfPart = ocf.isOcfSingleScanPart(code, partsRef) || /^(CFF|CCF)-\d+$/i.test(code);
-              return isOcfPart ? ocf.formatQtyWithUnit(qty, code, partsRef) : `× ${qty}`;
-            };
+            const hasRealDiscrepancy = !isCancelled && saleHasDiscrepancy(s);
 
             const expectedHtml = s.items
               .map((it) => {
                 return `<div class="review-component-group">
                   ${s.items.length > 1 ? `<small>Producto ${s.items.indexOf(it) + 1}</small>` : ''}
                   ${it.recipeModified ? '<small class="recipe-modified-badge">Ajustada en venta</small>' : ''}
-                  ${it.components.map((c) => `<span><b>${esc(fmtSaleCompQty(c.qty, c.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(c.np)}</span>`).join('')}
+                  ${s.recipeChangedAfterFulfillment ? '<small class="recipe-changed-badge" title="Se conserva la receta con la que se cargó la venta.">↺ Receta modificada después del surtido</small>' : ''}
+                  ${it.components.map((c) => `<span><b>${esc(qtyTag(c.qty, c.np))}</b> ${esc(c.np)}</span>`).join('')}
                 </div>`;
               })
               .join('');
@@ -862,7 +908,7 @@
                           const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
                           const pickNp = c.pickedNp || c.np;
                           return `<span${isMis ? ' class="mismatch"' : ''}>
-                            <i>${isMis ? '△' : '⊙'}</i> <b>${esc(fmtSaleCompQty(pickQ, pickNp).replace(/^× (.*)$/, '$1x'))}</b> ${esc(pickNp)}
+                            <i>${isMis ? '△' : '⊙'}</i> <b>${esc(qtyTag(pickQ, pickNp))}</b> ${esc(pickNp)}
                             ${c.usedException ? '<em class="scan-exception-tag">excepción</em>' : ''}
                           </span>`;
                         })
@@ -879,13 +925,12 @@
                 ${deleteBtnHtml ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">${deleteBtnHtml}</div>` : ''}`;
             } else if (s.returned || s.exited) {
               decisionHtml = `
-                <span class="warehouse-exited-status">${s.returned ? '↩ Devuelta' : '✓ Salido de almacén'}</span>
-                ${!s.returned && (s.returns || []).length ? '<span class="warehouse-exited-status" style="color:#b45309;">↩ Devolución parcial</span>' : ''}
-                ${pending ? `<button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>` : ''}
+                <span class="warehouse-exited-status">${s.returned ? '↩ Devuelta' : (s.returns || []).length ? '↩ Devolución parcial' : '✓ Salido de almacén'}</span>
                 <div class="review-report-actions">
                   <button type="button" onclick="HubViewsVentas.openSaleTrace(${s.id})">Trazabilidad</button>
                   ${s.returned ? '' : `<button type="button" onclick="HubViewsVentas.openReturnModal(${s.id})">Devolución</button>`}
-                </div>`;
+                </div>
+                <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>`;
             } else if (pending && s.reviewStatus === 'authorized' && !s.exited) {
               // Cambio #49: sincronizar estado real (authorized + sin salida) sin mostrar botones de revisión pendiente y con salida directa
               decisionHtml = `
@@ -914,23 +959,18 @@
             }
 
             const fullBadge = reqEnabled && s.full ? ' <span class="full-badge-pill">FULL</span>' : '';
-            const recipeChangedBadge = s.recipeChangedAfterFulfillment && !s.exited
-              ? `<span class="recipe-changed-badge" title="${esc(s.recipeChangedNote || 'Se conserva la receta congelada al surtir.')}">↺ Receta modificada después del surtido</span>`
-              : '';
-
             return `<tr class="${isSel ? 'is-selected' : ''} ${isCancelled ? 'reported-cancelled' : ''}">
               <td><input type="checkbox" ${isSel ? 'checked' : ''} ${isCancelled || s.exited ? 'disabled' : ''} onchange="HubViewsVentas.toggleReview(${s.id}, this.checked)"></td>
-              <td>${isCancelled ? `<strong>${esc(s.number)}</strong>` : `<button type="button" class="review-sale-id" title="${esc(s.number)}" onclick="HubViewsVentas.openDrawer(${s.id})">${esc(s.number)}</button>`}</td>
+              <td>${isCancelled ? `<strong class="review-sale-id is-static" title="${esc(s.number)}">${esc(s.number)}</strong>` : `<button type="button" class="review-sale-id" title="${esc(s.number)}" onclick="HubViewsVentas.openDrawer(${s.id})">${esc(s.number)}</button>`}</td>
               <td>
                 <span class="review-channel ${channelBadgeClass(s.channel)}">${channelSvg(s.channel)}${esc(channelDisplayName(s.channel))}</span>${fullBadge}
               </td>
-              <td><strong>${esc(first.title || 'Venta')}</strong><b class="product-tag">${esc(first.classification || 'KF')}</b>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<small class="full-review-hint">Full · validar antes de descontar</small>' : ''}${recipeChangedBadge}</td>
+              <td><strong>${esc(first.title || 'Venta')}</strong><b class="product-tag">${esc(first.classification || 'KF')}</b>${reqEnabled && s.full && !s.exited && s.reviewStatus === 'pending' ? '<small class="full-review-hint">Full · validar antes de descontar</small>' : ''}</td>
               <td>${expectedHtml}</td>
               <td class="${hasRealDiscrepancy ? 'has-discrepancy' : ''}">${pickedHtml}</td>
               <td>
-                ${esc(s.fulfilledAt || s.loadedAt)}
-                ${s.reactivatedAt ? `<small style="display:block;color:#1d4ed8;font-weight:600;margin-top:2px;">↺ Reactivada: ${esc(s.reactivatedAt)}</small>` : ''}
-                ${s.firstPickedAt ? `<small style="display:block;color:#64748b;margin-top:2px;">1.er surtido: ${esc(s.firstPickedAt)}</small>` : ''}
+                ${esc(saleDate(s.fulfilledAt || s.loadedAt, ', '))}
+                ${reactivatedNote(s)}${s.reactivatedAt || isCancelled ? firstPickedNote(s) : ''}
               </td>
               <td>${decisionHtml}</td>
             </tr>`;
@@ -1000,11 +1040,11 @@
           </section>
 
           <section class="card review-selection-bar">
-            <strong>${selectedIds.length ? `${selectedIds.length} venta(s) seleccionada(s)` : 'Ninguna venta seleccionada'}</strong>
+            <strong>${selectedIds.length ? `${selectedIds.length} venta(s) seleccionada(s)` : 'Ninguna venta seleccionada'}${exitBlockedReason ? `<small class="exit-blocked-reason">${esc(exitBlockedReason)}</small>` : ''}</strong>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               ${pending ? `<button type="button" class="hub-btn-sm" onclick="HubViewsVentas.exportSales()">⬇ Descargar XLSX (${shown.length})</button>` : ''}
               <button type="button" class="review-authorize-selected" ${selectedIds.length ? '' : 'disabled'} onclick="HubViewsVentas.authorizeSelected()">⊙ Autorizar seleccionadas</button>
-              <button type="button" class="review-exit-button" onclick="HubViewsVentas.markWarehouseExit()">🛒 Marcar salida de almacén</button>
+              <button type="button" class="review-exit-button" ${selectedIds.length && !exitBlockedReason ? '' : 'disabled'} title="${esc(exitBlockedReason)}" onclick="HubViewsVentas.markWarehouseExit()">🛒 Marcar salida de almacén</button>
             </div>
           </section>
 
@@ -1064,6 +1104,10 @@
             })
             .join('')}
           <button type="button" class="secondary add-piece" onclick="HubViewsVentas.addEditorComp()">＋ Agregar pieza</button>
+          <small class="recipe-editor-base">Receta base${ed.changed ? ' (con la que se cargó la venta)' : ''}: ${esc(piecesText(ed.base) || '—')}</small>
+          ${ed.changed
+            ? `<div class="recipe-editor-changed"><span><strong>La receta cambió en Omova Hub.</strong> Hoy pide: ${esc(piecesText(ed.current) || '—')}</span>${ed.current.length ? '<button type="button" class="sale-recipe-btn" onclick="HubViewsVentas.useCurrentRecipe()">Usar la receta actual</button>' : ''}</div>`
+            : ''}
           <div class="modal-actions">
             <button type="button" class="modal-cancel" onclick="HubViewsVentas.resetEditorRecipe()">↺ Restaurar receta base</button>
             <span class="spacer"></span>
@@ -1148,7 +1192,7 @@
               ${pending ? scanPendingHelp(item, isSingleScan) : ''}
               <h4>PRODUCTOS ESCANEADOS</h4>
               ${item.components.some((c) => c.scanned > 0)
-                ? `<div class="recent-scans">${item.components.filter((c) => c.scanned > 0).map((c) => `<div><span>✓</span><strong>${esc(c.pickedNp || c.np)}</strong>${c.usedException ? `<em class="scan-exception-tag">Equivalente de ${esc(c.np)}</em>` : ''}<small>× ${c.scanned}</small></div>`).join('')}</div>`
+                ? `<div class="recent-scans">${item.components.flatMap((c) => (c.pickedDetails && c.pickedDetails.length ? c.pickedDetails : c.scanned > 0 ? [{ effectiveNp: c.pickedNp || c.np, mode: 'exact' }] : []).map((p) => `<div><span>✓</span><strong>${esc(p.effectiveNp)}</strong>${p.mode === 'substitute' ? `<em class="scan-exception-tag">Equivalente de ${esc(c.np)}</em>` : p.mode === 'upc_alias' ? `<em class="scan-exception-tag">UPC ${esc(p.scannedCode)}</em>` : ''}<small>${esc(p.at || '')}</small></div>`)).join('')}</div>`
                 : '<div class="scan-empty"><svg viewBox="0 0 24 24"><path d="M7 8V6a5 5 0 0 1 10 0v2M5 8h14v12H5z"></path></svg><strong>Sin escaneos aún</strong><span>Los artículos aparecerán aquí al ser validados.</span></div>'}
               <div class="missing-summary">ⓘ Faltan por escanear: <strong>${items.reduce((a, it) => a + it.components.reduce((x, c) => x + reqScansOf(c) - doneScansOf(c), 0), 0)}</strong> · El surtido se guarda solo al confirmar la venta completa.</div>
             </section>
@@ -1173,7 +1217,7 @@
                 ${item.components
                   .map((c) => {
                     const done = (c.scanned || 0) >= c.qty;
-                    const qtyTxt = ocf ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef) : `${c.qty}`;
+                    const qtyTxt = qtyUnit(c.qty, c.np);
                     return `<div class="${done ? 'complete' : ''}">
                       <span class="component-icon">▢</span>
                       <strong>${esc(c.np)}</strong>
@@ -1203,13 +1247,6 @@
     if (!s) return '';
     const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
 
-    const compMismatch = (c) => {
-      const expQ = Number(c.qty || 0);
-      const pickQ = c.pickedQty != null ? Number(c.pickedQty) : expQ;
-      const pickNp = c.pickedNp || c.np;
-      const npDiff = String(pickNp).toUpperCase() !== String(c.np || '').toUpperCase();
-      return pickQ !== expQ || (npDiff && !c.usedException);
-    };
 
     return `
       <div class="review-drawer-backdrop" onclick="if(event.target===this) HubViewsVentas.closeDrawer()">
@@ -1228,27 +1265,19 @@
                 const excSummary = excComps
                   .map((c) => `${c.np} → ${c.pickedNp || c.np}${c.exceptionNote ? ` (${c.exceptionNote})` : ''}`)
                   .join('; ');
-                const ocf = HubDB.ocf;
-                const partsRef = (db.derived && db.derived.numerosDeParte) || [];
-                const fmtDrawerQty = (qty, np) => {
-                  if (!ocf) return `× ${qty}`;
-                  const code = String(np || '').trim().toUpperCase();
-                  const isOcfPart = ocf.isOcfSingleScanPart(code, partsRef) || /^(CFF|CCF)-\d+$/i.test(code);
-                  return isOcfPart ? ocf.formatQtyWithUnit(qty, code, partsRef) : `× ${qty}`;
-                };
                 return `<section class="review-detail-product">
                   <h3>${esc(it.title)}</h3>
-                  <p><span class="review-channel detail ${channelBadgeClass(s.channel)}">${channelSvg(s.channel)}${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? '<span class="full-badge-pill">FULL</span>' : ''} · ${esc(s.fulfilledAt || s.deliveryAt || '')} · <b class="product-tag">${esc(it.classification || 'KF')}</b></p>
-                  ${(s.reactivatedAt || s.firstPickedAt)
-                    ? `<div style="margin:6px 0 10px;padding:6px 10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;font-size:0.8rem;color:#1e3a8a;">${s.reactivatedAt ? `<strong>↺ Reactivada:</strong> ${esc(s.reactivatedAt)}` : ''}${s.reactivatedAt && s.firstPickedAt ? ' · ' : ''}${s.firstPickedAt ? `<strong>1.er surtido conservado:</strong> ${esc(s.firstPickedAt)}` : ''}</div>`
+                  <p><span class="review-channel detail ${channelBadgeClass(s.channel)}">${channelSvg(s.channel)}${esc(channelDisplayName(s.channel))}</span>${reqEnabled && s.full ? '<span class="full-badge-pill">FULL</span>' : ''} · ${esc(saleDate(s.fulfilledAt || s.deliveryAt, ', '))} · <b class="product-tag">${esc(it.classification || 'KF')}</b></p>
+                  ${s.reactivatedAt
+                    ? `<p class="review-history-note"><span><strong>↺ Reactivada:</strong> ${esc(saleDate(s.reactivatedAt))}</span>${s.firstPickedAt ? `<span><strong>1.er surtido:</strong> ${esc(saleDate(s.firstPickedAt))}</span>` : ''}</p>`
                     : ''}
                   ${s.recipeChangedAfterFulfillment
-                    ? `<div style="margin:6px 0 10px;"><span class="recipe-changed-badge">↺ Receta modificada después del surtido</span><div style="font-size:0.8rem;color:#92400e;margin-top:4px;">${esc(s.recipeChangedNote || 'Se conserva la copia congelada de la receta al momento del surtido.')}</div></div>`
+                    ? '<p><span class="recipe-changed-badge">↺ Receta modificada después del surtido</span> Se conserva la receta con la que se cargó la venta.</p>'
                     : ''}
                   <div class="review-detail-columns">
                     <article>
                       <h4>RECETA (ESPERADO)</h4>
-                      ${it.components.map((c) => `<span><b>${esc(fmtDrawerQty(c.qty, c.np).replace(/^× (.*)$/, '$1x'))}</b> ${esc(c.np)}</span>`).join('')}
+                      ${it.components.map((c) => `<span><b>${esc(qtyTag(c.qty, c.np))}</b> ${esc(c.np)}</span>`).join('')}
                     </article>
                     <article>
                       <h4>${s.full ? 'SURTE MERCADO LIBRE (FULL)' : 'LO QUE SE SURTIÓ'}</h4>
@@ -1257,7 +1286,7 @@
                           const isMis = compMismatch(c);
                           const pickQ = c.pickedQty != null ? c.pickedQty : c.qty;
                           const pickNp = c.pickedNp || c.np;
-                          return `<span${isMis ? ' class="mismatch"' : ''}><i>${isMis ? '△' : '⊙'}</i> <b>${esc(fmtDrawerQty(pickQ, pickNp).replace(/^× (.*)$/, '$1x'))}</b> ${esc(pickNp)}${c.usedException ? '<em class="scan-exception-tag">excepción</em>' : ''}</span>`;
+                          return `<span${isMis ? ' class="mismatch"' : ''}><i>${isMis ? '△' : '⊙'}</i> <b>${esc(qtyTag(pickQ, pickNp))}</b> ${esc(pickNp)}${c.usedException ? '<em class="scan-exception-tag">excepción</em>' : ''}</span>`;
                         })
                         .join('')}
                     </article>
@@ -1268,7 +1297,7 @@
                     : showExcBanner
                     ? matchBox('exception', 'Surtido con pieza equivalente (excepción)', 'Se surtió con una regla de Excepciones; revisa las piezas marcadas como excepción antes de autorizar.')
                     : hasMismatch
-                    ? '<section class="review-match is-mismatch"><strong>⚠ Discrepancia entre receta y surtido</strong><span>Salida de almacén bloqueada mientras exista una diferencia real sin excepción autorizada.</span></section>'
+                    ? '<section class="review-match discrepancy"><strong>⚠ Lo surtido no coincide con la receta</strong><span>La salida de almacén está bloqueada. Cancela la venta o repórtala sin stock, habilítala en Cargar ventas (ajusta su receta si hace falta) y vuelve a surtirla.</span></section>'
                     : matchBox('', 'El surtido coincide con la receta', 'Puedes autorizar esta venta con seguridad.')}`;
               })
               .join('')}
@@ -1328,58 +1357,24 @@
       const notDeducted = payload.notDeducted || [];
       return `
         <div class="modal-backdrop">
-          <div class="warehouse-exit-summary-modal" role="dialog" aria-modal="true">
-            <h2>Resumen de salida de almacén</h2>
-            <p class="warehouse-exit-summary-sub">
-              Se procesó cada venta de forma independiente: <strong>${deducted.length}</strong> descontada(s) y <strong>${notDeducted.length}</strong> no descontada(s).
-            </p>
-            <div class="warehouse-exit-section is-ok">
-              <h3><span>✓ Ventas descontadas</span><span>${deducted.length}</span></h3>
-              ${deducted.length
-                ? `<ul class="warehouse-exit-list">
-                    ${deducted
-                      .map(
-                        (s) => `<li class="warehouse-exit-item">
-                          <div class="warehouse-exit-item-head">
-                            <strong>#${esc(s.number)}</strong>
-                            <span class="nova-resource-badge green">Almacén ${esc(s.warehouse)}</span>
-                          </div>
-                          <div class="warehouse-exit-item-parts">
-                            ${(s.parts || [])
-                              .map((p) => `<span><code>${esc(p.np)}</code> × <strong>${esc(p.qty)}</strong>${p.isEquiv ? ` <em>(equiv. de ${esc(p.originalNp)})</em>` : ''}</span>`)
-                              .join(' · ')}
-                          </div>
-                        </li>`
-                      )
-                      .join('')}
-                  </ul>`
-                : '<p style="margin:0;font-size:0.84rem;color:#475569;">Ninguna venta fue descontada en este intento.</p>'}
+          <section class="exit-summary-modal" role="dialog" aria-modal="true" aria-labelledby="exit-summary-title">
+            <h2 id="exit-summary-title">Resumen de salida de almacén</h2>
+            <div class="exit-summary-body">
+              <section class="exit-summary-group done">
+                <h3>✓ Ventas descontadas (${deducted.length})</h3>
+                ${deducted.length ? '' : '<p>Ninguna venta se descontó.</p>'}
+                ${deducted.map((s) => `<article><strong>${esc(s.number)}</strong>${(s.parts || []).map((p) => `<span>${esc(p.np)} · ${esc(qtyUnit(p.qty, p.np))}</span>`).join('')}</article>`).join('')}
+              </section>
+              <section class="exit-summary-group blocked">
+                <h3>⚠ Ventas no descontadas (${notDeducted.length})</h3>
+                ${notDeducted.length ? '' : '<p>Todas las ventas seleccionadas se descontaron.</p>'}
+                ${notDeducted.map((s) => `<article><strong>${esc(s.number)}</strong><em>${esc(s.reason)}</em>${(s.parts || []).map((p) => `<span>${esc(p)}</span>`).join('')}</article>`).join('')}
+              </section>
             </div>
-            <div class="warehouse-exit-section is-fail">
-              <h3><span>✕ Ventas no descontadas</span><span>${notDeducted.length}</span></h3>
-              ${notDeducted.length
-                ? `<ul class="warehouse-exit-list">
-                    ${notDeducted
-                      .map(
-                        (s) => `<li class="warehouse-exit-item">
-                          <div class="warehouse-exit-item-head">
-                            <strong>#${esc(s.number)}</strong>
-                            <span class="nova-resource-badge red">Almacén ${esc(s.warehouse)}</span>
-                          </div>
-                          <div class="warehouse-exit-item-reason">${esc(s.reason)}</div>
-                          ${(s.parts || []).length
-                            ? `<div class="warehouse-exit-item-parts">Partes afectadas: ${(s.parts || []).map((p) => `<code>${esc(p)}</code>`).join(' · ')}</div>`
-                            : ''}
-                        </li>`
-                      )
-                      .join('')}
-                  </ul>`
-                : '<p style="margin:0;font-size:0.84rem;color:#475569;">Todas las ventas seleccionadas salieron sin incidentes.</p>'}
+            <div class="modal-actions">
+              <button type="button" class="confirm-enable" onclick="HubViewsVentas.closeModal()">Cerrar</button>
             </div>
-            <div class="modal-actions" style="margin-top:14px;">
-              <button type="button" class="hub-btn-sm primary" onclick="HubViewsVentas.closeModal()">Entendido · Cerrar</button>
-            </div>
-          </div>
+          </section>
         </div>`;
     }
 
@@ -1448,7 +1443,7 @@
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <div class="delete-modal">
             <h2>¿Eliminar todas las ventas canceladas?</h2>
-            <p>Se eliminarán definitivamente <strong>${esc(payload.ids.length)}</strong> venta(s) cancelada(s): ${payload.numbers.map((n) => `<strong>#${esc(n)}</strong>`).join(', ')}. Esta acción no se puede deshacer.</p>
+            <p>Se eliminarán <strong>${esc(payload.ids.length)}</strong> venta(s) cancelada(s) y sus productos relacionados. Esta acción no se puede deshacer.</p>
             <div class="modal-actions">
               <button type="button" class="modal-cancel" onclick="HubViewsVentas.closeModal()">Cancelar</button>
               <button type="button" class="modal-delete" onclick="HubViewsVentas.confirmDeleteCancelled()">Eliminar canceladas</button>
@@ -1478,7 +1473,7 @@
     if (type === 'enable_sale') {
       const s = payload;
       const parts = String(s.deliveryRaw || '').split(' ');
-      const defDate = parts[0] && /^\d{4}-\d{2}-\d{2}$/.test(parts[0]) ? parts[0] : today;
+      const defDate = parts[0] && /^\d{4}-\d{2}-\d{2}$/.test(parts[0]) ? parts[0] : nowLocalDefaults().date;
       const defTime = parts[1] || '16:00';
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
@@ -1547,7 +1542,17 @@
     if (type === 'sale_trace') {
       const s = payload;
       const allocs = s.allocations || [];
-      const totalCost = allocs.reduce((a, x) => a + x.qty * x.unitCostMxn, 0);
+      const totalCost = allocs.reduce((a, x) => a + x.qty * (x.unitCostMxn || 0), 0);
+      const returns = s.returns || [];
+      const returnLines = returns.flatMap((r) => r.lines.map((l) => ({ ...l, at: r.at, reason: r.reason, by: r.by })));
+      const lastReturn = returns[returns.length - 1];
+      const backOf = (a, merma) => returnLines
+        .filter((l) => l.np === a.np && l.sourceEntry === a.entryNumber && !!l.merma === merma)
+        .reduce((t, l) => t + Number(l.qty || 0), 0);
+      const dash = '<small>—</small>';
+      const pedimentoCell = (p) => (p
+        ? `${esc(p)}${/^\s*\d+(?:[.,]\d+)?e[+-]?\d+\s*$/i.test(p) ? '<small class="pedimento-damaged">⚠ Notación científica · corregir</small>' : ''}`
+        : dash);
       return `
         <div class="sale-trace-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
           <section class="sale-trace-modal">
@@ -1555,35 +1560,53 @@
               <h2>Trazabilidad · venta ${esc(s.number)}</h2>
               <button type="button" onclick="HubViewsVentas.closeModal()">×</button>
             </header>
-            <p class="sale-trace-meta">Salida de ${esc(s.exitedWarehouse || 'AZ')} · ${esc(s.exitedAt)}${s.returned ? ` · Devuelta a DEV (${esc(s.returnReason)})` : (s.returns || []).length ? ' · Devolución parcial' : ''}</p>
-            <table>
+            ${s.exited ? `<p class="sale-trace-meta">Salida de ${esc(s.exitedWarehouse || 'AZ')} · ${esc(s.exitedAt)}${s.returned ? ` · devuelta ${esc(lastReturn ? lastReturn.at : '')} (${esc(s.returnReason || '—')})` : ''}</p>` : ''}
+            ${allocs.length
+              ? `<table>
               <thead>
                 <tr><th>Pieza</th><th>Cant.</th><th>Entrada</th><th>Orden</th><th>Release</th><th>Proveedor</th><th>Pedimento / folio</th><th>Recepción</th><th>Costo</th></tr>
               </thead>
               <tbody>
-                ${allocs.length
-                  ? allocs
-                      .map(
-                        (a) => `<tr>
-                          <td><strong>${esc(a.np)}</strong></td>
-                          <td>${a.qty}</td>
-                          <td>${esc(a.entryNumber)}</td>
-                          <td>${esc(a.oc)}</td>
-                          <td>${esc(a.releaseNumber)}</td>
-                          <td>${esc(a.supplier)}</td>
-                          <td>${esc(a.pedimento)}</td>
-                          <td>${esc(a.receivedAt)}</td>
-                          <td>${money(a.qty * a.unitCostMxn)}</td>
-                        </tr>`
-                      )
-                      .join('')
-                  : '<tr><td colspan="9">Sin asignaciones registradas.</td></tr>'}
+                ${allocs
+                  .map((a) => {
+                    const back = backOf(a, false);
+                    const waste = backOf(a, true);
+                    return `<tr>
+                          <td><strong>${esc(a.np)}</strong>${back ? `<small>devueltas ${esc(qtyUnit(back, a.np))}</small>` : ''}${waste ? `<small>merma ${esc(qtyUnit(waste, a.np))}</small>` : ''}</td>
+                          <td>${esc(qtyUnit(a.qty, a.np))}</td>
+                          <td>${esc(a.entryNumber)} · ${esc(s.exitedWarehouse || 'AZ')}</td>
+                          <td>${a.oc ? esc(a.oc) : '<small>Sin orden</small>'}</td>
+                          <td>${a.releaseNumber ? esc(a.releaseNumber) : dash}</td>
+                          <td>${a.supplier ? esc(a.supplier) : dash}</td>
+                          <td>${pedimentoCell(a.pedimento)}</td>
+                          <td>${a.receivedAt ? esc(a.receivedAt) : dash}</td>
+                          <td>${a.unitCostMxn == null || a.unitCostMxn === '' ? '—' : money(a.qty * a.unitCostMxn)}</td>
+                        </tr>`;
+                  })
+                  .join('')}
               </tbody>
               <tfoot>
                 <tr><td colspan="8">Costo total de la venta</td><td>${money(totalCost)}</td></tr>
               </tfoot>
-            </table>
-            ${(s.returns || []).map((r) => `<p class="sale-trace-meta">↩ <strong>Devolución ${esc(r.at)}</strong> · ${esc(r.reason)}<br>${r.lines.map((l) => `${esc(l.np)} × ${l.qty} (${esc(l.entryNumber)})`).join(' · ')}</p>`).join('')}
+            </table>`
+              : `<p class="sale-trace-meta">${s.exited ? 'La venta salió sin registro de las entradas de sus piezas.' : 'La venta todavía no tiene salida de almacén.'}</p>`}
+            ${returnLines.length
+              ? `<h3 class="sale-trace-subtitle">Devoluciones</h3>
+            <table>
+              <thead><tr><th>Pieza</th><th>Cant.</th><th>Destino</th><th>Entrada</th><th>Fecha</th><th>Motivo</th><th>Usuario</th></tr></thead>
+              <tbody>${returnLines
+                .map((l) => `<tr>
+                  <td><strong>${esc(l.np)}</strong></td>
+                  <td>${esc(qtyUnit(l.qty, l.np))}</td>
+                  <td>${l.merma ? '<span class="waste-tag">Merma (no regresa a DEV)</span>' : 'DEV'}</td>
+                  <td>${l.entryNumber ? esc(l.entryNumber) : dash}</td>
+                  <td>${esc(l.at)}</td>
+                  <td>${esc(l.reason)}</td>
+                  <td>${esc(l.by || 'GOD')}</td>
+                </tr>`)
+                .join('')}</tbody>
+            </table>`
+              : ''}
           </section>
         </div>`;
     }
@@ -1591,67 +1614,44 @@
     if (type === 'sale_return') {
       const s = payload;
       const lines = HubDB.actions.getReturnLines(s.id);
-      const ocf = global.HubDB && HubDB.ocf;
+      const isWaste = (l) => ['cm²', 'g'].includes(unitOf(l.np));
+      const entryDate = (number) => {
+        const e = ((HubDB.state.ops && HubDB.state.ops.entries) || []).find((x) => x.entryNumber === number);
+        return e && e.receivedAt ? ` · ${e.receivedAt}` : '';
+      };
       const rows = lines.map((l) => {
-        const stockUnit = ocf ? ocf.getStockUnit(l.np) : 'PZA';
-        const isMerma = stockUnit === 'CM2' || stockUnit === 'GR';
-        const unitLabel = ocf ? ocf.unitShort(stockUnit) : 'pza';
-        const origin = isMerma
-          ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;">Merma (no regresa a DEV)</span>'
+        const waste = isWaste(l);
+        const origin = waste
+          ? '<span class="waste-tag">Merma (no regresa a DEV)</span>'
           : l.traced
           ? esc(l.entryNumber)
-          : l.options.length
-          ? `<select data-entry>${l.options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}<option value="">No sé / sin entrada</option></select>`
-          : '<small>Sin entrada registrada</small>';
-        return `<tr data-key="${esc(l.key)}" data-np="${esc(l.np)}" data-merma="${isMerma ? '1' : '0'}" data-unit="${esc(unitLabel)}">
+          : `<select data-entry disabled aria-label="Entrada de ${esc(l.np)}">${l.options.map((o) => `<option value="${esc(o)}">${esc(o + entryDate(o))}</option>`).join('')}<option value="">No sé / sin entrada</option></select>`;
+        return `<tr data-key="${esc(l.key)}" data-np="${esc(l.np)}" data-merma="${waste ? '1' : '0'}" data-unit="${esc(unitOf(l.np))}">
           <td><input type="checkbox" data-pick aria-label="Devolver ${esc(l.np)}"></td>
           <td><strong>${esc(l.np)}</strong></td>
-          <td>${l.pending} ${esc(unitLabel)}${l.pending < l.sold ? ` <small>de ${l.sold}</small>` : ''}</td>
-          <td><input type="number" data-qty min="0.001" max="${l.pending}" step="any" value="${l.pending}" disabled style="width:80px;"></td>
+          <td>${esc(qtyUnit(l.pending, l.np))}${l.pending < l.sold ? `<small>de ${esc(qtyUnit(l.sold, l.np))}</small>` : ''}</td>
+          <td><input type="number" data-qty min="1" step="1" max="${l.pending}" value="${l.pending}" disabled aria-label="Cantidad de ${esc(l.np)}"> ${esc(unitOf(l.np))}</td>
           <td>${origin}</td>
         </tr>`;
       }).join('');
-      const hasMermaRows = lines.some((l) => {
-        const u = ocf ? ocf.getStockUnit(l.np) : 'PZA';
-        return u === 'CM2' || u === 'GR';
-      });
       return `
         <div class="sale-trace-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
-          <form class="sale-trace-modal" style="max-width:720px;" oninput="HubViewsVentas.updateReturnSummary(this)" onsubmit="event.preventDefault(); HubViewsVentas.submitReturnParts(this, ${s.id});">
+          <form class="sale-trace-modal return" oninput="HubViewsVentas.updateReturnSummary(this)" onsubmit="event.preventDefault(); HubViewsVentas.submitReturnParts(this, ${s.id});">
             <header>
               <h2>Devolución · venta ${esc(s.number)}</h2>
               <button type="button" onclick="HubViewsVentas.closeModal()">×</button>
             </header>
-            <p class="sale-trace-meta">Marca los números de parte que <strong>sí regresan</strong> y cuántas piezas. Las piezas (<code>pza</code>) entran al almacén DEV${hasMermaRows ? '; la fibra cortada (<code>cm²</code>) y resina/catalizador (<code>g</code>) se registran como <strong>merma</strong> sin sumar a existencias' : ''}.</p>
-            ${lines.some((l) => !l.traced) ? '<p class="sale-trace-error">Esta venta no guardó de qué entradas salieron sus piezas. Confirma la entrada de cada una. Lo que no tenga entrada ingresa a DEV como entrada de devolución, sin pedimento ni costo.</p>' : ''}
+            <p class="sale-trace-meta">Marca los números de parte que <strong>sí regresan</strong> y cuántas piezas. Las piezas entran al almacén DEV${lines.some(isWaste) ? '; la fibra cortada (cm²) y la resina o catalizador (g) se registran como <strong>merma</strong>, sin sumar a existencias' : ''}.</p>
+            ${lines.some((l) => !l.traced && !isWaste(l)) ? '<p class="sale-trace-error">Esta venta no guardó de qué entradas salieron todas sus piezas. Confirma la entrada de cada una; lo que no tenga entrada ingresa a DEV como entrada de devolución, sin pedimento ni costo.</p>' : ''}
             <table>
-              <thead><tr><th>Regresa</th><th>Número de parte</th><th>Pendiente</th><th>Cantidad</th><th>Destino / Entrada</th></tr></thead>
+              <thead><tr><th>Regresa</th><th>Número de parte</th><th>Pendiente</th><th>Cantidad</th><th>Destino / entrada</th></tr></thead>
               <tbody>${rows || '<tr><td colspan="5">No hay piezas pendientes por devolver.</td></tr>'}</tbody>
             </table>
-            <label style="margin-top:14px;">Motivo *<textarea name="reason" rows="3" required placeholder="Ej. Cliente devolvió el kit sin abrir"></textarea></label>
+            <label>Motivo *<textarea name="reason" rows="3" minlength="3" maxlength="255" required placeholder="Ej. Cliente devolvió el kit sin abrir"></textarea></label>
             <p class="sale-trace-meta" data-summary>Aún no has marcado ninguna pieza.</p>
             <footer>
               <button type="button" onclick="HubViewsVentas.closeModal()">Cancelar</button>
               <button type="submit" class="primary" data-submit disabled>Confirmar devolución</button>
-            </footer>
-          </form>
-        </div>`;
-    }
-
-    if (type === 'sale_return') {
-      const s = payload;
-      return `
-        <div class="sale-trace-backdrop" onclick="if(event.target===this) HubViewsVentas.closeModal()">
-          <form class="sale-trace-modal small" onsubmit="event.preventDefault(); HubViewsVentas.submitReturn(this, ${s.id});">
-            <header>
-              <h2>Devolución · venta ${esc(s.number)}</h2>
-              <button type="button" onclick="HubViewsVentas.closeModal()">×</button>
-            </header>
-            <p class="sale-trace-meta">Las piezas regresan al almacén DEV ligadas a la entrada de la que salieron (conservan su orden, release y costo). Si están bien, después se trasladan de DEV a AZ.</p>
-            <label>Motivo *<textarea name="reason" rows="3" required placeholder="Ej. Cliente devolvió el kit sin abrir"></textarea></label>
-            <footer style="margin-top:14px;">
-              <button type="button" onclick="HubViewsVentas.closeModal()">Cancelar</button>
-              <button type="submit" class="primary">Registrar devolución</button>
             </footer>
           </form>
         </div>`;
@@ -1708,7 +1708,7 @@
             const partObj = parts.find((p) => String(p.np || '').toUpperCase() === String(r.requestedNp || '').toUpperCase());
             const codes = HubDB.getExceptionCodes ? HubDB.getExceptionCodes(r) : [r.acceptedCode].filter(Boolean);
 
-            const acceptedHtml = codes.map((code) => `<div>${esc(code)}</div>`).join('');
+            const acceptedHtml = esc(codes.join(', '));
 
             return `<tr>
               <td><strong>${esc(r.requestedNp)}</strong></td>
@@ -1970,7 +1970,7 @@
         requestedNp: firstPart,
         acceptedCodes: [],
         acceptedCode: '',
-        ruleType: 'upc_alias',
+        ruleType: 'substitute',
         durationType: 'indefinite',
         validFrom: dt.date,
         validUntil: '2026-12-31',
@@ -2060,6 +2060,7 @@
         mode: 'draft',
         idx,
         idOmova: match.ID_Omova,
+        base,
         comps: current.map((c) => ({ ...c }))
       };
       HubApp.render();
@@ -2073,8 +2074,16 @@
         saleId,
         itemIdx,
         idOmova: item.idOmova,
+        base: (item.originalComponents || item.components).map((c) => ({ np: c.np, qty: c.qty })),
+        changed: recipeChangedToday(item),
+        current: currentHubPieces(item),
         comps: item.components.map((c) => ({ np: c.np, qty: c.qty }))
       };
+      HubApp.render();
+    },
+    useCurrentRecipe() {
+      if (!salesState.recipeEditor) return;
+      salesState.recipeEditor.comps = salesState.recipeEditor.current.map((c) => ({ ...c }));
       HubApp.render();
     },
     closeRecipeEditor() {
@@ -2351,6 +2360,7 @@
           effectiveNp: matchedRes.effectiveNp,
           scannedCode: matchedRes.scannedCode,
           mode: matchedRes.mode,
+          at: nowLocalDefaults().time,
           qty: singleScan ? matchedComp.qty : 1
         });
 
@@ -2489,11 +2499,8 @@
     markWarehouseExit() {
       // Cambio #32 verificado en línea (29-dic-2026): modal de resumen activo en ambos modos
       const reqEnabled = true;
-      let ids = Object.keys(salesState.selectedReviews).filter((k) => salesState.selectedReviews[k]).map(Number);
-      if (!ids.length) {
-        ids = (HubDB.state.derived.sales || []).filter((s) => s.status === 'fulfilled' && !s.exited && s.reviewStatus === 'authorized').map((s) => s.id);
-      }
-      if (!ids.length) { showToast('Sin ventas autorizadas', 'Autoriza al menos una venta primero.', true); return; }
+      const ids = Object.keys(salesState.selectedReviews).filter((k) => salesState.selectedReviews[k]).map(Number);
+      if (!ids.length) return;
       const result = HubDB.actions.exitSalesFromWarehouse(ids);
       salesState.selectedReviews = {};
       if (reqEnabled) {
@@ -2517,13 +2524,6 @@
       const s = (HubDB.state.derived.sales || []).find((x) => x.id === id);
       if (s) { salesState.modal = { type: 'sale_return', payload: s }; HubApp.render(); }
     },
-    submitReturn(form, saleId) {
-      const reason = new FormData(form).get('reason');
-      HubDB.actions.returnSale(saleId, reason);
-      const s = (HubDB.state.derived.sales || []).find((x) => x.id === saleId);
-      salesState.modal = s ? { type: 'sale_trace', payload: s } : null;
-      showToast('Devolución registrada', 'Piezas reingresadas al almacén DEV con trazabilidad intacta.');
-    },
     readReturnPicks(form) {
       return [...form.querySelectorAll('tr[data-key]')]
         .filter((tr) => tr.querySelector('[data-pick]').checked)
@@ -2539,23 +2539,22 @@
     },
     updateReturnSummary(form) {
       form.querySelectorAll('tr[data-key]').forEach((tr) => {
-        tr.querySelector('[data-qty]').disabled = !tr.querySelector('[data-pick]').checked;
+        const off = !tr.querySelector('[data-pick]').checked;
+        tr.querySelectorAll('[data-qty], [data-entry]').forEach((el) => { el.disabled = off; });
       });
       const picks = HubViewsVentas.readReturnPicks(form);
       const total = form.querySelectorAll('tr[data-key]').length;
-      const valid = picks.length > 0 && picks.every((p) => p.qty > 0 && p.qty <= p.max);
+      const valid = picks.length > 0 && picks.every((p) => Number.isInteger(p.qty) && p.qty > 0 && p.qty <= p.max);
       const partial = picks.length < total || picks.some((p) => p.qty < p.max);
       form.querySelector('[data-submit]').disabled = !valid;
       const toDev = picks.filter((p) => !p.merma);
       const toMerma = picks.filter((p) => p.merma);
-      const partsSummary = [];
-      if (toDev.length) partsSummary.push(`Regresan a DEV: ${toDev.map((p) => `${p.np} × ${p.qty} ${p.unit}`).join(', ')}`);
-      if (toMerma.length) partsSummary.push(`Se registran como merma (no regresan a stock): ${toMerma.map((p) => `${p.np} × ${p.qty} ${p.unit}`).join(', ')}`);
+      const list = (arr) => arr.map((p) => `${p.np} · ${p.qty.toLocaleString('es-MX')} ${p.unit}`).join(', ');
       form.querySelector('[data-summary]').textContent = !picks.length
         ? 'Aún no has marcado ninguna pieza.'
         : !valid
-        ? 'Revisa las cantidades: deben ser mayores a 0 y no pasar de lo pendiente.'
-        : `${partsSummary.join(' · ')}. ${partial ? 'El resto NO se devuelve (devolución parcial).' : 'Se devuelve todo lo pendiente.'}`;
+        ? 'Revisa las cantidades: deben ser enteros mayores a 0 y no pasar de lo pendiente.'
+        : `${toDev.length ? `Regresan a DEV: ${list(toDev)}. ` : ''}${toMerma.length ? `Se registran como merma: ${list(toMerma)}. ` : ''}${partial ? 'El resto no se devuelve; se puede registrar después.' : 'Se devuelve todo lo pendiente.'}`;
     },
     submitReturnParts(form, saleId) {
       const reason = String(new FormData(form).get('reason') || '').trim();

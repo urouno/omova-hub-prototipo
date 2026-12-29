@@ -805,23 +805,23 @@
   cursor: not-allowed;
 }
 
-/* Ajustes responsivos y densidad de tablas para 1280px-1440px sin recortes */
-.inventory-page .header-actions {
+/* Solo con capas encendidas: sin capas, inventario se ve con los tamaños del HUB en línea */
+body.hub-pending .inventory-page .header-actions {
   flex-wrap: wrap;
 }
 
-.inventory-page .header-actions button,
-.inventory-page .header-actions label.upload {
+body.hub-pending .inventory-page .header-actions button,
+body.hub-pending .inventory-page .header-actions label.upload {
   white-space: nowrap;
 }
 
-.inventory-page .catalog-controls {
+body.hub-pending .inventory-page .catalog-controls {
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.inventory-page .catalog-controls input[type="search"],
-.inventory-page .catalog-controls .catalog-search {
+body.hub-pending .inventory-page .catalog-controls input[type="search"],
+body.hub-pending .inventory-page .catalog-controls .catalog-search {
   background: #ffffff;
   border: 1px solid #dbe3ec;
   border-radius: 8px;
@@ -833,48 +833,48 @@
   font-size: 13px;
 }
 
-.inventory-page .catalog-controls select {
+body.hub-pending .inventory-page .catalog-controls select {
   min-width: 145px;
   padding: 8px 10px;
   font-size: 12.5px;
 }
 
-.inventory-page .catalog-card .table-wrap,
+body.hub-pending .inventory-page .catalog-card .table-wrap,
 .fin-panel .table-wrap {
   overflow-x: auto;
   max-width: 100%;
 }
 
-.inventory-page .catalog-card table {
+body.hub-pending .inventory-page .catalog-card table {
   min-width: 0;
   width: 100%;
 }
 
-.inventory-page .catalog-card table th {
+body.hub-pending .inventory-page .catalog-card table th {
   padding: 9px 7px;
   font-size: 10px;
   vertical-align: middle;
 }
 
-.inventory-page .catalog-card table td {
+body.hub-pending .inventory-page .catalog-card table td {
   padding: 9px 7px;
   font-size: 12px;
   vertical-align: middle;
 }
 
-.inventory-page .catalog-card .description {
+body.hub-pending .inventory-page .catalog-card .description {
   min-width: 140px;
   max-width: 210px;
 }
 
-.inventory-page .catalog-card table thead th:last-child {
+body.hub-pending .inventory-page .catalog-card table thead th:last-child {
   position: sticky;
   right: 0;
   background: #f8fafc;
   z-index: 2;
 }
 
-.inventory-page .catalog-card table tbody tr > td:last-child {
+body.hub-pending .inventory-page .catalog-card table tbody tr > td:last-child {
   position: sticky;
   right: 0;
   background: #ffffff;
@@ -882,21 +882,21 @@
   z-index: 1;
 }
 
-.inventory-page.ingress-page .catalog-card table tbody tr.release-row > td:last-child {
+body.hub-pending .inventory-page.ingress-page .catalog-card table tbody tr.release-row > td:last-child {
   background: #edf4ff;
 }
 
-.inventory-page.ingress-page .catalog-card table tbody tr.entry-row > td:last-child {
+body.hub-pending .inventory-page.ingress-page .catalog-card table tbody tr.entry-row > td:last-child {
   background: #fbfcfe;
 }
 
-.inventory-page .catalog-card .nested-table thead th:last-child,
-.inventory-page .catalog-card .nested-table tbody tr > td:last-child {
+body.hub-pending .inventory-page .catalog-card .nested-table thead th:last-child,
+body.hub-pending .inventory-page .catalog-card .nested-table tbody tr > td:last-child {
   position: static;
   box-shadow: none;
 }
 
-.inventory-page .catalog-card .nested-table {
+body.hub-pending .inventory-page .catalog-card .nested-table {
   min-width: 0;
   width: 100%;
   background: #ffffff;
@@ -904,12 +904,12 @@
   border-radius: 8px;
 }
 
-.inventory-page .catalog-card .nested-table th {
+body.hub-pending .inventory-page .catalog-card .nested-table th {
   background: #f3f7fb;
   padding: 8px 10px;
 }
 
-.inventory-page .catalog-card .nested-table td {
+body.hub-pending .inventory-page .catalog-card .nested-table td {
   padding: 8px 10px;
   font-size: 12px;
 }

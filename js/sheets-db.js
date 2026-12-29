@@ -1183,10 +1183,28 @@
     return ensureDemoScenarios(seeded);
   }
 
+  // Claves usadas en recetas que no están dadas de alta en Números de parte
+  let recipeOnlyCodes = [];
+
+  // Limpia de lo guardado en el navegador las piezas de relleno que se inventaban antes
+  function dropFillerParts(ops) {
+    const codes = new Set(Array.isArray(ops.recipeOnlyCodes) ? ops.recipeOnlyCodes : []);
+    if (Array.isArray(ops.parts)) {
+      ops.parts = ops.parts.filter((p) => {
+        const filler = p && p.desc === 'Componente referenciado en Recetario Omova HUB';
+        if (filler) codes.add(String(p.np || '').trim().toUpperCase());
+        return !filler;
+      });
+    }
+    ops.recipeOnlyCodes = Array.from(codes);
+    recipeOnlyCodes = ops.recipeOnlyCodes;
+  }
+
   // Garantiza escenarios de prueba visibles para todos los cambios propuestos (16-28),
   // tanto en modo local como después de sincronizar con Google Sheets.
   function ensureDemoScenarios(ops) {
     if (!ops) return ops;
+    dropFillerParts(ops);
     const owner = (ops.fiscalEntities && ops.fiscalEntities[0] && ops.fiscalEntities[0].rfc) || 'MOVO9710209P9';
     const owner2 = (ops.fiscalEntities && ops.fiscalEntities[1] && ops.fiscalEntities[1].rfc) || owner;
     const ownerId = (ops.fiscalEntities && ops.fiscalEntities[0] && ops.fiscalEntities[0].id) || 1;
@@ -2096,7 +2114,6 @@
         unit: 'PZA',
         purchase_unit: null,
         purchase_factor: 1,
-        historyMonths: 2,
         r1: '18',
         r3: '18',
         r6: '18',
@@ -2112,20 +2129,15 @@
         unit: 'PZA',
         purchase_unit: null,
         purchase_factor: 1,
-        historyMonths: 2,
         r1: '120',
         r3: '120',
         r6: '120',
         r12: '120'
       });
     }
-    // Asignar historial de meses realistas (Cambio #53) para demostrar ritmo real vs divisor fijo 3/6/12
-    const shortHistoryParts = { CF1: 2, OCF001: 2, 'OCF-001': 2, OM1: 2, 'CFF-002': 2, 'OMF-006': 2, 'OMJ-011': 4, 'OMJ-452.05': 2, 'OMAC-NSN-CVT': 2 };
     ops.parts.forEach((p) => {
       const codeU = String(p.np || '').toUpperCase();
-      if (p.historyMonths == null) {
-        p.historyMonths = shortHistoryParts[codeU] || 2;
-      }
+      delete p.historyMonths;
       if (codeU === 'CF1' && (!p.r1 || p.r1 === '0')) {
         p.r1 = '2985'; p.r3 = '2985'; p.r6 = '2985'; p.r12 = '2985';
       }
@@ -3113,7 +3125,7 @@
             }
           }
         }
-        if (catalogSet.size && !catalogSet.has(code)) {
+        if (catalogSet.size && !catalogSet.has(code) && !recipeOnlyCodes.includes(code)) {
           rowIssues.push({
             row: rowNum,
             severity: reqOn ? 'error' : 'warning',
@@ -3364,19 +3376,17 @@
       return n.toLocaleString('es-MX', { maximumFractionDigits: 2 });
     };
     const numerosDeParte = ops.parts.map((p) => {
-      const histMonths = Math.max(1, Number(p.historyMonths || 2));
       const r1Raw = p.r1 != null ? String(p.r1) : '0';
       const total3 = num(p.r3);
       const total6 = num(p.r6);
       const total12 = num(p.r12);
-      const r3Eff = reqOn ? fmtRhythm(total3 / Math.min(3, histMonths)) : fmtRhythm(total3 / 3);
-      const r6Eff = reqOn ? (histMonths < 6 ? '—' : fmtRhythm(total6 / Math.min(6, histMonths))) : fmtRhythm(total6 / 6);
-      const r12Eff = reqOn ? (histMonths < 12 ? '—' : fmtRhythm(total12 / Math.min(12, histMonths))) : fmtRhythm(total12 / 12);
+      const r3Eff = fmtRhythm(total3 / 3);
+      const r6Eff = fmtRhythm(total6 / 6);
+      const r12Eff = fmtRhythm(total12 / 12);
       return {
         ...p,
         cat: reqOn ? normalizeCategory(p.cat) : p.cat,
         existencia: stockByPart[p.np] || 0,
-        historyMonths: histMonths,
         r1Eff: fmtRhythm(r1Raw),
         r3Eff,
         r6Eff,
@@ -4139,25 +4149,17 @@
       ops.seq.oc = Math.max(ops.seq.oc, sheetOrders.length);
     }
 
-    // Completar catálogo de partes con componentes mencionados en Recetario_OMOVA_HUB
+    // Las claves que solo aparecen en recetas no se inventan como números de parte;
+    // se guardan aparte para que el recetario ya confirmado no marque errores.
+    const recipeOnly = new Set();
     ops.recipes.forEach((r) => {
       parseRecipeComponents(r.RECETA).forEach((c) => {
-        const key = String(c.codigo || '').toUpperCase();
-        if (key && !partsMap.has(key)) {
-          partsMap.set(key, {
-            np: c.codigo,
-            oem: 'N/A',
-            desc: 'Componente referenciado en Recetario Omova HUB',
-            cat: 'POR COMPLETAR',
-            unit: 'PZ',
-            r1: '0',
-            r3: '0',
-            r6: '0',
-            r12: '0'
-          });
-        }
+        const key = String(c.codigo || '').trim().toUpperCase();
+        if (key && !partsMap.has(key)) recipeOnly.add(key);
       });
     });
+    ops.recipeOnlyCodes = Array.from(recipeOnly);
+    recipeOnlyCodes = ops.recipeOnlyCodes;
 
     if (!partsMap.has('OMAC-DRV-CVT')) {
       partsMap.set('OMAC-DRV-CVT', {
@@ -4908,7 +4910,7 @@
       } else if (idx >= 0) {
         return { ok: false, error: `Ya existe el número de parte ${normalized.np}.` };
       } else {
-        state.ops.parts.unshift({ r1: '0', r3: '0', r6: '0', r12: '0', historyMonths: 1, ...normalized });
+        state.ops.parts.unshift({ r1: '0', r3: '0', r6: '0', r12: '0', ...normalized });
       }
       saveOps();
       notify();

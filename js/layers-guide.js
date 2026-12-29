@@ -104,13 +104,6 @@
       ]
     },
     {
-      id: '53',
-      code: '#53',
-      title: 'Ritmos de venta (3M, 6M, 12M) con meses reales de historial',
-      summary: 'Divide entre los meses reales de historial en periodos en curso y muestra "—" hasta completar 6M y 12M, actualizando la nota del detalle.',
-      actions: [{ label: 'Ver en Números de parte', layer: 1, route: '/inventario/numeros-de-parte' }]
-    },
-    {
       id: '54',
       code: '#54',
       title: 'Filtro Devueltas, desglose DEV vs Merma y Descargar XLSX en Ver ventas',

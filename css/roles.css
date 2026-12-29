@@ -199,6 +199,145 @@
   color: #ffffff;
 }
 
+.hub-layer-tab-history {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.hub-layer-tab-history.is-active {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.hub-tab-pill {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.hub-layer-tab.is-active .hub-tab-pill {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Tarjetas plegables con checkbox persistente por cambio */
+.hub-check-card {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.hub-check-card.layer-1 {
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.hub-check-card.layer-2 {
+  border-color: #c7d2fe;
+  background: #f5f7ff;
+}
+
+.hub-check-card.layer-3 {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+}
+
+.hub-check-card.layer-history {
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+
+.hub-check-card.is-done {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.hub-check-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.hub-check-summary::-webkit-details-marker {
+  display: none;
+}
+
+.hub-check-input {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  accent-color: #16a34a;
+  cursor: pointer;
+  margin: 0;
+}
+
+.hub-check-chevron {
+  font-size: 10px;
+  color: #64748b;
+  transition: transform 0.14s ease;
+  flex: 0 0 12px;
+  text-align: center;
+}
+
+.hub-check-card[open] .hub-check-chevron {
+  transform: rotate(90deg);
+}
+
+.hub-check-title {
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.hub-check-card.is-done .hub-check-title {
+  color: #166534;
+  text-decoration: line-through;
+  text-decoration-color: rgba(22, 101, 52, 0.45);
+}
+
+.hub-done-badge {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.hub-check-card.is-done .hub-done-badge {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.hub-check-body {
+  padding: 0 12px 10px 36px;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.hub-check-body p {
+  margin: 4px 0 0;
+}
+
+.hub-check-body ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
 .hub-pending-card {
   padding: 10px 12px;
   border: 1px solid #cbd5e1;

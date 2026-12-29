@@ -293,7 +293,8 @@
     openScanModal: 'scan', handleScanSubmit: 'scan', quickScan: 'scan', confirmFulfillment: 'scan',
     openReportFromScan: 'scanReport', submitReport: 'scanReport',
     openReportSingle: 'saleReview', submitReviewReport: 'saleReview', openDrawer: 'saleReview',
-    toggleReview: ['saleReview', 'saleExit'], authorizeSelected: 'saleReview', markWarehouseExit: 'saleExit',
+    toggleReview: ['saleReview', 'saleExit'], authorizeSelected: 'saleReview', markWarehouseExit: 'saleExit', exitSingleSale: 'saleExit',
+    exportSales: 'saleTrace',
     openSaleTrace: 'saleTrace', openReturnModal: 'saleReturn', submitReturn: 'saleReturn', submitReturnParts: 'saleReturn',
     openExceptionModal: 'exceptions', submitExceptionForm: 'exceptions', deleteException: 'exceptions'
   };

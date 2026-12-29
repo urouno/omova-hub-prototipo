@@ -414,6 +414,9 @@
     const startImp = (hubState.importsPage - 1) * hubState.importsPerPage;
     const pageImports = imports.slice(startImp, startImp + hubState.importsPerPage);
 
+    const reqOn = !!db.requestedChangesEnabled;
+    const hasInvalid = (currentImport.invalidRows || 0) > 0 || (currentImport.errorsCount || 0) > 0;
+    const blockConfirm = reqOn && hasInvalid;
     const statusBanner =
       currentImport.status === 'confirmed'
         ? `<div class="panel success-panel">
@@ -423,9 +426,14 @@
             </div>
             <button type="button" class="secondary-button" onclick="HubApp.go('/resources/omova-hub-recipes')">IR A RECETAS</button>
           </div>`
-        : currentImport.validRows > 0
-        ? `<div class="actions">
-            <button type="button" class="confirm-button" onclick="HubViewsHub.confirmImport(${currentImport.id})">CONFIRMAR IMPORTACIÓN</button>
+        : currentImport.validRows > 0 || hasInvalid
+        ? `<div class="actions" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <button type="button" class="confirm-button" ${blockConfirm ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''} onclick="HubViewsHub.confirmImport(${currentImport.id})">CONFIRMAR IMPORTACIÓN</button>
+            ${blockConfirm
+              ? `<span style="padding:6px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.84rem;font-weight:600;">⚠ Bloqueado: corrige las ${currentImport.invalidRows} fila(s) con error antes de confirmar (Cambio #48).</span>`
+              : hasInvalid
+              ? `<span style="padding:6px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.82rem;">En línea permite confirmar parcialmente aun con ${currentImport.invalidRows} fila(s) inválida(s).</span>`
+              : ''}
           </div>`
         : '';
 
@@ -1508,11 +1516,14 @@
       reader.readAsArrayBuffer(file);
     },
     confirmImport(id) {
-      const ok = HubDB.actions.confirmHubImport(id);
-      if (ok === true) {
+      const res = HubDB.actions.confirmHubImport(id);
+      if (res === true) {
         hubState.message = 'Importación confirmada correctamente. Redirigiendo a Recetas Omova Hub…';
         HubApp.render();
         setTimeout(() => HubApp.go('/resources/omova-hub-recipes'), 900);
+      } else if (res && res.ok === false && res.error) {
+        hubState.message = `⚠ ${res.error}`;
+        HubApp.render();
       }
     },
     downloadIssuesCsv(id) {

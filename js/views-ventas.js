@@ -772,13 +772,22 @@
       if (month === t.getMonth() + 1) return day === t.getDate() ? 'today' : 'days';
       return month < t.getMonth() + 1 ? 'months' : 'years';
     };
+    const isReturnedSale = (s) => !!(s.returned || (s.returns && s.returns.length > 0));
     const shown = allSales.filter((s) => {
       if (periodOf(s) !== salesState.reviewPeriod) return false;
       if (salesState.reviewChannel !== 'all' && s.channel !== salesState.reviewChannel) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'only_full' && !s.full) return false;
       if (reqEnabled && salesState.reviewFullFilter === 'non_full' && s.full) return false;
-      if (salesState.reviewExitFilter === 'exited' && !s.exited) return false;
-      if (salesState.reviewExitFilter === 'pending_exit' && s.exited) return false;
+      if (salesState.reviewExitFilter === 'returned') {
+        if (!isReturnedSale(s)) return false;
+      } else if (salesState.reviewExitFilter === 'exited') {
+        if (!s.exited) return false;
+        if (pending && isReturnedSale(s)) return false;
+      } else if (salesState.reviewExitFilter === 'exited_all') {
+        if (!s.exited) return false;
+      } else if (salesState.reviewExitFilter === 'pending_exit' && s.exited) {
+        return false;
+      }
       if (salesState.reviewFilter === 'pending' && s.reviewStatus !== 'pending') return false;
       if (salesState.reviewFilter === 'authorized' && s.reviewStatus !== 'authorized') return false;
       if (salesState.reviewFilter === 'rejected' && s.reviewStatus !== 'rejected') return false;
@@ -800,6 +809,7 @@
       }
       return true;
     });
+    salesState.lastFilteredReviews = shown;
 
     const selectedIds = Object.keys(salesState.selectedReviews).filter((k) => salesState.selectedReviews[k]).map(Number);
 
@@ -872,11 +882,25 @@
                 ${deleteBtnHtml ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">${deleteBtnHtml}</div>` : ''}`;
             } else if (s.returned || s.exited) {
               decisionHtml = `
-                <span class="warehouse-exited-status">${s.returned ? '↩ Devuelta a DEV' : '✓ Salido de almacén'}</span>
+                <span class="warehouse-exited-status">${s.returned ? '↩ Devuelta' : '✓ Salido de almacén'}</span>
                 ${!s.returned && (s.returns || []).length ? '<span class="warehouse-exited-status" style="color:#b45309;">↩ Devolución parcial</span>' : ''}
+                ${pending ? `<button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>` : ''}
                 <div class="review-report-actions">
                   <button type="button" onclick="HubViewsVentas.openSaleTrace(${s.id})">Trazabilidad</button>
                   ${s.returned ? '' : `<button type="button" onclick="HubViewsVentas.openReturnModal(${s.id})">Devolución</button>`}
+                </div>`;
+            } else if (pending && s.reviewStatus === 'authorized' && !s.exited) {
+              // Cambio #49: sincronizar estado real (authorized + sin salida) sin mostrar botones de revisión pendiente y con salida directa
+              decisionHtml = `
+                <span class="warehouse-exited-status" style="color:#15803d;font-weight:700;">✓ Autorizada · sin salida</span>
+                ${hasRealDiscrepancy ? '<span class="discrepancy-block-badge">⚠ Discrepancia · salida bloqueada</span>' : ''}
+                <div style="margin-top:6px;">
+                  <button type="button" class="review-exit-button" style="padding:5px 10px;font-size:12px;" ${hasRealDiscrepancy ? 'disabled' : ''} onclick="HubViewsVentas.exitSingleSale(${s.id})">🛒 Dar salida</button>
+                </div>
+                <button type="button" class="review-detail-link" onclick="HubViewsVentas.openDrawer(${s.id})">Ver detalle</button>
+                <div class="review-report-actions">
+                  <button type="button" onclick="HubDB.actions.setSaleReview([${s.id}], 'pending')">Volver a revisión</button>
+                  <button type="button" onclick="HubViewsVentas.openReportSingle(${s.id}, 'cancelled')">Cancelar venta</button>
                 </div>`;
             } else {
               decisionHtml = `
@@ -959,7 +983,9 @@
                 </select>
                 <select aria-label="Filtrar por salida de almacén" onchange="HubViewsVentas.setField('reviewExitFilter', this.value)">
                   <option value="all" ${salesState.reviewExitFilter === 'all' ? 'selected' : ''}>Salida: Todas</option>
-                  <option value="exited" ${salesState.reviewExitFilter === 'exited' ? 'selected' : ''}>Con salida de almacén</option>
+                  <option value="exited" ${salesState.reviewExitFilter === 'exited' ? 'selected' : ''}>${pending ? 'Con salida (sin devolución)' : 'Con salida de almacén'}</option>
+                  ${pending ? `<option value="returned" ${salesState.reviewExitFilter === 'returned' ? 'selected' : ''}>Devueltas</option>` : ''}
+                  ${pending ? `<option value="exited_all" ${salesState.reviewExitFilter === 'exited_all' ? 'selected' : ''}>Todas con salida (incl. devueltas)</option>` : ''}
                   <option value="pending_exit" ${salesState.reviewExitFilter === 'pending_exit' ? 'selected' : ''}>Sin salida de almacén</option>
                 </select>`
               : ''}
@@ -978,7 +1004,8 @@
 
           <section class="card review-selection-bar">
             <strong>${selectedIds.length ? `${selectedIds.length} venta(s) seleccionada(s)` : 'Ninguna venta seleccionada'}</strong>
-            <div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              ${pending ? `<button type="button" class="hub-btn-sm" onclick="HubViewsVentas.exportSales()">⬇ Descargar XLSX (${shown.length})</button>` : ''}
               <button type="button" class="review-authorize-selected" ${selectedIds.length ? '' : 'disabled'} onclick="HubViewsVentas.authorizeSelected()">⊙ Autorizar seleccionadas</button>
               <button type="button" class="review-exit-button" onclick="HubViewsVentas.markWarehouseExit()">🛒 Marcar salida de almacén</button>
             </div>
@@ -1017,12 +1044,14 @@
     const ed = salesState.recipeEditor;
     if (!ed) return '';
     const parts = (db.derived && db.derived.numerosDeParte) || [];
+    const reqOn = !!db.requestedChangesEnabled;
 
     return `
       <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeRecipeEditor()">
         <section class="recipe-editor-modal">
           <h2>Editar receta · ${esc(ed.idOmova)}</h2>
-          <p>Los cambios aplican <strong>solo a esta venta</strong> y viajan a Panel de surtido y Ver ventas. La receta ${esc(ed.idOmova)} en Omova Hub no se modifica.</p>
+          <p>Los cambios aplican <strong>solo a esta venta</strong> y viajan a Panel de surtido y Ver ventas. La receta ${esc(ed.idOmova)} en Omova Hub no se modifica.${reqOn ? ' Las cantidades deben ser <strong>números enteros</strong> (mínimo 1).' : ''}</p>
+          ${ed.error ? `<div style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.84rem;font-weight:600;" role="alert">⚠ ${esc(ed.error)}</div>` : ''}
           <div class="recipe-editor-head"><span>NÚMERO DE PARTE</span><span>CANT.</span><span></span></div>
           ${ed.comps
             .map((c, i) => {
@@ -1032,7 +1061,7 @@
               });
               return `<div class="recipe-editor-row">
                 ${HubPartPicker.render({ id: `sale-rec-comp-${i}`, value: c.np, placeholder: 'Busca por clave, OEM o descripción…' })}
-                <input type="number" min="1" max="999999" value="${c.qty}" oninput="HubViewsVentas.updateEditorComp(${i}, 'qty', this.value)">
+                <input type="number" min="1" max="999999" ${reqOn ? 'step="1" inputmode="numeric"' : 'step="any"'} value="${c.qty}" oninput="HubViewsVentas.updateEditorComp(${i}, 'qty', this.value)">
                 <button type="button" class="icon-button" title="Quitar pieza" ${ed.comps.length <= 1 ? 'disabled' : ''} onclick="HubViewsVentas.removeEditorComp(${i})">×</button>
               </div>`;
             })
@@ -1246,9 +1275,45 @@
                     : matchBox('', 'El surtido coincide con la receta', 'Puedes autorizar esta venta con seguridad.')}`;
               })
               .join('')}
+            ${pending && (s.returned || (s.returns && s.returns.length))
+              ? (() => {
+                  const retList = (s.returns && s.returns.length)
+                    ? s.returns
+                    : [{
+                        at: s.exitedAt || '',
+                        reason: s.returnReason || 'Devolución registrada',
+                        lines: (s.allocations || []).map((a) => ({ np: a.np, qty: a.qty, unit: 'pza', entryNumber: a.entryNumber, merma: false }))
+                      }];
+                  const devLines = retList.flatMap((r) => (r.lines || []).filter((l) => !l.merma).map((l) => ({ ...l, at: r.at, reason: r.reason })));
+                  const mermaLines = retList.flatMap((r) => (r.lines || []).filter((l) => l.merma).map((l) => ({ ...l, at: r.at, reason: r.reason })));
+                  return `<section style="margin-top:12px;padding:12px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;">
+                    <h4 style="margin:0 0 8px;font-size:0.86rem;color:#0f172a;">↩ Devoluciones registradas · DEV vs Merma (Cambio #54)</h4>
+                    <div style="display:grid;gap:8px;">
+                      <div style="padding:8px 10px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;">
+                        <strong style="font-size:0.8rem;color:#166534;">Regresaron a almacén DEV (${devLines.length})</strong>
+                        ${devLines.length
+                          ? `<ul style="margin:4px 0 0;padding-left:18px;font-size:0.82rem;color:#14532d;">${devLines.map((l) => `<li><strong>${esc(l.np)}</strong> · ${l.qty.toLocaleString('es-MX')} ${esc(l.unit || 'pza')}${l.entryNumber ? ` · Entrada <code>${esc(l.entryNumber)}</code>` : ''}</li>`).join('')}</ul>`
+                          : '<div style="font-size:0.8rem;color:#64748b;margin-top:2px;">Ninguna pieza regresó a DEV.</div>'}
+                      </div>
+                      <div style="padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;">
+                        <strong style="font-size:0.8rem;color:#9a3412;">Merma · no regresa a existencias (${mermaLines.length})</strong>
+                        ${mermaLines.length
+                          ? `<ul style="margin:4px 0 0;padding-left:18px;font-size:0.82rem;color:#9a3412;">${mermaLines.map((l) => `<li><strong>${esc(l.np)}</strong> · ${l.qty.toLocaleString('es-MX')} ${esc(l.unit || 'pza')} (merma sin reingreso)</li>`).join('')}</ul>`
+                          : '<div style="font-size:0.8rem;color:#64748b;margin-top:2px;">Sin piezas registradas como merma.</div>'}
+                      </div>
+                      ${retList.map((r) => `<div style="font-size:0.78rem;color:#475569;"><strong>Motivo${r.at ? ` (${esc(r.at)})` : ''}:</strong> ${esc(r.reason || '—')}</div>`).join('')}
+                    </div>
+                  </section>`;
+                })()
+              : ''}
           </div>
           ${s.exited
             ? '<footer class="review-locked-note">✓ Esta venta ya salió de almacén; su revisión ya no se puede cambiar.</footer>'
+            : pending && s.reviewStatus === 'authorized'
+            ? `<footer>
+                <button type="button" class="reject" onclick="HubDB.actions.setSaleReview([${s.id}], 'pending'); HubViewsVentas.closeDrawer();">Volver a revisión</button>
+                <button type="button" class="authorize" onclick="HubViewsVentas.exitSingleSale(${s.id}); HubViewsVentas.closeDrawer();">🛒 Marcar salida de almacén</button>
+              </footer>`
             : `<footer>
                 <button type="button" class="reject" onclick="HubDB.actions.setSaleReview([${s.id}], 'rejected'); HubViewsVentas.closeDrawer();">No autorizar</button>
                 <button type="button" class="authorize" onclick="HubDB.actions.setSaleReview([${s.id}], 'authorized'); HubViewsVentas.closeDrawer();">Autorizar venta</button>
@@ -2021,7 +2086,8 @@
     },
     updateEditorComp(i, field, val) {
       if (!salesState.recipeEditor || !salesState.recipeEditor.comps[i]) return;
-      salesState.recipeEditor.comps[i][field] = field === 'qty' ? Math.max(1, HubDB.num(val)) : val;
+      salesState.recipeEditor.error = '';
+      salesState.recipeEditor.comps[i][field] = field === 'qty' ? val : val;
     },
     addEditorComp() {
       if (!salesState.recipeEditor) return;
@@ -2048,10 +2114,32 @@
     saveRecipeEditor() {
       const ed = salesState.recipeEditor;
       if (!ed) return;
+      const reqOn = !!(HubDB.state && HubDB.state.requestedChangesEnabled);
+      if (reqOn) {
+        for (const c of ed.comps) {
+          const q = Number(c.qty);
+          if (!c.np || !String(c.np).trim()) {
+            ed.error = 'Selecciona un número de parte en cada renglón.';
+            HubApp.render();
+            return;
+          }
+          if (!Number.isInteger(q) || q < 1) {
+            ed.error = `Cantidad inválida ("${c.qty}") en ${c.np}: solo se permiten números enteros mayores o iguales a 1 (no decimales como 1.5).`;
+            HubApp.render();
+            return;
+          }
+        }
+      }
+      const normalizedComps = ed.comps.map((c) => ({ np: c.np, qty: reqOn ? Math.round(Number(c.qty)) : Math.max(1, HubDB.num(c.qty)) }));
       if (ed.mode === 'draft') {
-        salesState.customComponentsByIdx[ed.idx] = ed.comps.map((c) => ({ ...c }));
+        salesState.customComponentsByIdx[ed.idx] = normalizedComps;
       } else {
-        HubDB.actions.updateSaleItemRecipe(ed.saleId, ed.itemIdx, ed.comps);
+        const res = HubDB.actions.updateSaleItemRecipe(ed.saleId, ed.itemIdx, normalizedComps);
+        if (res && res.ok === false) {
+          ed.error = res.error;
+          HubApp.render();
+          return;
+        }
       }
       salesState.recipeEditor = null;
       showToast('Receta de venta actualizada', `Solo se modificó esta venta; la base ${ed.idOmova} sigue intacta.`);
@@ -2353,6 +2441,53 @@
       if (!ids.length) return;
       HubDB.actions.setSaleReview(ids, 'authorized');
       showToast('Ventas autorizadas', `${ids.length} venta(s) listas para salida de almacén.`);
+    },
+    exitSingleSale(saleId) {
+      const result = HubDB.actions.exitSalesFromWarehouse([saleId]);
+      salesState.selectedReviews = {};
+      salesState.modal = { type: 'warehouse_exit_summary', payload: result };
+      HubApp.render();
+    },
+    exportSales() {
+      const rows = (salesState.lastFilteredReviews || []).map((s) => {
+        const first = (s.items && s.items[0]) || {};
+        const expectedTxt = (s.items || []).flatMap((it) => (it.components || []).map((c) => `${c.qty}x ${c.np}`)).join('; ');
+        const pickedTxt = (s.items || []).flatMap((it) => (it.components || []).map((c) => `${c.pickedQty != null ? c.pickedQty : c.qty}x ${c.pickedNp || c.np}`)).join('; ');
+        const devTxt = (s.returns || []).flatMap((r) => (r.lines || []).filter((l) => !l.merma).map((l) => `${l.np} ×${l.qty} (DEV)`)).join('; ');
+        const mermaTxt = (s.returns || []).flatMap((r) => (r.lines || []).filter((l) => l.merma).map((l) => `${l.np} ×${l.qty} ${l.unit || ''} (MERMA)`)).join('; ');
+        return [
+          String(s.number || ''),
+          channelDisplayName(s.channel),
+          s.full ? 'FULL' : 'Normal',
+          s.owner || '',
+          first.title || '',
+          expectedTxt,
+          pickedTxt,
+          s.fulfilledAt || s.loadedAt || '',
+          s.reviewStatus || '',
+          s.returned ? 'Devuelta' : s.exited ? 'Con salida' : 'Sin salida',
+          [devTxt, mermaTxt].filter(Boolean).join(' | ') || '—'
+        ];
+      });
+      const headers = ['ID Venta', 'Canal', 'Full', 'Propietario', 'Producto', 'Receta esperada', 'Surtido', 'Fecha', 'Revisión', 'Salida', 'Devolución / Merma'];
+      if (typeof XLSX !== 'undefined') {
+        const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+        rows.forEach((r, idx) => {
+          const ref = XLSX.utils.encode_cell({ r: idx + 1, c: 0 });
+          if (ws[ref]) { ws[ref].t = 's'; ws[ref].v = String(r[0]); ws[ref].z = '@'; }
+        });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Ventas');
+        XLSX.writeFile(wb, 'Ventas_HUB.xlsx');
+      } else {
+        const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'Ventas_HUB.csv';
+        a.click();
+      }
+      showToast('Descarga generada', `Se exportaron ${rows.length} venta(s) respetando los filtros aplicados.`);
     },
     markWarehouseExit() {
       // Cambio #32 verificado en línea (29-dic-2026): modal de resumen activo en ambos modos

@@ -437,9 +437,6 @@
                         const purchaseBadge = pCfg && pCfg.purchase_unit
                           ? `<div style="margin-top:3px;font-size:11px;color:#0369a1;font-weight:600;">Compra: ${esc(pCfg.purchase_unit)} × ${pCfg.purchase_factor.toLocaleString('es-MX')} → ${esc(pCfg.stock_unit_short)}</div>`
                           : '';
-                        const histTitle = reqOn
-                          ? `Historial real: ${p.historyMonths || 2} mes(es). 3M divide entre meses reales; 6M y 12M muestran — hasta cumplir el periodo.`
-                          : 'Dividido entre 1, 3, 6 y 12 fijos (modo en línea).';
                         return `<tr>
                           <td><strong>${esc(p.np)}</strong></td>
                           <td>${esc(p.oem)}</td>
@@ -447,10 +444,10 @@
                           <td>${esc(p.cat)}</td>
                           <td>${esc(shownUnitCol)}${purchaseBadge}</td>
                           <td><strong>${p.existencia.toLocaleString('es-MX')}</strong>${reqOn ? ` <small class="unit-tag">${esc(unitTxt)}</small>` : ''}</td>
-                          <td ${reqOn ? `title="${esc(histTitle)}"` : ''}>${esc(p.r1Eff != null ? p.r1Eff : p.r1)}</td>
-                          <td ${reqOn ? `title="${esc(histTitle)}"` : ''}>${esc(p.r3Eff != null ? p.r3Eff : p.r3)}${reqOn && (p.historyMonths || 2) < 3 ? `<small style="display:block;font-size:10px;color:#64748b;">(${p.historyMonths || 2}m reales)</small>` : ''}</td>
-                          <td ${reqOn ? `title="${esc(histTitle)}"` : ''}>${esc(p.r6Eff != null ? p.r6Eff : p.r6)}</td>
-                          <td ${reqOn ? `title="${esc(histTitle)}"` : ''}>${esc(p.r12Eff != null ? p.r12Eff : p.r12)}</td>
+                          <td>${esc(p.r1Eff != null ? p.r1Eff : p.r1)}</td>
+                          <td>${esc(p.r3Eff != null ? p.r3Eff : p.r3)}</td>
+                          <td>${esc(p.r6Eff != null ? p.r6Eff : p.r6)}</td>
+                          <td>${esc(p.r12Eff != null ? p.r12Eff : p.r12)}</td>
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openPartDetail('${esc(p.np)}')">Detalle</button>
                             <button type="button" onclick="HubViewsInv.openPartModal('${esc(p.np)}')">Editar</button>
@@ -1457,9 +1454,7 @@
               <label>Por almacén<input readonly value="AZ ${az} · FULL ${full} · DEV ${dev}"></label>
               <label>Ritmo 1M / 3M / 6M / 12M<input readonly value="${esc(p.r1Eff != null ? p.r1Eff : p.r1)} / ${esc(p.r3Eff != null ? p.r3Eff : p.r3)} / ${esc(p.r6Eff != null ? p.r6Eff : p.r6)} / ${esc(p.r12Eff != null ? p.r12Eff : p.r12)}"></label>
               <label class="full">Recetas que lo usan<input readonly value="${esc(usedIn)}"></label>
-              <p class="full hint">${reqOn
-                ? `Ritmo real (Cambio #53): esta pieza cuenta con ${p.historyMonths || 2} mes(es) de historial; 3M divide entre los meses reales disponibles y 6M / 12M muestran «—» hasta cumplir el periodo completo.`
-                : 'Ritmo = (salidas de venta − devoluciones) de los últimos 30, 90, 180 y 365 días ÷ 1, 3, 6 y 12. El detalle de entradas y su trazabilidad está en Existencias.'}</p>
+              <p class="full hint">Ritmo = (salidas de venta − devoluciones) de los últimos 30, 90, 180 y 365 días ÷ 1, 3, 6 y 12. El detalle de entradas y su trazabilidad está en Existencias.</p>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cerrar</button>

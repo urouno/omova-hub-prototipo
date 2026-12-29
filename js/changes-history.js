@@ -1,5 +1,5 @@
 // Historial completo de cambios publicados (#1-#30, #32-#35, #37-#41, #44-#45),
-// detalle extendido de Capa 1 (#31, #36, #42, #43, #47-#54) y dudas confirmadas D1-D22.
+// detalle extendido de Capa 1 (#31, #36, #42, #43, #47-#52, #54) y dudas confirmadas D1-D22.
 (function (global) {
   'use strict';
 
@@ -312,12 +312,6 @@
     "title": "Candados contra duplicados y errores en Proveedores, Importaciones, Categorías y Órdenes",
     "titleHtml": "Candados contra duplicados y errores en Proveedores, Importaciones, Categorías y Órdenes",
     "bodyHtml": "<ul style=\"margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;\">\n                   <li><strong>Proveedores:</strong> impedir RFC / ID fiscal duplicados y validar formato (RFC nacional 12–13 caracteres o ID internacional).</li>\n                   <li><strong>Números de importación:</strong> advertir y bloquear pedimentos duplicados en dos importaciones distintas (ej. <code>5TH</code> y <code>6TH</code>).</li>\n                   <li><strong>Categorías:</strong> convertir <em>Categoría</em> en catálogo controlado y normalizado para evitar erratas y filtros fragmentados.</li>\n                   <li><strong>Órdenes de compra:</strong> impedir guardar sin folio o con código duplicado (ej. <code>DC061</code>) y alertar si un costo unitario varía ≥50 % frente al histórico.</li>\n                 </ul>\n                 <div style=\"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;\">\n                   <button type=\"button\" class=\"hub-btn-sm primary\" onclick=\"document.getElementById('hub-modal-root').remove(); HubViewsInv.setListadosTab('Números de importación'); HubApp.go('/inventario/entidades-fiscales');\">Probar en Listados base</button>\n                   <button type=\"button\" class=\"hub-btn-sm\" onclick=\"document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');\">Ver categorías controladas</button>\n                   <button type=\"button\" class=\"hub-btn-sm\" onclick=\"document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ordenes-de-compra');\">Probar alerta de costo en OC</button>\n                 </div>"
-  },
-  "53": {
-    "num": "53",
-    "title": "Cálculo de Ritmos de venta (3M, 6M, 12M) con meses reales de historial",
-    "titleHtml": "Cálculo de Ritmos de venta (3M, 6M, 12M) con meses reales de historial",
-    "bodyHtml": "<p style=\"margin:4px 0 0;font-size:0.86rem;color:#475569;\"><strong>Qué pasa hoy:</strong> en <em>Números de parte</em> siempre divide entre <code>3</code>, <code>6</code> y <code>12</code> fijos aunque el sistema tenga menos meses de historial, subestimando el ritmo mensual real.</p>\n                 <ul style=\"margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;\">\n                   <li>Dividir entre los meses reales con historial en periodos en curso (ej. 3M con 2 meses reales) y mostrar <code>—</code> hasta cumplir el periodo completo (6M y 12M).</li>\n                   <li>Actualizar la nota explicativa en <em>Detalle</em> del número de parte.</li>\n                 </ul>\n                 <div style=\"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;\">\n                   <button type=\"button\" class=\"hub-btn-sm primary\" onclick=\"document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');\">Ver ritmos en Números de parte</button>\n                 </div>"
   },
   "54": {
     "num": "54",

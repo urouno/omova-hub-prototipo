@@ -259,7 +259,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (47)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (54)</button>
             </div>
             <div class="hub-req-bar hub-roles-switch">
               <label class="hub-req-switch">
@@ -318,13 +318,13 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261229-02"></script>
+  <script src="js/sheets-db.js?v=20261229-03"></script>
   <script src="js/part-picker.js?v=20261228-04"></script>
-  <script src="js/views-hub.js?v=20261229-01"></script>
-  <script src="js/views-inventario.js?v=20261229-02"></script>
-  <script src="js/views-ventas.js?v=20261229-01"></script>
+  <script src="js/views-hub.js?v=20261229-03"></script>
+  <script src="js/views-inventario.js?v=20261229-03"></script>
+  <script src="js/views-ventas.js?v=20261229-03"></script>
   <script src="js/views.js?v=20261228-04"></script>
-  <script src="js/roles.js?v=20261229-02"></script>
+  <script src="js/roles.js?v=20261229-03"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -1172,6 +1172,7 @@
                  <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
                    <li><strong><code>M2</code> → <code>cm²</code> × 10,000 (sin depender del ancho del rollo):</strong> <code>OCF-001</code>, <code>OCF-002</code>, <code>OCF-003</code>, <code>OCF-004</code>, <code>OCF-005</code>, <code>OCF-008</code>, <code>OCF-009</code>, <code>OCF-010</code>, <code>OCF-011</code>.</li>
                    <li><strong><code>KILOS</code> → <code>g</code> × 1,000:</strong> <code>OCF-006</code>, <code>OCF-007</code>, <code>OM1</code>, <code>RN1</code>, <code>OMUV2</code> (y <code>OMV2</code>), <code>CF1</code>, <code>CFUV2</code>, <code>CN1</code>.</li>
+                   <li><strong>Catálogo, <code>+ Nueva orden</code> y <code>+ Carga histórica</code>:</strong> activar <code>purchase_unit</code> en Números de parte, permitir hasta 3 decimales (<code>step="0.001"</code>) y convertir automáticamente a <code>cm²</code> / <code>g</code> al ingresar a inventario.</li>
                    <li><strong>Existencias iniciales (<code>/inventario/carga-inicial</code>):</strong> confirmado que <strong>no aplica</strong> esta conversión; siempre recibe cantidades ya en unidad base (<code>cm²</code>, <code>g</code>, <code>pza</code>).</li>
                  </ul>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
@@ -1270,22 +1271,24 @@
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
-                 <strong style="color:#1e3a8a;">42. Tarjetas de "Piezas" en Recepción de material e Ingresos sin sumar <code>cm²</code> ni <code>g</code></strong>
-                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Recepción de material</em> (e <em>Ingresos</em>), <strong>PIEZAS INGRESADAS</strong> suma <code>cm²</code> y <code>g</code> junto con piezas, inflando el contador (en línea muestra <code>55,214,949</code>).</p>
+                 <strong style="color:#1e3a8a;">42. Separar piezas, <code>g</code> y <code>cm²</code> en Existencias, etiquetas de Recepción/Ingresos y unidad base en Números de parte</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Existencias</em> se suman piezas, gramos y cm² como <code>55,173,049 piezas</code>; en <em>Recepción</em> e <em>Ingresos</em> la sublínea dice <code>kilos · m lineal</code>; y en <em>Números de parte</em> se reporta <code>13,487,300 M LINEAL</code> y <code>51,015 KILOS</code>.</p>
                  <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
-                   <li>En <strong>PIEZAS PENDIENTES</strong> y <strong>PIEZAS INGRESADAS</strong> sumar únicamente números de parte en piezas (<code>PZA</code>), igual que ya se aplicó en otras tarjetas.</li>
-                   <li>Si existen partidas en fibra o resina, mostrar debajo un renglón informativo claro (ej. <em>No suma 70,000 cm² · 43,800 g</em>).</li>
+                   <li>En <code>/inventario/existencias</code>, separar <strong>piezas</strong>, <strong>g</strong> y <strong>cm²</strong> en las tarjetas (<code>AZ</code>, <code>FULL</code>, <code>DEV</code>) y en el total general.</li>
+                   <li>En <em>Recepción de material</em> e <em>Ingresos</em>, mostrar <code>cm²</code> y <code>g</code> en la sublínea de exclusión (en lugar de <code>kilos</code> y <code>m lineal</code>).</li>
+                   <li>En <em>Números de parte</em>, mostrar la unidad base real (<code>cm²</code>, <code>g</code>, <code>pza</code>) junto a la existencia.</li>
                  </ul>
                  <div style="margin-top:8px;padding:8px 10px;border:1px solid #fcd34d;background:#fffbeb;border-radius:8px;font-size:0.85rem;color:#78350f;">
-                   <strong>Revisión en línea (29 de diciembre de 2026) · Error en etiqueta de unidades:</strong>
+                   <strong>Revisión en línea (29 de diciembre de 2026) · Pendiente:</strong>
                    <ul style="margin:4px 0 0;padding-left:20px;">
-                     <li><strong>Listo ✓:</strong> los contadores principales ya no suman fibra ni resina (<code>PIEZAS PENDIENTES: 240</code>, <code>PIEZAS INGRESADAS: 41,239</code>).</li>
-                     <li><strong>Pendiente:</strong> la sublínea debajo de <code>PIEZAS INGRESADAS</code> muestra las unidades viejas del catálogo: <code>No suma 873,132 kilos · 54,300,620 m lineal</code>. Esas cantidades en realidad son <strong><code>g</code></strong> y <strong><code>cm²</code></strong>; debe mostrar <code>No suma 54,300,620 cm² · 873,132 g</code>. <em>(Apaga y enciende el switch arriba en Ingresos para ver la diferencia).</em></li>
+                     <li><strong>Listo ✓:</strong> los contadores principales de Recepción/Ingresos ya excluyen fibra y resina, y cada fila de Existencias muestra <code>g</code> y <code>cm²</code>.</li>
+                     <li><strong>Pendiente:</strong> separar <code>pza</code>, <code>g</code> y <code>cm²</code> en las tarjetas y total de <em>Existencias</em>, corregir <code>kilos · m lineal</code> → <code>g · cm²</code> en Recepción/Ingresos, y mostrar unidad base junto a la existencia en <em>Números de parte</em>.</li>
                    </ul>
                  </div>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/recepcion-de-material');">Probar en Recepción de material</button>
-                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Ver en Ingresos</button>
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/existencias');">Ver tarjetas en Existencias</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ingresos');">Ver sublínea en Ingresos</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');">Ver Números de parte</button>
                  </div>
                </div>
                <div style="padding:10px 12px;border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;">
@@ -1354,6 +1357,91 @@
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/existencias');">Probar ajuste en Existencias</button>
                    <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/movimientos');">Ver movimiento AJUSTE en Kardex</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">48. Validador de Omova Hub: aceptar claves con punto, validar catálogo y bloquear confirmación con errores</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> la importación <code>#342</code> rechaza claves válidas con punto como <code>OMJ-452.05</code>, deja pasar códigos inexistentes (<code>CCF-001..CCF-010</code>) solo como advertencia y mantiene activo <code>CONFIRMAR IMPORTACIÓN</code> aunque existan filas inválidas.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Aceptar claves válidas con punto (<code>OMJ-###.##</code> y <code>OMJ-###.#</code>, ej. <code>OMJ-452.05</code>).</li>
+                   <li>Validar contra <em>Números de parte</em> que todos los códigos de cada receta existan y marcar error bloqueante cuando falte alguno (ej. <code>CCF-001</code>).</li>
+                   <li>Bloquear <code>CONFIRMAR IMPORTACIÓN</code> mientras haya filas con error, explicando cuántas faltan por corregir.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsHub.selectImport(342); HubApp.go('/omova-hub');">Probar importación #342 en Omova Hub</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">49. Sincronizar venta autorizada sin salida en Ver ventas (caso <code>#2000020365301480</code>)</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> una venta autorizada que aún no sale de almacén (<code>authorized</code> + <code>warehouse_exited: false</code>) sigue mostrando botones de revisión pendiente (<code>⊙ Sí</code>, <code>× No</code>, <code>Autorizar venta</code>) y ningún botón directo para darle salida.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Mostrar estado sincronizado <strong><code>✓ Autorizada · sin salida</code></strong> con botón directo <strong><code>🛒 Dar salida</code></strong> tanto en la fila como en <em>Ver detalle</em>.</li>
+                   <li>Dejar <em>Volver a revisión</em> como acción secundaria en lugar de botones contradictorios de aprobación.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsVentas.setField('reviewQuery', '2000020365301480'); HubApp.go('/ventas');">Ver caso #2000020365301480 en Ver ventas</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">50. No cerrar OC como <code>CONSUMIDA</code> con releases abiertos (<code>DC165</code>), tope de releases y validación en <code>Ingresar</code></strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> <code>DC165</code> marca <code>CONSUMIDA</code> teniendo el release <code>0000251</code> (240 pzas) todavía en <em>Por ingresar</em>; permite pedir más piezas que las autorizadas; y el modal <em>Ingresar</em> admite <code>0</code> o cantidades mayores al saldo.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Mantener la OC en <code>PARCIAL</code> mientras tenga releases en <em>Por recibir</em> o <em>Por ingresar</em>; solo pasa a <code>CONSUMIDA</code> al completar todos los ingresos.</li>
+                   <li>Impedir desde servidor que los releases superen las piezas autorizadas de la OC (salvo usando <code>＋ Ampliar</code>).</li>
+                   <li>En <em>Ingresar</em>, exigir <code>min="1"</code>, <code>max="pendiente"</code> y aceptar cantidad menor solo si se marca <em>Cerrar con faltante</em>.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setOrdFilter('ordQuery', 'DC165'); HubApp.go('/inventario/ordenes-de-compra');">Ver DC165 en Órdenes</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setReleaseStage('ingresos', 'to_ingress'); HubApp.go('/inventario/ingresos');">Probar modal Ingresar (0000251)</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">51. Candados en <code>✎ Editar receta</code> (solo enteros) y <code>+ Nuevo traslado</code> (mismo almacén, stock y entidad fiscal)</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> editar receta de venta permite decimales como <code>1.5</code>; y <em>+ Nuevo traslado</em> deja elegir el mismo almacén en <code>De *</code> y <code>A *</code>, no limita al disponible en origen y deja <code>Propietario</code> opcional (<code>Todos</code>).</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Editar receta (<code>/ventas/cargar</code>):</strong> exigir solo enteros (<code>step="1"</code> y validación en servidor).</li>
+                   <li><strong>Nuevo traslado (<code>/inventario/traslados</code>):</strong> bloquear <code>De *</code> = <code>A *</code>, forzar enteros, limitar al stock disponible en origen y exigir <strong>Propietario (entidad fiscal)</strong> obligatorio.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/traslados');">Probar en Traslados</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/cargar');">Probar en Cargar ventas</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">52. Candados contra duplicados y errores en Proveedores, Importaciones, Categorías y Órdenes</strong>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Proveedores:</strong> impedir RFC / ID fiscal duplicados y validar formato (RFC nacional 12–13 caracteres o ID internacional).</li>
+                   <li><strong>Números de importación:</strong> advertir y bloquear pedimentos duplicados en dos importaciones distintas (ej. <code>5TH</code> y <code>6TH</code>).</li>
+                   <li><strong>Categorías:</strong> convertir <em>Categoría</em> en catálogo controlado y normalizado para evitar erratas y filtros fragmentados.</li>
+                   <li><strong>Órdenes de compra:</strong> impedir guardar sin folio o con código duplicado (ej. <code>DC061</code>) y alertar si un costo unitario varía ≥50 % frente al histórico.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsInv.setListadosTab('Números de importación'); HubApp.go('/inventario/entidades-fiscales');">Probar en Listados base</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');">Ver categorías controladas</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/ordenes-de-compra');">Probar alerta de costo en OC</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">53. Cálculo de Ritmos de venta (3M, 6M, 12M) con meses reales de historial</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <em>Números de parte</em> siempre divide entre <code>3</code>, <code>6</code> y <code>12</code> fijos aunque el sistema tenga menos meses de historial, subestimando el ritmo mensual real.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Dividir entre los meses reales con historial en periodos en curso (ej. 3M con 2 meses reales) y mostrar <code>—</code> hasta cumplir el periodo completo (6M y 12M).</li>
+                   <li>Actualizar la nota explicativa en <em>Detalle</em> del número de parte.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/numeros-de-parte');">Ver ritmos en Números de parte</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">54. Trazabilidad de devoluciones (DEV vs Merma) y <code>Descargar XLSX</code> en Ver ventas</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> en <code>/ventas</code> las devoluciones quedan mezcladas dentro de <em>Con salida de almacén</em>, <em>Ver detalle</em> no muestra qué regresó a <code>DEV</code> vs <em>merma</em> y no existe botón <em>Descargar XLSX</em>.</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li>Agregar filtro dedicado <strong><code>Devueltas</code></strong> separado de <em>Con salida (sin devolución)</em>.</li>
+                   <li>Mostrar en <em>Ver detalle</em> el desglose de piezas que regresaron a <code>DEV</code> y las registradas como <strong>merma</strong> (caso <code>#2000016704663301</code>).</li>
+                   <li>Agregar <strong><code>Descargar XLSX</code></strong> en <code>/ventas</code> respetando todos los filtros aplicados y guardando el ID de venta de 16 dígitos como texto.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubViewsVentas.setField('reviewExitFilter', 'returned'); HubApp.go('/ventas');">Ver Devueltas y XLSX en Ver ventas</button>
                  </div>
                </div>
              </div>

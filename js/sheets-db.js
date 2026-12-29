@@ -259,6 +259,113 @@
     return `${formatNumberSmart(qty)} ${unitShort(u)}`;
   }
 
+  // Cambio #43: normalización y validación de pedimentos (sin E+, sin letras, sin espacios dobles)
+  function sanitizePedimento(val) {
+    return String(val == null ? '' : val).replace(/\s+/g, ' ').trim();
+  }
+
+  function isScientificPedimento(val) {
+    return /^\s*\d+(?:[.,]\d+)?e[+-]?\d+\s*$/i.test(String(val == null ? '' : val).trim());
+  }
+
+  function validatePedimento(val, opts) {
+    const allowFolio = !!(opts && opts.allowFolio);
+    const cleaned = sanitizePedimento(val);
+    if (!cleaned) return { ok: true, value: '' };
+    if (isScientificPedimento(cleaned)) {
+      return { ok: false, error: 'El pedimento está en notación científica (E+). En Excel formatea la columna como Texto y pega los 15 dígitos completos.' };
+    }
+    if (!allowFolio && /[A-Za-z]/.test(cleaned)) {
+      return { ok: false, error: 'El pedimento no debe contener letras ni notación científica (E+). Captura únicamente dígitos (15 dígitos como texto).' };
+    }
+    return { ok: true, value: cleaned };
+  }
+
+  // Cambio #52: catálogo controlado y normalización de categorías
+  const OFFICIAL_CATEGORIES = [
+    'ACEITE TRANSMISION AUTOMATICA',
+    'ADITIVOS Y QUIMICOS',
+    'ANILLOS Y SELLOS',
+    'BANDA Y POLEA',
+    'CARTER Y TAPONES',
+    'EMPAQUES',
+    'ENFRIADOR TRANSMISION AUTOMATICA',
+    'FIBRA DE CARBONO (OCF)',
+    'FILTROS TRANSMISION AUTOMATICA',
+    'FLAKES (OCF)',
+    'JUNTAS Y LIGAS',
+    'O-RINGS',
+    'RESINA Y CATALIZADOR (OCF)',
+    'RETENES',
+    'SENSORES Y SOLENOIDES',
+    'STICKERS',
+    'TUBO MEDIDOR CARTER TRANSMISION AUTOMATICA'
+  ];
+
+  const CATEGORY_ALIASES = {
+    'ACEITE TRANSMISION AUTOMATICA': 'ACEITE TRANSMISION AUTOMATICA',
+    'ENFRIADOR TRANSMISION AUTOMATICA': 'ENFRIADOR TRANSMISION AUTOMATICA',
+    'ENFRIADOR TRANSMISIONN AUTOMATICA': 'ENFRIADOR TRANSMISION AUTOMATICA',
+    'O-RING': 'O-RINGS',
+    'O-RINGS': 'O-RINGS',
+    'RETEN': 'RETENES',
+    'RETENES': 'RETENES',
+    'SENSOR PRESION': 'SENSORES Y SOLENOIDES',
+    'STOCKERS': 'STICKERS',
+    'STICKERS': 'STICKERS',
+    'TUBO MEDIDRO': 'TUBO MEDIDOR CARTER TRANSMISION AUTOMATICA',
+    'TUBO MEDIDOR CARTER TRANSMISION AUTOMATICA': 'TUBO MEDIDOR CARTER TRANSMISION AUTOMATICA'
+  };
+
+  function normalizeCategory(cat) {
+    const clean = String(cat || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return '';
+    const ascii = clean.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    return CATEGORY_ALIASES[ascii] || clean.toUpperCase();
+  }
+
+  // Cambio #52: costo unitario histórico por número de parte (para alertar costos disparados en OC)
+  function getHistoricalUnitCost(np) {
+    const code = String(np || '').trim().toUpperCase();
+    if (!code || !state || !state.ops) return null;
+    const cfg = getPurchaseConfig(code, state.ops.parts);
+    const factor = (state.requestedChangesEnabled && cfg.purchase_unit && cfg.purchase_factor > 1) ? cfg.purchase_factor : 1;
+    const prevOrders = (state.ops.orders || []);
+    for (let i = 0; i < prevOrders.length; i += 1) {
+      const l = (prevOrders[i].lines || []).find((x) => String(x.np || '').trim().toUpperCase() === code && num(x.costMxn) > 0);
+      if (l) return { costMxn: num(l.costMxn), source: prevOrders[i].oc || 'OC previa' };
+    }
+    const prevEntries = (state.ops.entries || []).filter((e) => String(e.np || '').trim().toUpperCase() === code && num(e.costMxn) > 0 && e.status !== 'CANCELADA');
+    if (prevEntries.length) {
+      const last = prevEntries[prevEntries.length - 1];
+      const baseCost = num(last.costMxn);
+      return { costMxn: +(baseCost * factor).toFixed(2), source: last.entryNumber || 'Entrada previa' };
+    }
+    return null;
+  }
+
+  // Cambio #50: determinar si una orden tiene releases abiertos (Por recibir / Por ingresar)
+  function hasOpenOrderReleases(oc) {
+    if (!oc || !state || !state.ops) return false;
+    return (state.ops.releases || []).some((r) => r.oc === oc && (r.stage === 'to_receive' || r.stage === 'to_ingress'));
+  }
+
+  function recomputeOrderStatus(o) {
+    if (!o) return;
+    if (o.status === 'CERRADA') return;
+    const allOrdered = (o.lines || []).length > 0 && o.lines.every((l) => num(l.ordered) + num(l.closedShort) >= num(l.authorized));
+    const anyOrdered = (o.lines || []).some((l) => num(l.ordered) > 0);
+    if (allOrdered) {
+      if (state.requestedChangesEnabled && hasOpenOrderReleases(o.oc)) {
+        o.status = 'PARCIAL';
+      } else {
+        o.status = 'CONSUMIDA';
+      }
+    } else {
+      o.status = anyOrdered ? 'PARCIAL' : 'ABIERTA';
+    }
+  }
+
   function getOcfCategoryBadgeClass(cls) {
     const u = String(cls || '').trim().toUpperCase();
     if (u === 'RESINA') return 'ocf-cat-resina';
@@ -1970,6 +2077,204 @@
       }
     }
 
+    // Escenarios demo para Cambios #48–#54 (auditoría en línea 29-dic-2026)
+    ops.parts = Array.isArray(ops.parts) ? ops.parts : [];
+    if (!ops.parts.some((p) => String(p.np || '').toUpperCase() === 'OMJ-452.05')) {
+      ops.parts.push({
+        np: 'OMJ-452.05',
+        oem: '31397-1XF0D',
+        desc: 'EMPAQUE CARTER CVT OMJ-452.05',
+        cat: 'EMPAQUES',
+        unit: 'PZA',
+        purchase_unit: null,
+        purchase_factor: 1,
+        historyMonths: 2,
+        r1: '18',
+        r3: '6',
+        r6: '3',
+        r12: '1.5'
+      });
+    }
+    if (!ops.parts.some((p) => String(p.np || '').toUpperCase() === 'OMAC-NSN-CVT')) {
+      ops.parts.push({
+        np: 'OMAC-NSN-CVT',
+        oem: '999MP-NS300P',
+        desc: 'ACEITE TRANSMISION CVT NISSAN NS-3 LITRO',
+        cat: 'ACEITE TRANSMISION AUTOMATICA',
+        unit: 'PZA',
+        purchase_unit: null,
+        purchase_factor: 1,
+        historyMonths: 2,
+        r1: '120',
+        r3: '40',
+        r6: '20',
+        r12: '10'
+      });
+    }
+    // Asignar historial de meses realistas (Cambio #53) para demostrar ritmo real vs divisor fijo 3/6/12
+    const shortHistoryParts = { CF1: 2, OCF001: 2, 'OCF-001': 2, OM1: 2, 'CFF-002': 2, 'OMF-006': 2, 'OMJ-011': 4, 'OMJ-452.05': 2, 'OMAC-NSN-CVT': 2 };
+    ops.parts.forEach((p) => {
+      const codeU = String(p.np || '').toUpperCase();
+      if (p.historyMonths == null) {
+        p.historyMonths = shortHistoryParts[codeU] || 2;
+      }
+      if (codeU === 'CF1' && (!p.r1 || p.r1 === '0')) {
+        p.r1 = '2985'; p.r3 = '995'; p.r6 = '497.5'; p.r12 = '248.75';
+      }
+      if (codeU === 'CFF-002' && (!p.r1 || p.r1 === '0')) {
+        p.r1 = '1'; p.r3 = '0.33'; p.r6 = '0.17'; p.r12 = '0.08';
+      }
+    });
+
+    // Cambio #50: OC DC165 con release abierto 0000251 (240 pzas en Por ingresar)
+    ops.orders = Array.isArray(ops.orders) ? ops.orders : [];
+    ops.releases = Array.isArray(ops.releases) ? ops.releases : [];
+    if (!ops.orders.some((o) => o.oc === 'DC165')) {
+      ops.orders.unshift({
+        id: 9501,
+        oc: 'DC165',
+        op: '',
+        supplier: 'Proveedor Nacional AFZ',
+        supplierOrigin: 'Nacional',
+        owner,
+        status: 'CONSUMIDA',
+        notes: 'Caso real DC165: todas las piezas pedidas pero con release 0000251 (240 pzas) aún en Por ingresar.',
+        closedReason: '',
+        lines: [{ np: 'OMAC-NSN-CVT', authorized: 480, costMxn: 150, ordered: 480, closedShort: 0 }]
+      });
+    }
+    if (!ops.releases.some((r) => r.number === '0000251')) {
+      ops.releases.unshift({
+        id: 9502,
+        number: '0000251',
+        oc: 'DC165',
+        owner,
+        supplier: 'Proveedor Nacional AFZ',
+        supplierOrigin: 'Nacional',
+        importNumber: '',
+        pedimento: '',
+        invoiceFolio: 'F-DC165-251',
+        confirmedAt: tYest,
+        arrivedAt: tToday,
+        warehouse: 'AZ',
+        stage: 'to_ingress',
+        closedWithShortage: false,
+        lines: [{ np: 'OMAC-NSN-CVT', ordered: 240, ingressed: 0, costMxn: 150 }]
+      });
+    }
+
+    // Cambio #52: Pedimento duplicado en 5TH / 6TH y espacios dobles en 5TA
+    ops.importNumbers = Array.isArray(ops.importNumbers) ? ops.importNumbers : [];
+    if (!ops.importNumbers.some((i) => i.number === '5TH')) {
+      ops.importNumbers.push({ id: 9510, number: '5TH', pedimento: '261618616003697', description: 'Quinta importación 2026', active: true });
+    }
+    if (!ops.importNumbers.some((i) => i.number === '6TH')) {
+      ops.importNumbers.push({ id: 9511, number: '6TH', pedimento: '261618616003697', description: 'Sexta importación (ejemplo pedimento duplicado)', active: true });
+    }
+    if (!ops.importNumbers.some((i) => i.number === '5TA')) {
+      ops.importNumbers.push({ id: 9512, number: '5TA', pedimento: '25  16  1861  5007067', description: 'Ejemplo con espacios dobles', active: true });
+    }
+
+    // Cambio #49: Venta #2000020365301480 autorizada sin salida de almacén
+    if (!hasSaleNum('2000020365301480')) {
+      ops.sales.unshift({
+        id: nextSaleId++,
+        number: '2000020365301480',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 09:05`,
+        deliveryAt: `${tToday.slice(5)} · 18:00`,
+        deliveryRaw: `${tToday} 18:00`,
+        fulfilledAt: `${tToday.slice(5)} · 11:15`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'authorized',
+        exited: false,
+        exitedAt: '',
+        exitedWarehouse: '',
+        returned: false,
+        returnReason: '',
+        allocations: [],
+        items: [
+          {
+            pubCode: '1842905512',
+            idOmova: 'KFT-0001',
+            classification: 'KAT',
+            title: 'Kit Afinación Transmisión CVT Nissan Sentra (Caso #2000020365301480)',
+            price: 1490,
+            components: [
+              { np: 'OMF-006', qty: 1, scanned: 1, pickedNp: 'OMF-006', pickedQty: 1 },
+              { np: 'OMJ-011', qty: 1, scanned: 1, pickedNp: 'OMJ-011', pickedQty: 1 }
+            ]
+          }
+        ]
+      });
+    }
+
+    // Cambio #54: Venta devuelta #2000016704663301 con desglose DEV (piezas) y Merma (fibra/resina)
+    if (!hasSaleNum('2000016704663301')) {
+      ops.sales.unshift({
+        id: nextSaleId++,
+        number: '2000016704663301',
+        channel: 'mercado_libre',
+        channelLabel: 'Mercado Libre',
+        ownerId,
+        owner,
+        full: false,
+        loadedAt: `${tToday.slice(5)} · 08:20`,
+        deliveryAt: `${tToday.slice(5)} · 14:00`,
+        deliveryRaw: `${tToday} 14:00`,
+        fulfilledAt: `${tToday.slice(5)} · 10:10`,
+        status: 'fulfilled',
+        printed: true,
+        pendingStock: false,
+        reportType: '',
+        reportNote: '',
+        reviewStatus: 'authorized',
+        exited: true,
+        exitedAt: `${tToday} 10:35`,
+        exitedWarehouse: 'AZ',
+        returned: true,
+        returnReason: 'Cliente devolvió paquete abierto (flakes intactos a DEV; fibra cortada y resina a merma)',
+        allocations: [
+          { np: 'CFF-001', entryNumber: 'ENT-000335', qty: 1, wh: 'AZ' },
+          { np: 'OCF-001', entryNumber: 'ENT-000336', qty: 1200, wh: 'AZ' },
+          { np: 'OM1', entryNumber: 'ENT-000337', qty: 120, wh: 'AZ' }
+        ],
+        returns: [
+          {
+            at: `${tToday} 13:20`,
+            reason: 'Cliente devolvió paquete abierto (flakes intactos a DEV; fibra cortada y resina a merma)',
+            lines: [
+              { np: 'CFF-001', qty: 1, unit: 'pza', entryNumber: 'ENT-000335', merma: false },
+              { np: 'OCF-001', qty: 1200, unit: 'cm²', entryNumber: 'ENT-000336', merma: true },
+              { np: 'OM1', qty: 120, unit: 'g', entryNumber: 'ENT-000337', merma: true }
+            ]
+          }
+        ],
+        items: [
+          {
+            pubCode: '1495947806',
+            idOmova: 'KFI10100-10104',
+            classification: 'KIT FIBRA + FLAKES',
+            title: 'Kit Fibra de Carbono 60×20 cm + Resina + Flakes Rojo (Devuelta)',
+            price: 799,
+            components: [
+              { np: 'CFF-001', qty: 1, scanned: 1, pickedNp: 'CFF-001', pickedQty: 1 },
+              { np: 'OCF-001', qty: 1200, scanned: 1200, pickedNp: 'OCF-001', pickedQty: 1200 },
+              { np: 'OM1', qty: 120, scanned: 120, pickedNp: 'OM1', pickedQty: 120 }
+            ]
+          }
+        ]
+      });
+    }
+
     // 8 recetas reales de Fibra y Resina (OCF) del documento de especificación
     ops.recipes = Array.isArray(ops.recipes) ? ops.recipes : [];
     let nextRecId = Math.max(100, ...ops.recipes.map((r) => Number(r.id) || 0)) + 1;
@@ -2188,6 +2493,70 @@
     });
     if (addedOcfRecipes || !Array.isArray(ops.hubImports) || !ops.hubImports.length) {
       ops.hubImports = buildHubImportsFromRecipes(ops.recipes, ops.parts);
+    }
+    // Cambio #48: importación demo #342 (OMJ-452.05 con punto + clave inexistente CCF-001)
+    if (!ops.hubImports.some((i) => i.id === 342)) {
+      const raw342 = [
+        {
+          ID_Omova: 'KFT-45205',
+          Entidad_Fiscal: owner,
+          '#_Publicación_ML': '1900452051',
+          Descripción: 'Kit Empaque Cárter CVT Nissan (usa clave válida con punto OMJ-452.05)',
+          Transmisión: 'JF011E',
+          Clasificación_Producto: 'KAT',
+          Marca_Auto: 'NISSAN',
+          Modelo_Auto: 'SENTRA',
+          Año_Inicio: '2013',
+          Año_Final: '2019',
+          Precio_lista: '650',
+          RECETA: 'OMJ-452.05, 1\nOMF-006, 1'
+        },
+        {
+          ID_Omova: 'KFO-CCF01',
+          Entidad_Fiscal: owner,
+          '#_Publicación_ML': '1900452052',
+          Descripción: 'Kit Fibra con clave inexistente CCF-001 (debe bloquear confirmación)',
+          Clasificación_Producto: 'KIT FIBRA + FLAKES',
+          Marca_Auto: '3K TWILL 2X2',
+          Modelo_Auto: 'ROJO',
+          Año_Inicio: '60',
+          Año_Final: '20',
+          Precio_lista: '799',
+          RECETA: 'OCF-001, 1200\nCCF-001, 1'
+        },
+        {
+          ID_Omova: 'KFT-0001',
+          Entidad_Fiscal: owner,
+          '#_Publicación_ML': '1842905512',
+          Descripción: 'Kit Afinación Transmisión CVT Nissan Sentra (fila válida)',
+          Transmisión: 'JF011E',
+          Clasificación_Producto: 'KAT',
+          Marca_Auto: 'NISSAN',
+          Modelo_Auto: 'SENTRA',
+          Año_Inicio: '2007',
+          Año_Final: '2016',
+          Precio_lista: '1490',
+          RECETA: 'OMF-006, 1\nOMJ-011, 1'
+        }
+      ];
+      const built342 = buildHubRowsFromRecipes(raw342, ops.parts);
+      ops.hubImports.unshift({
+        id: 342,
+        fileName: 'OMOVA_HUB_Recetario X (59).xlsx',
+        status: 'validated_with_errors',
+        uploadedBy: 'GOD',
+        createdAt: `${tToday} 10:15:00`,
+        finishedAt: '',
+        totalRows: built342.rows.length,
+        validRows: built342.rows.filter((x) => x.errorsCount === 0).length,
+        invalidRows: built342.rows.filter((x) => x.errorsCount > 0).length,
+        withWarningRows: built342.rows.filter((x) => x.warningsCount > 0).length,
+        errorsCount: built342.issues.filter((x) => x.severity === 'error').length,
+        warningsCount: built342.issues.filter((x) => x.severity === 'warning').length,
+        rows: built342.rows,
+        issues: built342.issues,
+        rawRecipes: raw342
+      });
     }
 
     // 2 ventas OCF en Panel de surtido para mostrar unidades (cm³, g, pza) e instrucción de corte
@@ -2667,8 +3036,11 @@
         }
       }
 
-      // Validación de códigos de receta (OCF: OCF-###, CFF-### y 6 códigos cortos sin guion)
-      const traditionalNp = /^[A-Z]+-[A-Z0-9]+(?:-[A-Z0-9]+)*(?:\.\d+)?$/i;
+      // Validación de códigos de receta (Cambio #48: aceptar claves con punto OMJ-###.## y bloquear inexistentes)
+      const reqOn = !!(state && state.requestedChangesEnabled);
+      const traditionalNp = reqOn
+        ? /^[A-Z]+-[A-Z0-9]+(?:-[A-Z0-9]+)*(?:\.\d{1,2})?$/i
+        : /^[A-Z]+-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i;
       const ocfFlakeWrongPrefix = /^CCF-\d+$/i;
       let fiberActualCm3 = 0;
       comps.forEach((c) => {
@@ -2691,7 +3063,7 @@
         if (ocfFlakeWrongPrefix.test(code)) {
           rowIssues.push({
             row: rowNum,
-            severity: 'warning',
+            severity: reqOn ? 'error' : 'warning',
             rule: 'OCF_FLAKE_PREFIX',
             field: 'CFF_Flakes (Cols. 75/76)',
             message: `El código "${code}" usa prefijo CCF-. El prefijo oficial confirmado para flakes es CFF-### (ej. ${code.replace(/^CCF-/i, 'CFF-')}).`,
@@ -2700,12 +3072,15 @@
         } else if (!traditionalNp.test(code)) {
           const isShortOcf = OCF_SHORT_CODES.includes(code);
           if (!(ocfEnabled && isShortOcf)) {
+            const hasDot = /\.\d{1,2}$/.test(code);
             rowIssues.push({
               row: rowNum,
               severity: 'error',
-              rule: 'RECIPE_PART_FORMAT',
-              field: 'RECETA',
-              message: isOcf && isShortOcf
+              rule: hasDot ? 'component-code-format' : 'RECIPE_PART_FORMAT',
+              field: hasDot ? (code.split('-')[0] || 'RECETA') : 'RECETA',
+              message: hasDot
+                ? `En línea se rechaza "${code}" por llevar punto decimal (error component-code-format). Activa Cambios solicitados (#48) para aceptar OMJ-###.## y OMJ-###.#.`
+                : isOcf && isShortOcf
                 ? `En línea se rechaza el código corto "${code}" por no tener guion; con el perfil OCF se habilitan OM1, CF1, RN1, CN1, OMUV2 y CFUV2.`
                 : `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001${isOcf ? ', OCF-###, CFF-### o OM1/CF1/RN1/CN1/OMUV2/CFUV2' : ''}).`,
               raw: code
@@ -2715,10 +3090,12 @@
         if (catalogSet.size && !catalogSet.has(code)) {
           rowIssues.push({
             row: rowNum,
-            severity: 'warning',
+            severity: reqOn ? 'error' : 'warning',
             rule: 'component-not-in-catalog',
             field: 'RECETA',
-            message: `${code} aún no está dado de alta en Números de parte.`,
+            message: reqOn
+              ? `${code} no existe en Números de parte (bloquea confirmación hasta darlo de alta o corregir la receta).`
+              : `${code} aún no está dado de alta en Números de parte.`,
             raw: code
           });
         }
@@ -2933,10 +3310,54 @@
       stockByPart[e.np] = (stockByPart[e.np] || 0) + totalEntry;
     });
 
-    const numerosDeParte = ops.parts.map((p) => ({
-      ...p,
-      existencia: stockByPart[p.np] || 0
-    }));
+    const reqOn = !!state.requestedChangesEnabled;
+    const fmtRhythm = (v) => {
+      if (v === '—' || v == null || v === '') return '—';
+      const n = Number(v);
+      if (!Number.isFinite(n)) return String(v);
+      return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+    };
+    const numerosDeParte = ops.parts.map((p) => {
+      const histMonths = Math.max(1, Number(p.historyMonths || 2));
+      const r1Raw = p.r1 != null ? String(p.r1) : '0';
+      const r3Raw = p.r3 != null ? String(p.r3) : '0';
+      const r6Raw = p.r6 != null ? String(p.r6) : '0';
+      const r12Raw = p.r12 != null ? String(p.r12) : '0';
+      const total3 = num(r3Raw) * 3;
+      const total6 = num(r6Raw) * 6;
+      const total12 = num(r12Raw) * 12;
+      const r3Eff = reqOn ? fmtRhythm(total3 / Math.min(3, histMonths)) : r3Raw;
+      const r6Eff = reqOn ? (histMonths < 6 ? '—' : fmtRhythm(total6 / Math.min(6, histMonths))) : r6Raw;
+      const r12Eff = reqOn ? (histMonths < 12 ? '—' : fmtRhythm(total12 / Math.min(12, histMonths))) : r12Raw;
+      return {
+        ...p,
+        cat: reqOn ? normalizeCategory(p.cat) : p.cat,
+        existencia: stockByPart[p.np] || 0,
+        historyMonths: histMonths,
+        r1Eff: r1Raw,
+        r3Eff,
+        r6Eff,
+        r12Eff
+      };
+    });
+
+    // Cambio #50 y #52: recalcular estado efectivo de OC (no CONSUMIDA si tiene releases abiertos) y detectar códigos duplicados
+    const ocCounts = {};
+    (ops.orders || []).forEach((o) => {
+      const code = String(o.oc || '').trim().toUpperCase();
+      if (code) ocCounts[code] = (ocCounts[code] || 0) + 1;
+    });
+    const ordenes = (ops.orders || []).map((o) => {
+      const openRel = hasOpenOrderReleases(o.oc);
+      const effectiveStatus = reqOn && o.status === 'CONSUMIDA' && openRel ? 'PARCIAL' : o.status;
+      const code = String(o.oc || '').trim().toUpperCase();
+      return {
+        ...o,
+        status: effectiveStatus,
+        hasOpenReleases: openRel,
+        isDuplicateCode: (ocCounts[code] || 0) > 1
+      };
+    });
 
     // 2. Componentes planos y errores planos para los recursos Nova
     const componentes = [];
@@ -2984,7 +3405,7 @@
       numerosDeParte,
       existencias: Object.values(stockMap),
       surtidasSinSalida,
-      ordenes: ops.orders,
+      ordenes,
       releases: ops.releases,
       entries: ops.entries,
       transfers: ops.transfers,
@@ -4336,17 +4757,45 @@
     // 1. Listados base
     addListing(tab, payload) {
       const ops = state.ops;
+      const reqOn = !!state.requestedChangesEnabled;
       if (tab === 'Entidades fiscales') {
-        ops.fiscalEntities.push({ id: Date.now(), rfc: payload.col1.toUpperCase(), name: payload.col2, relationship: payload.col3 || 'own', active: true });
+        ops.fiscalEntities.push({ id: Date.now(), rfc: String(payload.col1 || '').trim().toUpperCase(), name: String(payload.col2 || '').trim(), relationship: payload.col3 || 'own', active: true });
       } else if (tab === 'Proveedores') {
-        ops.suppliers.push({ id: Date.now(), taxId: payload.col1.toUpperCase(), name: payload.col2, origin: payload.col3 || 'Nacional', terms: payload.col4 || 'Contado', active: true });
+        const taxId = String(payload.col1 || '').replace(/\s+/g, '').toUpperCase();
+        const origin = payload.col3 || 'Nacional';
+        if (reqOn) {
+          if (origin === 'Nacional' && !/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(taxId)) {
+            return { ok: false, error: 'Formato de RFC nacional inválido (se esperan 12 o 13 caracteres válidos, ej. MOVO9710209P9).' };
+          }
+          if (origin === 'Internacional' && !/^[A-Z0-9-]{5,25}$/.test(taxId)) {
+            return { ok: false, error: 'ID fiscal internacional inválido (usa 5 a 25 caracteres alfanuméricos sin espacios).' };
+          }
+          const dupSup = ops.suppliers.find((s) => String(s.taxId || '').replace(/\s+/g, '').toUpperCase() === taxId);
+          if (dupSup) {
+            return { ok: false, error: `Ya existe un proveedor registrado con el ID fiscal ${taxId} (${dupSup.name}).` };
+          }
+        }
+        ops.suppliers.push({ id: Date.now(), taxId, name: String(payload.col2 || '').trim(), origin, terms: String(payload.col4 || '').trim() || 'Contado', active: true });
       } else if (tab === 'Almacenes') {
-        ops.warehouses.push({ id: Date.now(), code: payload.col1.toUpperCase(), name: payload.col2, active: true });
+        ops.warehouses.push({ id: Date.now(), code: String(payload.col1 || '').trim().toUpperCase(), name: String(payload.col2 || '').trim(), active: true });
       } else if (tab === 'Números de importación') {
-        ops.importNumbers.push({ id: Date.now(), number: payload.col1.toUpperCase(), pedimento: payload.col2, description: payload.col3, active: true });
+        const impNum = String(payload.col1 || '').trim().toUpperCase();
+        let ped = String(payload.col2 || '');
+        if (reqOn) {
+          const pedCheck = validatePedimento(ped, { allowFolio: false });
+          if (!pedCheck.ok) return pedCheck;
+          ped = pedCheck.value;
+          const pedKey = ped.replace(/\s+/g, '');
+          const dupImp = ops.importNumbers.find((i) => String(i.pedimento || '').replace(/\s+/g, '') === pedKey && pedKey.length > 0);
+          if (dupImp) {
+            return { ok: false, error: `Pedimento duplicado: ${ped} ya está registrado en la importación ${dupImp.number}.` };
+          }
+        }
+        ops.importNumbers.push({ id: Date.now(), number: impNum, pedimento: ped, description: String(payload.col3 || '').trim(), active: true });
       }
       saveOps();
       notify();
+      return { ok: true };
     },
     toggleListing(tab, id) {
       const list = tab === 'Entidades fiscales' ? state.ops.fiscalEntities : tab === 'Proveedores' ? state.ops.suppliers : tab === 'Almacenes' ? state.ops.warehouses : state.ops.importNumbers;
@@ -4358,10 +4807,38 @@
     updateListing(tab, id, payload) {
       const list = tab === 'Entidades fiscales' ? state.ops.fiscalEntities : tab === 'Proveedores' ? state.ops.suppliers : tab === 'Almacenes' ? state.ops.warehouses : state.ops.importNumbers;
       const item = list.find((x) => x.id === id);
-      if (!item) return;
-      Object.assign(item, payload);
+      if (!item) return { ok: false, error: 'Registro no encontrado.' };
+      const reqOn = !!state.requestedChangesEnabled;
+      const patch = { ...payload };
+      if (tab === 'Proveedores' && reqOn) {
+        const taxId = String(patch.taxId != null ? patch.taxId : item.taxId).replace(/\s+/g, '').toUpperCase();
+        const origin = patch.origin || item.origin || 'Nacional';
+        if (origin === 'Nacional' && !/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(taxId)) {
+          return { ok: false, error: 'Formato de RFC nacional inválido (12 o 13 caracteres válidos).' };
+        }
+        if (origin === 'Internacional' && !/^[A-Z0-9-]{5,25}$/.test(taxId)) {
+          return { ok: false, error: 'ID fiscal internacional inválido (5 a 25 caracteres alfanuméricos).' };
+        }
+        const dupSup = list.find((s) => s.id !== id && String(s.taxId || '').replace(/\s+/g, '').toUpperCase() === taxId);
+        if (dupSup) {
+          return { ok: false, error: `Ya existe otro proveedor con el ID fiscal ${taxId} (${dupSup.name}).` };
+        }
+        patch.taxId = taxId;
+      }
+      if (tab === 'Números de importación' && reqOn && patch.pedimento !== undefined) {
+        const pedCheck = validatePedimento(patch.pedimento, { allowFolio: false });
+        if (!pedCheck.ok) return pedCheck;
+        patch.pedimento = pedCheck.value;
+        const pedKey = patch.pedimento.replace(/\s+/g, '');
+        const dupImp = list.find((i) => i.id !== id && String(i.pedimento || '').replace(/\s+/g, '') === pedKey && pedKey.length > 0);
+        if (dupImp) {
+          return { ok: false, error: `Pedimento duplicado: ${patch.pedimento} ya está registrado en la importación ${dupImp.number}.` };
+        }
+      }
+      Object.assign(item, patch);
       saveOps();
       notify();
+      return { ok: true };
     },
     deleteListing(tab, id) {
       const key = tab === 'Entidades fiscales' ? 'fiscalEntities' : tab === 'Proveedores' ? 'suppliers' : tab === 'Almacenes' ? 'warehouses' : 'importNumbers';
@@ -4372,13 +4849,23 @@
 
     // 2. Números de parte
     savePart(partData, isEdit) {
-      const idx = state.ops.parts.findIndex((p) => p.np === partData.np);
+      const reqOn = !!state.requestedChangesEnabled;
+      const normalized = { ...partData };
+      if (reqOn && normalized.cat) {
+        normalized.cat = normalizeCategory(normalized.cat);
+      }
+      if (normalized.purchase_unit !== undefined) {
+        const pu = String(normalized.purchase_unit || '').trim().toUpperCase();
+        normalized.purchase_unit = pu === 'M2' || pu === 'KILOS' ? pu : null;
+        normalized.purchase_factor = pu === 'M2' ? 10000 : pu === 'KILOS' ? 1000 : 1;
+      }
+      const idx = state.ops.parts.findIndex((p) => p.np === normalized.np);
       if (isEdit && idx >= 0) {
-        state.ops.parts[idx] = { ...state.ops.parts[idx], ...partData };
+        state.ops.parts[idx] = { ...state.ops.parts[idx], ...normalized };
       } else if (idx >= 0) {
-        return { ok: false, error: `Ya existe el número de parte ${partData.np}.` };
+        return { ok: false, error: `Ya existe el número de parte ${normalized.np}.` };
       } else {
-        state.ops.parts.unshift({ r1: '0', r3: '0', r6: '0', r12: '0', ...partData });
+        state.ops.parts.unshift({ r1: '0', r3: '0', r6: '0', r12: '0', historyMonths: 1, ...normalized });
       }
       saveOps();
       notify();
@@ -4409,17 +4896,55 @@
     },
 
     // 3. Órdenes y releases
-    createOrder({ withOc, withOp, supplier, owner, notes, lines }) {
+    createOrder({ withOc, withOp, customCode, supplier, owner, notes, lines, confirmAtipicalCost }) {
+      const reqOn = !!state.requestedChangesEnabled;
       if (!withOc && !withOp) return { ok: false, error: 'Marca al menos OC u OP.' };
       if (!lines || !lines.length) return { ok: false, error: 'Agrega al menos una partida.' };
       let oc = '';
       let op = '';
-      if (withOc) { state.ops.seq.oc += 1; oc = `OC-${pad(state.ops.seq.oc, 6)}`; }
-      if (withOp) { state.ops.seq.op += 1; op = `OP-${pad(state.ops.seq.op, 6)}`; }
+      const cleanCustom = String(customCode || '').trim().toUpperCase();
+      if (cleanCustom) {
+        if (reqOn && state.ops.orders.some((o) => String(o.oc || '').trim().toUpperCase() === cleanCustom)) {
+          return { ok: false, error: `Ya existe una orden con el código ${cleanCustom}. Usa un folio único.` };
+        }
+        oc = cleanCustom;
+      } else {
+        if (withOc) { state.ops.seq.oc += 1; oc = `OC-${pad(state.ops.seq.oc, 6)}`; }
+        if (withOp) { state.ops.seq.op += 1; op = `OP-${pad(state.ops.seq.op, 6)}`; }
+      }
+      const primaryCode = oc || op;
+      if (reqOn && !primaryCode) {
+        return { ok: false, error: 'La orden debe contar con un folio (OC u OP) válido.' };
+      }
+      if (reqOn && state.ops.orders.some((o) => String(o.oc || '').trim().toUpperCase() === primaryCode)) {
+        return { ok: false, error: `El folio ${primaryCode} ya existe en Órdenes y releases.` };
+      }
+      for (const l of lines) {
+        const q = Number(l.authorized);
+        const cfg = getPurchaseConfig(l.np, state.ops.parts);
+        const hasPu = reqOn && !!cfg.purchase_unit && cfg.purchase_factor > 1;
+        if (!Number.isFinite(q) || q <= 0) {
+          return { ok: false, error: `Cantidad inválida en la partida ${l.np}.` };
+        }
+        if (reqOn && !hasPu && !Number.isInteger(q)) {
+          return { ok: false, error: `${l.np} se compra en piezas enteras; no admite decimales.` };
+        }
+        if (reqOn && !confirmAtipicalCost) {
+          const hist = getHistoricalUnitCost(l.np);
+          const cost = num(l.costMxn);
+          if (hist && hist.costMxn > 0 && cost > 0 && (cost >= hist.costMxn * 1.5 || cost <= hist.costMxn * 0.5)) {
+            return {
+              ok: false,
+              needsCostConfirm: true,
+              error: `Alerta de costo en ${l.np}: $${cost.toFixed(2)} varía más de 50 % frente al histórico ($${hist.costMxn.toFixed(2)} de ${hist.source}). Marca "Confirmo costo atípico" para guardar.`
+            };
+          }
+        }
+      }
       const supObj = state.ops.suppliers.find((s) => s.name === supplier);
       state.ops.orders.unshift({
         id: Date.now(),
-        oc: oc || op,
+        oc: primaryCode,
         op: oc ? op : '',
         supplier: supplier || 'Sin proveedor previsto',
         supplierOrigin: supObj ? supObj.origin : 'Nacional',
@@ -4427,13 +4952,17 @@
         status: 'ABIERTA',
         notes: notes || '',
         closedReason: '',
-        lines: lines.map((l) => ({
-          np: l.np,
-          authorized: num(l.authorized),
-          costMxn: num(l.costMxn),
-          ordered: 0,
-          closedShort: 0
-        }))
+        lines: lines.map((l) => {
+          const cfg = getPurchaseConfig(l.np, state.ops.parts);
+          const hasPu = reqOn && !!cfg.purchase_unit && cfg.purchase_factor > 1;
+          return {
+            np: l.np,
+            authorized: hasPu ? +Number(l.authorized).toFixed(3) : Math.round(num(l.authorized)),
+            costMxn: num(l.costMxn),
+            ordered: 0,
+            closedShort: 0
+          };
+        })
       });
       saveOps();
       notify();
@@ -4465,14 +4994,28 @@
     createRelease(orderId, { supplier, importNumber, confirmedAt, lineQtys }) {
       const o = state.ops.orders.find((x) => x.id === orderId);
       if (!o) return { ok: false, error: 'Orden no encontrada.' };
+      const reqOn = !!state.requestedChangesEnabled;
       const supObj = state.ops.suppliers.find((s) => s.name === supplier);
       const impObj = state.ops.importNumbers.find((i) => i.number === importNumber);
+      // Cambio #50: impedir desde servidor que los releases superen las piezas autorizadas de la OC (salvo + Ampliar)
+      if (reqOn) {
+        for (const lq of (lineQtys || [])) {
+          const line = o.lines.find((x) => x.np === lq.np);
+          const qty = num(lq.qty);
+          if (line && qty > 0) {
+            const rem = Math.max(0, +(num(line.authorized) - num(line.ordered) - num(line.closedShort)).toFixed(3));
+            if (qty > rem + 1e-6) {
+              return { ok: false, error: `${line.np}: la cantidad (${qty}) supera las piezas autorizadas disponibles (${rem}). Usa ＋ Ampliar para autorizar más piezas.` };
+            }
+          }
+        }
+      }
       const relLines = [];
       lineQtys.forEach((lq) => {
         const line = o.lines.find((x) => x.np === lq.np);
         const qty = num(lq.qty);
         if (line && qty > 0) {
-          line.ordered += qty;
+          line.ordered = +(num(line.ordered) + qty).toFixed(3);
           relLines.push({ np: line.np, ordered: qty, ingressed: 0, costMxn: line.costMxn });
         }
       });
@@ -4497,8 +5040,7 @@
         lines: relLines
       });
 
-      const allOrdered = o.lines.every((l) => l.ordered + l.closedShort >= l.authorized);
-      o.status = allOrdered ? 'CONSUMIDA' : 'PARCIAL';
+      recomputeOrderStatus(o);
       saveOps();
       notify();
       return { ok: true };
@@ -4740,19 +5282,57 @@
     // 4. Recepción de material e Ingresos
     receiveRelease(releaseId, { warehouse, arrivedAt, pedimento, invoiceFolio, closeWithShortage }) {
       const r = state.ops.releases.find((x) => x.id === releaseId);
-      if (!r) return;
+      if (!r) return { ok: false, error: 'Release no encontrado.' };
+      const reqOn = !!state.requestedChangesEnabled;
+      let cleanPed = pedimento;
+      if (reqOn && pedimento !== undefined && pedimento !== null && String(pedimento).trim() !== '') {
+        const pedCheck = validatePedimento(pedimento, { allowFolio: false });
+        if (!pedCheck.ok) return pedCheck;
+        cleanPed = pedCheck.value;
+      }
       r.warehouse = warehouse || 'AZ';
       r.arrivedAt = arrivedAt || todayIso();
-      if (pedimento) r.pedimento = pedimento;
-      if (invoiceFolio) r.invoiceFolio = invoiceFolio;
+      if (cleanPed) r.pedimento = cleanPed;
+      if (invoiceFolio) r.invoiceFolio = sanitizePedimento(invoiceFolio);
       r.closedWithShortage = !!closeWithShortage;
       r.stage = 'to_ingress';
       saveOps();
       notify();
+      return { ok: true };
     },
     ingressRelease(releaseId, items, closeWithShortage) {
       const r = state.ops.releases.find((x) => x.id === releaseId);
-      if (!r) return;
+      if (!r) return { ok: false, error: 'Release no encontrado.' };
+      const reqOn = !!state.requestedChangesEnabled;
+      // Cambio #50: validar min=1 (o >0 en m²/kg), max=pendiente del release, y menor solo si Cerrar con faltante
+      if (reqOn) {
+        const totalsByNp = {};
+        for (const it of (items || [])) {
+          const qVal = Number(it.qty);
+          const cfg = getPurchaseConfig(it.np, state.ops.parts);
+          const hasPu = !!cfg.purchase_unit && cfg.purchase_factor > 1;
+          if (!Number.isFinite(qVal) || qVal <= 0) {
+            return { ok: false, error: `${it.np}: la cantidad a ingresar debe ser mayor a 0 (mínimo ${hasPu ? '0.001' : '1'}).` };
+          }
+          if (!hasPu && !Number.isInteger(qVal)) {
+            return { ok: false, error: `${it.np}: la cantidad a ingresar debe ser un número entero.` };
+          }
+          totalsByNp[it.np] = +((totalsByNp[it.np] || 0) + qVal).toFixed(3);
+        }
+        for (const line of (r.lines || [])) {
+          const pendingLine = Math.max(0, +(num(line.ordered) - num(line.ingressed)).toFixed(3));
+          const entering = totalsByNp[line.np] || 0;
+          if (entering <= 0) {
+            return { ok: false, error: `${line.np}: indica una cantidad mayor a 0 para ingresar.` };
+          }
+          if (entering > pendingLine + 1e-6) {
+            return { ok: false, error: `${line.np}: no puedes ingresar ${entering} porque el saldo pendiente del release es ${pendingLine}.` };
+          }
+          if (entering < pendingLine - 1e-6 && !closeWithShortage) {
+            return { ok: false, error: `${line.np}: estás ingresando ${entering} de ${pendingLine} pendientes. Para ingresar menos marca "Cerrar con faltante".` };
+          }
+        }
+      }
       if (closeWithShortage) r.closedWithShortage = true;
       items.forEach((it) => {
         const qInput = Number(it.qty);
@@ -4809,13 +5389,33 @@
         });
       });
       r.stage = 'complete';
+      const parentOrder = state.ops.orders.find((o) => o.oc === r.oc);
+      if (parentOrder) recomputeOrderStatus(parentOrder);
       saveOps();
       notify();
+      return { ok: true };
     },
     historicIngress({ owner, supplier, np, qty, qtyReceived, qtyAvailable, warehouse, condition, costMxn, pedimento, date }) {
-      const qRec = Math.max(1, num(qtyReceived != null && qtyReceived !== '' ? qtyReceived : qty));
-      const qAvailRaw = qtyAvailable != null && qtyAvailable !== '' ? num(qtyAvailable) : qRec;
-      const qAvail = Math.max(0, Math.min(qRec, qAvailRaw));
+      const reqOn = !!state.requestedChangesEnabled;
+      const cfg = getPurchaseConfig(np, state.ops.parts);
+      const applyConv = reqOn && !!cfg.purchase_unit && cfg.purchase_factor > 1;
+      const rawRec = Number(qtyReceived != null && qtyReceived !== '' ? qtyReceived : qty);
+      const rawAvail = qtyAvailable != null && qtyAvailable !== '' ? Number(qtyAvailable) : rawRec;
+      if (!Number.isFinite(rawRec) || rawRec <= 0) {
+        return { ok: false, error: 'La cantidad recibida debe ser mayor a 0.' };
+      }
+      if (!Number.isFinite(rawAvail) || rawAvail < 0 || rawAvail > rawRec + 1e-6) {
+        return { ok: false, error: 'Las cantidades disponibles no pueden superar lo recibido.' };
+      }
+      let cleanPed = sanitizePedimento(pedimento);
+      if (reqOn && cleanPed) {
+        const pedCheck = validatePedimento(cleanPed, { allowFolio: true });
+        if (!pedCheck.ok) return pedCheck;
+        cleanPed = pedCheck.value;
+      }
+      const qRec = applyConv ? toStockQty(rawRec, np, state.ops.parts) : Math.max(1, Math.round(rawRec));
+      const qAvail = applyConv ? Math.min(qRec, toStockQty(rawAvail, np, state.ops.parts)) : Math.max(0, Math.min(qRec, Math.round(rawAvail)));
+      const costUnitStock = applyConv ? toStockUnitCost(num(costMxn), np, state.ops.parts) : num(costMxn);
       const wh = warehouse || 'AZ';
       state.ops.seq.rel += 1;
       const relNum = `REL-H${pad(state.ops.seq.rel, 5)}`;
@@ -4827,14 +5427,14 @@
         supplier: supplier || 'Histórico',
         supplierOrigin: 'Nacional',
         importNumber: '',
-        pedimento: pedimento || 'HISTÓRICO',
-        invoiceFolio: pedimento || 'HISTÓRICO',
+        pedimento: cleanPed || 'HISTÓRICO',
+        invoiceFolio: cleanPed || 'HISTÓRICO',
         confirmedAt: date || todayIso(),
         arrivedAt: date || todayIso(),
         warehouse: wh,
         stage: 'complete',
         closedWithShortage: false,
-        lines: [{ np, ordered: qRec, ingressed: qRec, costMxn: num(costMxn) }]
+        lines: [{ np, ordered: applyConv ? +rawRec.toFixed(3) : qRec, ingressed: applyConv ? +rawRec.toFixed(3) : qRec, costMxn: num(costMxn) }]
       });
       state.ops.seq.ent += 1;
       const entryNumber = `ENT-${pad(state.ops.seq.ent, 6)}`;
@@ -4848,12 +5448,15 @@
         oc: 'CARGA-HIST',
         releaseNumber: relNum,
         supplier: supplier || 'Histórico',
-        pedimento: pedimento || 'HISTÓRICO',
+        pedimento: cleanPed || 'HISTÓRICO',
         receivedAt: date || todayIso(),
         condition: condition || 'Nuevo',
-        costMxn: num(costMxn),
-        costUsd: +(num(costMxn) / 20).toFixed(2),
+        costMxn: costUnitStock,
+        costUsd: +(costUnitStock / 20).toFixed(6),
         qtyInitial: qRec,
+        purchaseQty: applyConv ? +rawRec.toFixed(3) : null,
+        purchaseUnit: applyConv ? cfg.purchase_unit : null,
+        purchaseFactor: applyConv ? cfg.purchase_factor : 1,
         stock
       });
       addMovement({
@@ -4868,19 +5471,21 @@
         origin: relNum,
         condition: condition || 'Nuevo',
         supplier: supplier || 'Histórico',
-        reason: qAvail < qRec ? `Carga histórica (${qRec} recibidas, ${qAvail} disponibles)` : 'Carga histórica directa'
+        reason: applyConv
+          ? `Carga histórica (${formatNumberSmart(rawRec)} ${cfg.purchase_unit_short} × ${cfg.purchase_factor.toLocaleString('es-MX')} = ${formatNumberSmart(qRec)} ${cfg.stock_unit_short}; disp. ${formatNumberSmart(qAvail)} ${cfg.stock_unit_short})`
+          : (qAvail < qRec ? `Carga histórica (${qRec} recibidas, ${qAvail} disponibles)` : 'Carga histórica directa')
       });
       saveOps();
       notify();
+      return { ok: true };
     },
     updateEntry(entryId, { condition, costUsd, pedimento }) {
       const e = state.ops.entries.find((x) => x.id === entryId);
       if (!e) return { ok: false, error: 'Entrada no encontrada.' };
       if (pedimento !== undefined) {
-        const cleanPed = String(pedimento || '').trim();
-        if (/^\s*\d+(?:[.,]\d+)?e[+-]?\d+\s*$/i.test(cleanPed)) {
-          return { ok: false, error: 'El pedimento está en notación científica (E+). Captura los 15 dígitos completos como texto.' };
-        }
+        const pedCheck = validatePedimento(pedimento, { allowFolio: false });
+        if (!pedCheck.ok) return pedCheck;
+        const cleanPed = pedCheck.value;
         const prevPed = String(e.pedimento || '').trim();
         if (cleanPed !== prevPed) {
           const by = (global.HubRoles && typeof global.HubRoles.activeUserName === 'function')
@@ -4946,9 +5551,13 @@
       notify();
     },
     deleteMovement(movId) {
+      if (state.requestedChangesEnabled) {
+        return { ok: false, error: 'El borrado de movimientos del Kardex está bloqueado para todos los perfiles (D16 / Cambio #46).' };
+      }
       state.ops.movements = state.ops.movements.filter((m) => m.id !== movId);
       saveOps();
       notify();
+      return { ok: true };
     },
     removeReception(releaseId) {
       const r = state.ops.releases.find((x) => x.id === releaseId);
@@ -4980,9 +5589,15 @@
 
     // 5. Traslados
     createTransfer({ np, from, to, qty, owner, reason }) {
-      const q = num(qty);
+      const reqOn = !!state.requestedChangesEnabled;
+      const qRaw = Number(qty);
       if (from === to) return { ok: false, error: 'El almacén origen y destino no pueden ser iguales.' };
-      if (q <= 0) return { ok: false, error: 'Cantidad inválida.' };
+      if (!Number.isFinite(qRaw) || qRaw <= 0) return { ok: false, error: 'Cantidad inválida.' };
+      if (reqOn && !Number.isInteger(qRaw)) return { ok: false, error: 'La cantidad del traslado debe ser un número entero.' };
+      if (reqOn && !String(owner || '').trim()) {
+        return { ok: false, error: 'Selecciona el Propietario (entidad fiscal) para evitar traslados entre entidades distintas.' };
+      }
+      const q = Math.round(qRaw);
       const res = consumeFifo(np, owner, from, q);
       if (!res.ok) {
         // Revertir si faltó stock
@@ -4990,7 +5605,7 @@
           const e = state.ops.entries.find((x) => x.id === a.entryId);
           if (e) e.stock[from] += a.qty;
         });
-        return { ok: false, error: `Existencia insuficiente en ${from} para ${np}.` };
+        return { ok: false, error: `Existencia insuficiente en ${from} para ${np}${owner ? ` (${owner})` : ''}.` };
       }
       res.allocations.forEach((a) => {
         const e = state.ops.entries.find((x) => x.id === a.entryId);
@@ -5068,6 +5683,9 @@
       return { ok: true };
     },
     deleteTransfer(transferId) {
+      if (state.requestedChangesEnabled) {
+        return { ok: false, error: 'El borrado temporal de traslados está retirado (D16 / Cambio #46). Usa Cancelar si el traslado sigue activo.' };
+      }
       const tr = state.ops.transfers.find((t) => t.id === transferId);
       if (!tr) return;
       if (!tr.cancelled) {
@@ -5083,6 +5701,7 @@
       state.ops.transfers = state.ops.transfers.filter((t) => t.id !== transferId);
       saveOps();
       notify();
+      return { ok: true };
     },
 
     // 6. Omova Hub imports
@@ -5114,6 +5733,9 @@
     confirmHubImport(importId) {
       const imp = state.ops.hubImports.find((i) => i.id === importId);
       if (!imp || imp.status === 'confirmed') return false;
+      if (state.requestedChangesEnabled && (imp.invalidRows > 0 || imp.errorsCount > 0)) {
+        return { ok: false, error: `No se puede confirmar la importación #${imp.id} mientras existan ${imp.invalidRows} fila(s) con error.` };
+      }
       imp.status = 'confirmed';
       imp.finishedAt = nowIsoFull();
       if (imp.rawRecipes && imp.rawRecipes.length) {
@@ -5234,17 +5856,26 @@
     },
     updateSaleItemRecipe(saleId, itemIdx, newComponents) {
       const s = state.ops.sales.find((x) => x.id === saleId);
-      if (!s || !s.items[itemIdx]) return;
+      if (!s || !s.items[itemIdx]) return { ok: false, error: 'Venta no encontrada.' };
+      if (state.requestedChangesEnabled) {
+        for (const c of (newComponents || [])) {
+          const q = Number(c.qty);
+          if (!Number.isInteger(q) || q < 1) {
+            return { ok: false, error: `Cantidad inválida (${c.qty}) en ${c.np || 'componente'}: la receta solo acepta números enteros mayores o iguales a 1.` };
+          }
+        }
+      }
       const item = s.items[itemIdx];
       if (!item.originalComponents) {
         item.originalComponents = item.components.map((c) => ({ np: c.np, qty: c.qty, scanned: 0 }));
       }
       item.components = newComponents
         .filter((c) => c.np && num(c.qty) > 0)
-        .map((c) => ({ np: String(c.np).trim(), qty: num(c.qty), scanned: 0 }));
+        .map((c) => ({ np: String(c.np).trim(), qty: Math.round(num(c.qty)), scanned: 0 }));
       item.recipeModified = true;
       saveOps();
       notify();
+      return { ok: true };
     },
     resetSaleItemRecipe(saleId, itemIdx) {
       const s = state.ops.sales.find((x) => x.id === saleId);
@@ -5320,6 +5951,9 @@
     deleteSale(id) {
       const s = state.ops.sales.find((x) => x.id === id);
       if (s && s.exited) {
+        if (state.requestedChangesEnabled) {
+          return { ok: false, error: 'No se pueden eliminar ventas que ya tienen salida de almacén (D16 / Cambio #46).' };
+        }
         const wh = s.exitedWarehouse || (s.full ? 'FULL' : 'AZ');
         const returnedLines = (s.returns || []).flatMap((r) => r.lines);
         returnedLines.forEach((l) => {
@@ -5343,6 +5977,7 @@
       state.ops.sales = state.ops.sales.filter((x) => x.id !== id);
       saveOps();
       notify();
+      return { ok: true };
     },
     deleteSales(ids) {
       (ids || []).forEach((id) => actions.deleteSale(id));
@@ -5845,6 +6480,11 @@
     pick,
     num,
     parseRecipeComponents,
+    sanitizePedimento,
+    validatePedimento,
+    normalizeCategory,
+    OFFICIAL_CATEGORIES,
+    getHistoricalUnitCost,
     ocf: OCF_SPEC
   };
 })(window);

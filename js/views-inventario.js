@@ -199,9 +199,15 @@
         : '<tr><td colspan="5" class="empty">Aún no hay registros.</td></tr>';
     } else if (tab === 'Proveedores') {
       const list = d.suppliers || [];
+      const reqOn = !!db.requestedChangesEnabled;
+      const taxCounts = {};
+      list.forEach((s) => {
+        const k = String(s.taxId || '').replace(/\s+/g, '').toUpperCase();
+        if (k) taxCounts[k] = (taxCounts[k] || 0) + 1;
+      });
       formHtml = `
         <form data-hub-permission="${listingPermission}" class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
-          <input name="col1" placeholder="ID fiscal" required>
+          <input name="col1" placeholder="${reqOn ? 'RFC (12-13 chars) o ID fiscal único' : 'ID fiscal'}" required>
           <input name="col2" placeholder="Proveedor" required>
           <select name="col3">
             <option value="Nacional">Nacional</option>
@@ -215,8 +221,10 @@
       rowsHtml = list.length
         ? list
             .map((it) => {
+              const k = String(it.taxId || '').replace(/\s+/g, '').toUpperCase();
+              const isDup = reqOn && taxCounts[k] > 1;
               return `<tr>
-                <td><strong>${esc(it.taxId)}</strong></td>
+                <td><strong>${esc(it.taxId)}</strong>${isDup ? ' <span class="pedimento-sci-badge" title="RFC / ID fiscal duplicado en proveedores">⚠ RFC duplicado</span>' : ''}</td>
                 <td><span>${esc(it.name)}</span></td>
                 <td><span>${esc(it.origin)}</span></td>
                 <td><span>${esc(it.terms || '—')}</span></td>
@@ -258,10 +266,16 @@
         : '<tr><td colspan="4" class="empty">Aún no hay registros.</td></tr>';
     } else {
       const list = d.importNumbers || [];
+      const reqOn = !!db.requestedChangesEnabled;
+      const pedCounts = {};
+      list.forEach((it) => {
+        const pk = String(it.pedimento || '').replace(/\s+/g, '');
+        if (pk) pedCounts[pk] = (pedCounts[pk] || 0) + 1;
+      });
       formHtml = `
         <form data-hub-permission="${listingPermission}" class="supplier-form" onsubmit="event.preventDefault(); HubViewsInv.submitListing(this);">
           <input name="col1" placeholder="Número de importación" required>
-          <input name="col2" placeholder="Pedimento" required>
+          <input name="col2" placeholder="${reqOn ? 'Pedimento (solo dígitos, sin E+ ni duplicados)' : 'Pedimento'}" required>
           <input name="col3" placeholder="Descripción">
           <button type="submit" class="upload">${invState.editingListingId ? 'Guardar cambios' : 'Agregar'}</button>
           ${invState.editingListingId ? '<button type="button" onclick="HubViewsInv.cancelEditListing()">Cancelar</button>' : ''}
@@ -270,9 +284,12 @@
       rowsHtml = list.length
         ? list
             .map((it) => {
+              const pk = String(it.pedimento || '').replace(/\s+/g, '');
+              const isDupPed = reqOn && pk && pedCounts[pk] > 1;
+              const hasDoubleSpace = reqOn && /\s{2,}/.test(String(it.pedimento || ''));
               return `<tr>
                 <td><strong>${esc(it.number)}</strong></td>
-                <td><span>${renderPedimentoValue(it.pedimento, true)}</span></td>
+                <td><span>${renderPedimentoValue(it.pedimento, true)}${isDupPed ? ' <span class="pedimento-sci-badge" title="Este pedimento aparece repetido en otra importación">⚠ Pedimento duplicado</span>' : ''}${hasDoubleSpace ? ' <small style="color:#b45309;font-weight:600;">(espacios dobles)</small>' : ''}</span></td>
                 <td><span>${esc(it.description || '—')}</span></td>
                 <td><span class="entity-status ${it.active ? '' : 'inactive'}">${it.active ? 'ACTIVO' : 'INACTIVO'}</span></td>
                 <td class="entity-actions">
@@ -404,24 +421,29 @@
                 ${pageRows.length
                   ? pageRows
                       .map((p) => {
+                        const reqOn = !!db.requestedChangesEnabled;
                         const unitRaw = ocf ? ocf.getStockUnit(p.np) : String(p.unidad || p.unit || 'PZA').trim().toUpperCase();
                         const unitTxt = ocf ? ocf.unitShort(unitRaw) : unitRaw.toLowerCase();
-                        const isOcfP = !!(p.ocfCatalog || (ocf && ocf.PARTS_MAP[String(p.np || '').toUpperCase()]));
-                        const pCfg = ocf && db.requestedChangesEnabled ? ocf.getPurchaseConfig(p.np) : null;
+                        const legacyUnit = unitRaw === 'CM2' ? 'M LINEAL' : unitRaw === 'GR' ? 'KILOS' : unitRaw;
+                        const shownUnitCol = reqOn ? unitRaw : legacyUnit;
+                        const pCfg = ocf && reqOn ? ocf.getPurchaseConfig(p.np) : null;
                         const purchaseBadge = pCfg && pCfg.purchase_unit
                           ? `<div style="margin-top:3px;font-size:11px;color:#0369a1;font-weight:600;">Compra: ${esc(pCfg.purchase_unit)} × ${pCfg.purchase_factor.toLocaleString('es-MX')} → ${esc(pCfg.stock_unit_short)}</div>`
                           : '';
+                        const histTitle = reqOn
+                          ? `Historial real: ${p.historyMonths || 2} mes(es). 3M divide entre meses reales; 6M y 12M muestran — hasta cumplir el periodo.`
+                          : 'Dividido entre 1, 3, 6 y 12 fijos (modo en línea).';
                         return `<tr>
                           <td><strong>${esc(p.np)}</strong></td>
                           <td>${esc(p.oem)}</td>
                           <td>${esc(p.desc)}</td>
                           <td>${esc(p.cat)}</td>
-                          <td>${esc(unitRaw)}${purchaseBadge}</td>
-                          <td><strong>${p.existencia.toLocaleString('es-MX')}</strong></td>
-                          <td>${esc(p.r1)}</td>
-                          <td>${esc(p.r3)}</td>
-                          <td>${esc(p.r6)}</td>
-                          <td>${esc(p.r12)}</td>
+                          <td>${esc(shownUnitCol)}${purchaseBadge}</td>
+                          <td><strong>${p.existencia.toLocaleString('es-MX')}</strong>${reqOn ? ` <small class="unit-tag">${esc(unitTxt)}</small>` : ''}</td>
+                          <td title="${esc(histTitle)}">${esc(p.r1Eff != null ? p.r1Eff : p.r1)}</td>
+                          <td title="${esc(histTitle)}">${esc(p.r3Eff != null ? p.r3Eff : p.r3)}${reqOn && (p.historyMonths || 2) < 3 ? `<small style="display:block;font-size:10px;color:#64748b;">(${p.historyMonths || 2}m reales)</small>` : ''}</td>
+                          <td title="${esc(histTitle)}">${esc(p.r6Eff != null ? p.r6Eff : p.r6)}</td>
+                          <td title="${esc(histTitle)}">${esc(p.r12Eff != null ? p.r12Eff : p.r12)}</td>
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openPartDetail('${esc(p.np)}')">Detalle</button>
                             <button type="button" onclick="HubViewsInv.openPartModal('${esc(p.np)}')">Editar</button>
@@ -542,7 +564,7 @@
                           <td class="row-actions">
                             <button type="button" onclick="HubViewsInv.openMovDetail('${esc(m.id)}')">Detalle</button>
                             ${m.entryNumber ? `<button type="button" onclick="HubViewsInv.openTrace('${esc(m.entryNumber)}')">Trazabilidad</button>` : ''}
-                            ${reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
+                            ${!pending ? `<button type="button" class="delete-record" data-hub-permission="movementDelete" onclick="HubViewsInv.deleteMovement('${esc(m.id)}')">Eliminar</button>` : ''}
                           </td>
                         </tr>`;
                       })
@@ -741,6 +763,7 @@
             return `<tr>
               <td>
                 <strong class="order-number">${esc(o.oc)}</strong>
+                ${db.requestedChangesEnabled && o.isDuplicateCode ? '<span class="pedimento-sci-badge" style="margin-left:4px;">⚠ Folio duplicado</span>' : ''}
                 <small>${o.op ? esc(o.op) : 'Sin orden de pago'}</small>
                 ${!o.op && o.status !== 'CERRADA' ? `<span class="add-number"><button type="button" data-hub-permission="orderOp" onclick="HubDB.actions.assignOrderNumber(${o.id}, 'op')">＋ OP</button></span>` : ''}
               </td>
@@ -751,7 +774,7 @@
               <td>${ped.toLocaleString('es-MX')}</td>
               <td>${ing.toLocaleString('es-MX')}</td>
               <td>${monto ? money(monto) : 'Sin costo'}</td>
-              <td><span class="purchase-order-status">${esc(o.status)}</span>${showPendingChanges && oRels.some((r) => r.pendingAdjust) ? '<small style="display:block;color:#c2410c;font-weight:700;">Ajuste por confirmar</small>' : ''}</td>
+              <td><span class="purchase-order-status">${esc(o.status)}</span>${db.requestedChangesEnabled && o.hasOpenReleases ? '<small style="display:block;color:#0369a1;font-weight:600;">Release abierto (no CONSUMIDA)</small>' : ''}${showPendingChanges && oRels.some((r) => r.pendingAdjust) ? '<small style="display:block;color:#c2410c;font-weight:700;">Ajuste por confirmar</small>' : ''}</td>
               <td class="row-actions">
                 <button type="button" onclick="HubViewsInv.toggleOrderDetail(${o.id})">${isExp ? 'Cerrar' : 'Detalle'}</button>
                 ${pending > 0 && o.status !== 'CERRADA' ? `<button type="button" onclick="HubViewsInv.openNewReleaseModal(${o.id})">Release</button>` : ''}
@@ -1038,6 +1061,33 @@
       return mQ && mW && mO && mC;
     });
 
+    // Cambio #42: en Existencias, separar piezas (pza), cm² y g en las tarjetas AZ/FULL/DEV y en el total general
+    const splitWh = (list, wh) => {
+      const b = { pza: 0, cm2: 0, g: 0 };
+      list.forEach((s) => {
+        const bucket = getPartUnitBucket(db, s.np);
+        b[bucket] += Number(s[wh] || 0);
+      });
+      return b;
+    };
+    const splitTotal = (list) => {
+      const b = { pza: 0, cm2: 0, g: 0 };
+      list.forEach((s) => {
+        const bucket = getPartUnitBucket(db, s.np);
+        b[bucket] += Number(s.total || 0);
+      });
+      return b;
+    };
+    const azB = splitWh(all, 'AZ');
+    const fullB = splitWh(all, 'FULL');
+    const devB = splitWh(all, 'DEV');
+    const filtB = splitTotal(filtered);
+    const fmtExtraUnits = (b) => {
+      const parts = [];
+      if (b.cm2 > 0) parts.push(`${b.cm2.toLocaleString('es-MX')} cm²`);
+      if (b.g > 0) parts.push(`${b.g.toLocaleString('es-MX')} g`);
+      return parts.length ? `<small class="kpi-excluded-note">${parts.join(' · ')}</small>` : '';
+    };
     const az = all.reduce((a, s) => a + s.AZ, 0);
     const full = all.reduce((a, s) => a + s.FULL, 0);
     const dev = all.reduce((a, s) => a + s.DEV, 0);
@@ -1154,9 +1204,9 @@
         </header>
 
         <section class="summary-grid">
-          <article class="summary-card"><small>AZ</small><strong>${az.toLocaleString('es-MX')}</strong><span>Almacén principal</span></article>
-          <article class="summary-card"><small>FULL</small><strong>${full.toLocaleString('es-MX')}</strong><span>Mercado Libre Full</span></article>
-          <article class="summary-card"><small>DEV</small><strong>${dev.toLocaleString('es-MX')}</strong><span>Devoluciones</span></article>
+          <article class="summary-card"><small>AZ</small><strong>${(showPending ? azB.pza : az).toLocaleString('es-MX')}${showPending ? ' <small style="font-size:12px;font-weight:600;color:#64748b;">pza</small>' : ''}</strong><span>Almacén principal</span>${showPending ? fmtExtraUnits(azB) : ''}</article>
+          <article class="summary-card"><small>FULL</small><strong>${(showPending ? fullB.pza : full).toLocaleString('es-MX')}${showPending ? ' <small style="font-size:12px;font-weight:600;color:#64748b;">pza</small>' : ''}</strong><span>Mercado Libre Full</span>${showPending ? fmtExtraUnits(fullB) : ''}</article>
+          <article class="summary-card"><small>DEV</small><strong>${(showPending ? devB.pza : dev).toLocaleString('es-MX')}${showPending ? ' <small style="font-size:12px;font-weight:600;color:#64748b;">pza</small>' : ''}</strong><span>Devoluciones</span>${showPending ? fmtExtraUnits(devB) : ''}</article>
           <article class="summary-card"><small>SURTIDAS SIN SALIDA</small><strong>${surtidasSinSalida.toLocaleString('es-MX')}</strong><span>Ventas surtidas que faltan por salir</span></article>
         </section>
 
@@ -1182,7 +1232,9 @@
               ${cats.map((c) => `<option value="${esc(c)}" ${invState.stockCat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
             </select>
           </label>
-          <span>${filtered.length} números de parte · ${filtered.reduce((t, x) => t + Number(x.total || 0), 0).toLocaleString('es-MX')} piezas</span>
+          <span>${showPending
+            ? `${filtered.length} números de parte · ${filtB.pza.toLocaleString('es-MX')} piezas${filtB.cm2 > 0 ? ` · ${filtB.cm2.toLocaleString('es-MX')} cm²` : ''}${filtB.g > 0 ? ` · ${filtB.g.toLocaleString('es-MX')} g` : ''}`
+            : `${filtered.length} números de parte · ${filtered.reduce((t, x) => t + Number(x.total || 0), 0).toLocaleString('es-MX')} piezas`}</span>
         </section>
 
         <section class="catalog-card">
@@ -1246,7 +1298,7 @@
               <td>${esc(t.user || '—')}</td>
               <td class="row-actions">
                 ${t.cancelled ? '' : `<button type="button" class="delete-record" onclick="HubViewsInv.cancelTransfer(${t.id}, '${esc(t.code)}', '${esc(t.from)}')">Cancelar</button>`}
-                ${reqEnabled ? `<button type="button" class="delete-record" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
+                ${!pending ? `<button type="button" class="delete-record" data-hub-permission="movementDelete" onclick="HubViewsInv.deleteTransfer(${t.id}, '${esc(t.code)}')">Eliminar</button>` : ''}
               </td>
             </tr>`
           )
@@ -1323,6 +1375,13 @@
     if (type === 'part_form') {
       const p = payload || {};
       const isEdit = !!p.np;
+      const reqOn = !!db.requestedChangesEnabled;
+      const officialCats = [...new Set([
+        ...((global.HubDB && HubDB.OFFICIAL_CATEGORIES) || []),
+        ...((d.numerosDeParte || []).map((x) => x.cat).filter(Boolean))
+      ])].sort();
+      const curCat = reqOn && global.HubDB && HubDB.normalizeCategory ? HubDB.normalizeCategory(p.cat || '') : (p.cat || '');
+      const curPurchaseUnit = (p.purchase_unit || (HubDB.ocf && p.np ? (HubDB.ocf.getPurchaseConfig(p.np) || {}).purchase_unit : null) || '');
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
           <form class="purchase-order-modal" onsubmit="event.preventDefault(); HubViewsInv.submitPartForm(this, ${isEdit});">
@@ -1334,12 +1393,27 @@
               <label>Número de parte *<input name="np" required value="${esc(p.np || '')}" ${isEdit ? 'disabled' : ''}></label>
               <label>OEM number<input name="oem" value="${esc(p.oem || '')}"></label>
               <label>Descripción *<input name="desc" required value="${esc(p.desc || '')}"></label>
-              <label>Categoría<input name="cat" value="${esc(p.cat || '')}"></label>
-              <label>Unidad
-                ${db.requestedChangesEnabled ? `<select name="unit">
-                  ${[...new Set(['PZA', 'LTS', 'CM2', 'GR', 'GARRAFA', String(p.unit || p.unidad || 'PZA').toUpperCase()])].map((u) => `<option value="${esc(u)}" ${u === String(p.unit || p.unidad || 'PZA').toUpperCase() ? 'selected' : ''}>${esc(u)}${u === 'CM2' ? ' (Fibra en rollo · Largo × Alto cm²)' : u === 'GR' ? ' (Fibra forjada / Resina / Catalizador)' : u === 'PZA' ? ' (Pieza / Flakes)' : ''}</option>`).join('')}
+              <label>Categoría${reqOn ? ' (catálogo controlado)' : ''}
+                ${reqOn
+                  ? `<select name="cat" required>
+                      <option value="">Selecciona una categoría…</option>
+                      ${officialCats.map((c) => `<option value="${esc(c)}" ${c === curCat ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+                    </select>`
+                  : `<input name="cat" value="${esc(p.cat || '')}">`}
+              </label>
+              <label>Unidad base de inventario
+                ${reqOn ? `<select name="unit">
+                  ${[...new Set(['PZA', 'LTS', 'CM2', 'GR', 'GARRAFA', String(p.unit || p.unidad || 'PZA').toUpperCase()])].map((u) => `<option value="${esc(u)}" ${u === String(p.unit || p.unidad || 'PZA').toUpperCase() ? 'selected' : ''}>${esc(u)}${u === 'CM2' ? ' (Fibra en rollo · cm²)' : u === 'GR' ? ' (Fibra forjada / Resina · g)' : u === 'PZA' ? ' (Pieza / Flakes · pza)' : ''}</option>`).join('')}
                 </select>` : `<input name="unit" value="${esc(payload.unit || payload.unidad || 'PZA')}">`}
               </label>
+              ${reqOn ? `
+              <label>Unidad de compra (purchase_unit)
+                <select name="purchase_unit">
+                  <option value="" ${!curPurchaseUnit ? 'selected' : ''}>Ninguna (misma que inventario)</option>
+                  <option value="M2" ${curPurchaseUnit === 'M2' ? 'selected' : ''}>M2 (m² → × 10,000 cm²)</option>
+                  <option value="KILOS" ${curPurchaseUnit === 'KILOS' ? 'selected' : ''}>KILOS (kg → × 1,000 g)</option>
+                </select>
+              </label>` : ''}
             </div>
             ${errHtml}
             <footer>
@@ -1352,11 +1426,13 @@
 
     if (type === 'part_detail') {
       const p = payload;
+      const reqOn = !!db.requestedChangesEnabled;
       const entries = (d.entries || []).filter((e) => e.np === p.np);
       const az = entries.reduce((a, e) => a + e.stock.AZ, 0);
       const full = entries.reduce((a, e) => a + e.stock.FULL, 0);
       const dev = entries.reduce((a, e) => a + e.stock.DEV, 0);
       const usedIn = (d.recetas || []).filter((r) => String(r.RECETA || '').includes(p.np)).map((r) => r.ID_Omova).join(', ') || 'Ninguna';
+      const uShort = HubDB.ocf ? HubDB.ocf.unitShort(HubDB.ocf.getStockUnit(p.np)) : 'pza';
       return `
         <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
           <section class="purchase-order-modal">
@@ -1367,12 +1443,14 @@
             <div class="purchase-order-form">
               <label class="full">Descripción<input readonly value="${esc(p.desc)}"></label>
               <label>OEM number<input readonly value="${esc(p.oem)}"></label>
-              <label>Categoría · unidad<input readonly value="${esc(p.cat)} · ${esc(p.unit || p.unidad || 'PZA')}"></label>
-              <label>Existencia total<input readonly value="${p.existencia}"></label>
+              <label>Categoría · unidad<input readonly value="${esc(p.cat)} · ${esc(reqOn ? uShort : (p.unit || p.unidad || 'PZA'))}"></label>
+              <label>Existencia total<input readonly value="${p.existencia.toLocaleString('es-MX')}${reqOn ? ` ${uShort}` : ''}"></label>
               <label>Por almacén<input readonly value="AZ ${az} · FULL ${full} · DEV ${dev}"></label>
-              <label>Ritmo 1M / 3M / 6M / 12M<input readonly value="${esc(p.r1)} / ${esc(p.r3)} / ${esc(p.r6)} / ${esc(p.r12)}"></label>
+              <label>Ritmo 1M / 3M / 6M / 12M<input readonly value="${esc(p.r1Eff != null ? p.r1Eff : p.r1)} / ${esc(p.r3Eff != null ? p.r3Eff : p.r3)} / ${esc(p.r6Eff != null ? p.r6Eff : p.r6)} / ${esc(p.r12Eff != null ? p.r12Eff : p.r12)}"></label>
               <label class="full">Recetas que lo usan<input readonly value="${esc(usedIn)}"></label>
-              <p class="full hint">Ritmo = (salidas de venta − devoluciones) de los últimos 30, 90, 180 y 365 días ÷ 1, 3, 6 y 12. El detalle de entradas y su trazabilidad está en Existencias.</p>
+              <p class="full hint">${reqOn
+                ? `Ritmo real (Cambio #53): esta pieza cuenta con ${p.historyMonths || 2} mes(es) de historial; 3M divide entre los meses reales disponibles y 6M / 12M muestran «—» hasta cumplir el periodo completo.`
+                : 'Ritmo = (salidas de venta − devoluciones) de los últimos 30, 90, 180 y 365 días ÷ 1, 3, 6 y 12. El detalle de entradas y su trazabilidad está en Existencias.'}</p>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cerrar</button>
@@ -1507,6 +1585,13 @@
                     ${invState.tempLines
                       .map(
                         (l, i) => {
+                          const reqOn = !!db.requestedChangesEnabled;
+                          const ocf = HubDB.ocf;
+                          const cfg = ocf ? ocf.getPurchaseConfig(l.np) : null;
+                          const useConv = !!(reqOn && cfg && cfg.purchase_unit && cfg.purchase_factor > 1);
+                          const stockEq = useConv ? ocf.toStockQty(l.authorized, l.np) : null;
+                          const hist = reqOn && HubDB.getHistoricalUnitCost ? HubDB.getHistoricalUnitCost(l.np) : null;
+                          const costDiff = hist && hist.costMxn > 0 && Number(l.costMxn) > 0 && (Number(l.costMxn) >= hist.costMxn * 1.5 || Number(l.costMxn) <= hist.costMxn * 0.5);
                           if (true && global.HubPartPicker) {
                             HubPartPicker.registerCallback(`ord-line-${i}`, (np) => {
                               HubViewsInv.updateTempLine(i, 'np', np);
@@ -1520,9 +1605,16 @@
                               : `<select onchange="HubViewsInv.updateTempLine(${i}, 'np', this.value)">
                                   ${parts.map((p) => `<option value="${esc(p.np)}" ${l.np === p.np ? 'selected' : ''}>${esc(p.np)} · ${esc(p.desc)}</option>`).join('')}
                                 </select>`}
+                            ${useConv ? `<small class="unit-hint" style="display:block;color:#0369a1;">Compra en ${esc(cfg.purchase_unit_short)} (× ${cfg.purchase_factor.toLocaleString('es-MX')} → ${esc(cfg.stock_unit_short)})</small>` : ''}
                           </td>
-                          <td><input type="number" min="1" value="${l.authorized}" oninput="HubViewsInv.updateTempLine(${i}, 'authorized', this.value)"></td>
-                          <td><input type="number" min="0" step="0.01" value="${l.costMxn}" oninput="HubViewsInv.updateTempLine(${i}, 'costMxn', this.value)"></td>
+                          <td>
+                            <input type="number" min="${useConv ? '0.001' : '1'}" step="${useConv ? '0.001' : '1'}" value="${l.authorized}" oninput="HubViewsInv.updateTempLine(${i}, 'authorized', this.value)">
+                            ${useConv ? `<small id="ord-line-eq-${i}" style="display:block;font-size:11px;color:#15803d;font-weight:700;">= ${ocf.formatNumberSmart(stockEq)} ${esc(cfg.stock_unit_short)}</small>` : ''}
+                          </td>
+                          <td>
+                            <input type="number" min="0" step="0.01" value="${l.costMxn}" oninput="HubViewsInv.updateTempLine(${i}, 'costMxn', this.value)">
+                            ${hist ? `<small style="display:block;font-size:11px;color:${costDiff ? '#b91c1c' : '#64748b'};font-weight:${costDiff ? '700' : '400'};">${costDiff ? '⚠ ' : ''}Histórico: ${money(hist.costMxn)} (${esc(hist.source)})</small>` : ''}
+                          </td>
                           <td class="num">${money(l.authorized * l.costMxn)}</td>
                           <td>${invState.tempLines.length > 1 ? `<button type="button" onclick="HubViewsInv.removeTempLine(${i})">×</button>` : ''}</td>
                         </tr>`;
@@ -1536,7 +1628,9 @@
                 </table>
                 <button type="button" onclick="HubViewsInv.addTempLine()">＋ Agregar partida</button>
               </div>
-              
+              ${db.requestedChangesEnabled && invState.orderNeedsCostConfirm
+                ? `<label class="full checkbox-line" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;color:#92400e;"><input type="checkbox" name="confirmAtipicalCost" value="1"> Confirmo que el costo unitario atípico frente al histórico es correcto.</label>`
+                : ''}
             </div>
             ${errHtml}
             <footer>
@@ -1850,6 +1944,7 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
+              ${errHtml}
               <label class="full">Release recibido *
                 <select name="releaseId" required onchange="HubViewsInv.openIngressModal(Number(this.value))">
                   ${toIngress.length
@@ -1893,11 +1988,11 @@
                                 </td>
                                 <td>${initQty.toLocaleString('es-MX')}</td>
                                 <td>
-                                                                      <input type="number" name="qty_${esc(l.np)}" min="${useConv ? '0.001' : '1'}" step="${useConv ? '0.001' : '1'}" value="${initQty}" ${useConv ? `oninput="HubViewsInv.updateIngressPreview(this, '${esc(l.np)}')"` : ''} >
-                                    ${useConv ? `<small class=\"unit-hint\">${esc(cfg.purchase_unit_short)}</small>` : ''}
+                                  <input type="number" name="qty_${esc(l.np)}" min="${reqOn ? (useConv ? '0.001' : '1') : '0'}" ${reqOn ? `max="${initQty}"` : ''} step="${useConv ? '0.001' : '1'}" value="${initQty}" ${useConv ? `oninput="HubViewsInv.updateIngressPreview(this, '${esc(l.np)}')"` : ''} >
+                                    ${useConv ? `<small class="unit-hint">${esc(cfg.purchase_unit_short)}</small>` : ''}
                                   ${useConv
                                     ? `<div id="ing-qty-prev-${esc(l.np)}" style="font-size:11px;color:#15803d;font-weight:700;margin-top:3px;">= ${ocf.formatNumberSmart(stockPreview)} ${esc(cfg.stock_unit_short)}</div>`
-                                    : ''}
+                                    : reqOn ? `<small class="unit-hint" style="display:block;">Mín. 1 · Máx. ${initQty.toLocaleString('es-MX')}</small>` : ''}
                                 </td>
                                 <td>
                                   <select name="wh_${esc(l.np)}">
@@ -1942,9 +2037,13 @@
       const sups = (d.suppliers || []).filter((s) => s.active);
       const activeWhs = (d.warehouses || []).filter((w) => w.active);
       const parts = d.numerosDeParte || [];
+      const reqOn = !!db.requestedChangesEnabled;
+      const ocf = HubDB.ocf;
       if (!invState.historicPartNp && parts[0]) invState.historicPartNp = parts[0].np;
+      const hCfg = ocf ? ocf.getPurchaseConfig(invState.historicPartNp) : null;
+      const useConv = !!(reqOn && hCfg && hCfg.purchase_unit && hCfg.purchase_factor > 1);
       if (true && global.HubPartPicker) {
-        HubPartPicker.registerCallback('hist-part', (np) => {
+        HubPartPicker.registerCallback('historic', (np) => {
           invState.historicPartNp = np;
           HubApp.render();
         });
@@ -1963,8 +2062,13 @@
               <label>Proveedor<select name="supplier"><option value="">Sin proveedor</option>${sups.map((s) => `<option value="${esc(s.name)}">${esc(s.taxId)} · ${esc(s.name)}</option>`).join('')}</select></label>
               <label>Fecha de recepción *<input type="date" name="date" required value="${new Date().toISOString().slice(0, 10)}"></label>
               <label>Almacén *<select name="warehouse" required><option value="">Selecciona…</option>${activeWhs.map((w) => `<option value="${esc(w.code)}">${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></label>
-              <label class="full">Pedimento / Folio<input name="pedimento" maxlength="100" placeholder="Ej. 261618616003697 o F-001">${db.requestedChangesEnabled ? '<small class="unit-hint">Si es pedimento, captúralo como texto completo (15 dígitos), nunca en formato científico E+.</small>' : ''}</label>
+              <label class="full">Pedimento / Folio<input name="pedimento" maxlength="100" placeholder="Ej. 261618616003697 o F-001">${reqOn ? '<small class="unit-hint">Si es pedimento, captúralo como texto completo (15 dígitos), nunca en formato científico E+. Los espacios dobles se limpian al guardar.</small>' : ''}</label>
               <p class="full hint">Las piezas <strong>disponibles</strong> son las que siguen en el almacén; la diferencia con las <strong>recibidas</strong> queda como salidas previas (vendidas antes del HUB), igual que en la Hoja 6.</p>
+              ${useConv
+                ? `<div class="full" style="padding:8px 10px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:8px;font-size:12px;color:#0c4a6e;">
+                     <strong>Conversión automática activa (Cambio #36):</strong> captura en <code>${esc(hCfg.purchase_unit_short)}</code> (hasta 3 decimales) y el HUB convierte automáticamente × ${hCfg.purchase_factor.toLocaleString('es-MX')} a <code>${esc(hCfg.stock_unit_short)}</code> al guardar.
+                   </div>`
+                : ''}
               <fieldset class="full historical-line">
                 <legend>Partida 1</legend>
                 <div class="full">
@@ -1972,9 +2076,15 @@
                   ${HubPartPicker.render({ id: 'historic', value: invState.historicPartNp, placeholder: 'Escribe la clave o descripción…' })}
                   <input type="hidden" name="np" value="${esc(invState.historicPartNp)}">
                 </div>
-                <label>Piezas recibidas *<input type="number" name="qtyReceived" min="1" required></label>
-                <label>Piezas disponibles *<input type="number" name="qtyAvailable" min="0" required></label>
-                <label>Costo neto MXN *<input type="number" step="0.0001" min="0" name="costMxn" required></label>
+                <label>${useConv ? `Recibidas (${esc(hCfg.purchase_unit_short)}) *` : 'Piezas recibidas *'}
+                  <input type="number" name="qtyReceived" min="${useConv ? '0.001' : '1'}" step="${useConv ? '0.001' : '1'}" required ${useConv ? `oninput="HubViewsInv.updateHistoricPreview('rec', this.value, '${esc(invState.historicPartNp)}')"` : ''}>
+                  ${useConv ? '<small id="hist-prev-rec" style="color:#15803d;font-weight:700;"></small>' : ''}
+                </label>
+                <label>${useConv ? `Disponibles (${esc(hCfg.purchase_unit_short)}) *` : 'Piezas disponibles *'}
+                  <input type="number" name="qtyAvailable" min="0" step="${useConv ? '0.001' : '1'}" required ${useConv ? `oninput="HubViewsInv.updateHistoricPreview('avail', this.value, '${esc(invState.historicPartNp)}')"` : ''}>
+                  ${useConv ? '<small id="hist-prev-avail" style="color:#15803d;font-weight:700;"></small>' : ''}
+                </label>
+                <label>Costo neto MXN ${useConv ? `(por ${esc(hCfg.purchase_unit_short)}) ` : ''}*<input type="number" step="0.0001" min="0" name="costMxn" required></label>
                 <label>Condición<select name="condition"><option value="Nuevo">Nuevo</option><option value="Usado">Usado</option><option value="Remanufacturado">Remanufacturado</option></select></label>
               </fieldset>
               <button type="button" onclick="HubViewsInv.addHistoricLine()">＋ Agregar partida</button>
@@ -2164,10 +2274,20 @@
       const parts = d.numerosDeParte || [];
       const owners = (d.fiscalEntities || []).filter((o) => o.active);
       const activeWhs = (d.warehouses || []).filter((w) => w.active);
-      const pq = invState.partPickerQuery.trim().toLowerCase();
-      const matchedParts = parts.filter((p) => !pq || p.np.toLowerCase().includes(pq) || p.desc.toLowerCase().includes(pq)).slice(0, 8);
+      const reqOn = !!db.requestedChangesEnabled;
+      const fromWh = invState.transferFrom || 'AZ';
+      let toWh = invState.transferTo || (fromWh === 'FULL' ? 'AZ' : 'FULL');
+      if (reqOn && toWh === fromWh) {
+        toWh = (activeWhs.find((w) => w.code !== fromWh) || {}).code || 'FULL';
+        invState.transferTo = toWh;
+      }
+      const trOwner = invState.transferOwner !== undefined ? invState.transferOwner : (reqOn && owners[0] ? owners[0].rfc : '');
+      const selNp = invState.partPickerSelected || (parts[0] && parts[0].np) || '';
+      const availInFrom = (d.entries || [])
+        .filter((e) => e.status !== 'CANCELADA' && e.np === selNp && (!trOwner || e.owner === trOwner))
+        .reduce((acc, e) => acc + Number((e.stock && e.stock[fromWh]) || 0), 0);
       if (true && global.HubPartPicker) {
-        HubPartPicker.registerCallback('transfer-part', (np) => {
+        HubPartPicker.registerCallback('transfer', (np) => {
           invState.partPickerSelected = np;
           invState.partPickerQuery = np;
           HubApp.render();
@@ -2182,19 +2302,30 @@
             </header>
             <div class="purchase-order-form">
               <label class="full">Número de parte *
-                ${HubPartPicker.render({ id: 'transfer', value: invState.partPickerSelected, placeholder: 'Escribe la clave o descripción…' })}
+                ${HubPartPicker.render({ id: 'transfer', value: selNp, placeholder: 'Escribe la clave o descripción…' })}
               </label>
-              <label>De *<select name="from">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'AZ' ? 'selected' : ''}>${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></label>
-              <label>A *<select name="to">${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === 'FULL' ? 'selected' : ''}>${esc(w.code)} · ${esc(w.name)}</option>`).join('')}</select></label>
-              <label>Piezas *<input type="number" name="qty" min="1" required value="1"></label>
-              <label>Propietario
-                <select name="owner">
-                  <option value="">Todos</option>
-                  ${owners.map((o) => `<option value="${esc(o.rfc)}">${esc(o.rfc)} · ${esc(o.name)}</option>`).join('')}
+              <label>De *
+                <select name="from" required onchange="HubViewsInv.updateTransferField('transferFrom', this.value)">
+                  ${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === fromWh ? 'selected' : ''}>${esc(w.code)} · ${esc(w.name)}</option>`).join('')}
+                </select>
+              </label>
+              <label>A *
+                <select name="to" required onchange="HubViewsInv.updateTransferField('transferTo', this.value)">
+                  ${activeWhs.map((w) => `<option value="${esc(w.code)}" ${w.code === toWh ? 'selected' : ''} ${reqOn && w.code === fromWh ? 'disabled' : ''}>${esc(w.code)} · ${esc(w.name)}${reqOn && w.code === fromWh ? ' (mismo origen)' : ''}</option>`).join('')}
+                </select>
+              </label>
+              <label>Piezas *
+                <input type="number" name="qty" min="1" ${reqOn ? `step="1" inputmode="numeric"${availInFrom > 0 ? ` max="${availInFrom}"` : ''}` : ''} required value="1">
+                ${reqOn ? `<small class="unit-hint" style="color:${availInFrom > 0 ? '#0369a1' : '#b91c1c'};">Disponible en ${esc(fromWh)}${trOwner ? ` (${esc(trOwner)})` : ''}: <strong>${availInFrom.toLocaleString('es-MX')}</strong> · solo enteros</small>` : ''}
+              </label>
+              <label>Propietario${reqOn ? ' (entidad fiscal) *' : ''}
+                <select name="owner" ${reqOn ? 'required' : ''} onchange="HubViewsInv.updateTransferField('transferOwner', this.value)">
+                  ${reqOn ? '<option value="">Selecciona entidad fiscal…</option>' : '<option value="">Todos</option>'}
+                  ${owners.map((o) => `<option value="${esc(o.rfc)}" ${trOwner === o.rfc ? 'selected' : ''}>${esc(o.rfc)} · ${esc(o.name)}</option>`).join('')}
                 </select>
               </label>
               <label class="full">Motivo *<input name="reason" required placeholder="Ej. Envío a Mercado Libre Full"></label>
-              <p class="full hint">Se toman primero las piezas de la entrada más antigua del almacén de origen.</p>
+              <p class="full hint">Se toman primero las piezas de la entrada más antigua del almacén de origen.${reqOn ? ' Solo se permiten traslados dentro de la misma entidad fiscal.' : ''}</p>
             </div>
             ${errHtml}
             <footer>
@@ -2286,27 +2417,40 @@
     submitListing(form) {
       const fd = new FormData(form);
       invState.listingError = '';
-      if (invState.listadosTab === 'Números de importación' && HubDB.state.requestedChangesEnabled && isScientificPedimento(fd.get('col2'))) {
-        invState.listingError = 'El pedimento viene en notación científica (ej. 2.61E+14). En Excel formatea la columna como Texto y pega los 15 dígitos completos.';
-        HubApp.render();
-        return;
+      if (invState.listadosTab === 'Números de importación' && HubDB.state.requestedChangesEnabled && HubDB.validatePedimento) {
+        const pedCheck = HubDB.validatePedimento(fd.get('col2'), { allowFolio: false });
+        if (!pedCheck.ok) {
+          invState.listingError = pedCheck.error;
+          HubApp.render();
+          return;
+        }
       }
       const editId = invState.editingListingId;
       if (editId) {
         const keys = { 'Entidades fiscales': ['rfc', 'name', 'relationship'], Proveedores: ['taxId', 'name', 'origin', 'terms'], Almacenes: ['code', 'name'], 'Números de importación': ['number', 'pedimento', 'description'] }[invState.listadosTab];
         const patch = {};
         keys.forEach((k, idx) => { patch[k] = fd.get(`col${idx + 1}`); });
+        const res = HubDB.actions.updateListing(invState.listadosTab, editId, patch);
+        if (res && res.ok === false) {
+          invState.listingError = res.error;
+          HubApp.render();
+          return;
+        }
         invState.editingListingId = null;
-        HubDB.actions.updateListing(invState.listadosTab, editId, patch);
         HubApp.render();
         return;
       }
-      HubDB.actions.addListing(invState.listadosTab, {
+      const res = HubDB.actions.addListing(invState.listadosTab, {
         col1: fd.get('col1'),
         col2: fd.get('col2'),
         col3: fd.get('col3'),
         col4: fd.get('col4')
       });
+      if (res && res.ok === false) {
+        invState.listingError = res.error;
+        HubApp.render();
+        return;
+      }
       form.reset();
     },
     startEditListing(id) { invState.editingListingId = id; HubApp.render(); },
@@ -2334,13 +2478,17 @@
     submitPartForm(form, isEdit) {
       const fd = new FormData(form);
       const np = isEdit ? invState.modal.payload.np : String(fd.get('np') || '').trim();
-      const res = HubDB.actions.savePart({
+      const payload = {
         np,
         oem: String(fd.get('oem') || 'N/A').trim(),
         desc: String(fd.get('desc') || '').trim(),
         cat: String(fd.get('cat') || '').trim(),
         unit: String(fd.get('unit') || 'PZA').trim()
-      }, isEdit);
+      };
+      if (HubDB.state.requestedChangesEnabled && form.querySelector('[name="purchase_unit"]')) {
+        payload.purchase_unit = String(fd.get('purchase_unit') || '').trim() || null;
+      }
+      const res = HubDB.actions.savePart(payload, isEdit);
       if (!res.ok) { invState.modalError = res.error; HubApp.render(); return; }
       invState.modal = null;
       HubApp.render();
@@ -2450,6 +2598,7 @@
     openNewOrderModal() {
       const firstPart = (HubDB.state.derived.numerosDeParte[0] && HubDB.state.derived.numerosDeParte[0].np) || 'OMF-006';
       invState.tempLines = [{ np: firstPart, authorized: 10, costMxn: 100 }];
+      invState.orderNeedsCostConfirm = false;
       invState.modal = { type: 'new_order', payload: {} };
       invState.modalError = '';
       HubApp.render();
@@ -2462,6 +2611,13 @@
     updateTempLine(idx, field, val) {
       if (!invState.tempLines[idx]) return;
       invState.tempLines[idx][field] = field === 'np' ? val : HubDB.num(val);
+      if (field === 'authorized' && HubDB.ocf) {
+        const eqEl = document.getElementById(`ord-line-eq-${idx}`);
+        const cfg = HubDB.ocf.getPurchaseConfig(invState.tempLines[idx].np);
+        if (eqEl && cfg && cfg.purchase_unit) {
+          eqEl.textContent = `= ${HubDB.ocf.formatNumberSmart(HubDB.ocf.toStockQty(val, invState.tempLines[idx].np))} ${cfg.stock_unit_short}`;
+        }
+      }
       if (field !== 'authorized' && field !== 'costMxn') HubApp.render();
     },
     removeTempLine(idx) { invState.tempLines.splice(idx, 1); HubApp.render(); },
@@ -2473,9 +2629,16 @@
         supplier: fd.get('supplier'),
         owner: fd.get('owner'),
         notes: fd.get('notes'),
-        lines: invState.tempLines
+        lines: invState.tempLines,
+        confirmAtipicalCost: !!fd.get('confirmAtipicalCost')
       });
-      if (!res.ok) { invState.modalError = res.error; HubApp.render(); return; }
+      if (!res.ok) {
+        invState.modalError = res.error;
+        if (res.needsCostConfirm) invState.orderNeedsCostConfirm = true;
+        HubApp.render();
+        return;
+      }
+      invState.orderNeedsCostConfirm = false;
       invState.modal = null;
       HubApp.render();
     },
@@ -2653,10 +2816,13 @@
     submitReceive(form) {
       const fd = new FormData(form);
       const ped = fd.get('pedimento');
-      if (HubDB.state.requestedChangesEnabled && isScientificPedimento(ped)) {
-        invState.modalError = 'El pedimento viene en notación científica (ej. 2.61E+14). En Excel formatea la columna como Texto y pega los 15 dígitos completos.';
-        HubApp.render();
-        return;
+      if (HubDB.state.requestedChangesEnabled && ped && HubDB.validatePedimento) {
+        const pedCheck = HubDB.validatePedimento(ped, { allowFolio: false });
+        if (!pedCheck.ok) {
+          invState.modalError = pedCheck.error;
+          HubApp.render();
+          return;
+        }
       }
       const shortInput = form.querySelector('input[name="closeWithShortage"]');
       const res = HubDB.actions.receiveRelease(Number(fd.get('releaseId')), {
@@ -2675,7 +2841,16 @@
       invState.modal = null;
       HubApp.render();
     },
-    openIngressModal(releaseId) { invState.modal = { type: 'ingress_release', payload: releaseId }; HubApp.render(); },
+    openIngressModal(releaseId) { invState.modalError = ''; invState.modal = { type: 'ingress_release', payload: releaseId }; HubApp.render(); },
+    updateHistoricPreview(kind, val, np) {
+      const ocf = HubDB.ocf;
+      if (!ocf) return;
+      const cfg = ocf.getPurchaseConfig(np);
+      const el = document.getElementById(`hist-prev-${kind}`);
+      if (!el || !cfg || !cfg.purchase_unit) return;
+      const q = Number(val);
+      el.textContent = Number.isFinite(q) && q >= 0 ? `= ${ocf.formatNumberSmart(ocf.toStockQty(q, np))} ${cfg.stock_unit_short}` : '';
+    },
     updateIngressPreview(inputEl, np) {
       const ocf = HubDB.ocf;
       if (!ocf) return;
@@ -2757,7 +2932,7 @@
         HubApp.render();
         return;
       }
-      HubDB.actions.historicIngress({
+      const res = HubDB.actions.historicIngress({
         owner: fd.get('owner'),
         supplier: fd.get('supplier'),
         np: fd.get('np'),
@@ -2770,6 +2945,11 @@
         pedimento: fd.get('pedimento') || '',
         date: fd.get('date')
       });
+      if (res && res.ok === false) {
+        invState.modalError = res.error;
+        HubApp.render();
+        return;
+      }
       invState.modalError = '';
       invState.modal = null;
       HubApp.render();
@@ -2783,10 +2963,13 @@
       const reqOn = !!HubDB.state.requestedChangesEnabled;
       const canPed = reqOn && global.HubRoles?.allows('entryPedimento') !== false;
       const pedVal = canPed ? String(fd.get('pedimento') ?? '').trim() : undefined;
-      if (canPed && isScientificPedimento(pedVal)) {
-        invState.modalError = 'El pedimento viene en notación científica (ej. 2.61E+14). Captura los 15 dígitos completos como texto.';
-        HubApp.render();
-        return;
+      if (canPed && pedVal && HubDB.validatePedimento) {
+        const pedCheck = HubDB.validatePedimento(pedVal, { allowFolio: false });
+        if (!pedCheck.ok) {
+          invState.modalError = pedCheck.error;
+          HubApp.render();
+          return;
+        }
       }
       const res = HubDB.actions.updateEntry(id, {
         ...(global.HubRoles?.allows('entryCondition') !== false ? { condition: fd.get('condition') } : {}),
@@ -2846,8 +3029,21 @@
     openTransferModal() {
       invState.partPickerQuery = '';
       invState.partPickerSelected = (HubDB.state.derived.numerosDeParte[0] && HubDB.state.derived.numerosDeParte[0].np) || 'OMF-006';
+      invState.transferFrom = 'AZ';
+      invState.transferTo = 'FULL';
+      const activeOwners = ((HubDB.state.derived && HubDB.state.derived.fiscalEntities) || []).filter((o) => o.active);
+      invState.transferOwner = HubDB.state.requestedChangesEnabled && activeOwners[0] ? activeOwners[0].rfc : '';
       invState.modal = { type: 'new_transfer', payload: {} };
       invState.modalError = '';
+      HubApp.render();
+    },
+    updateTransferField(field, val) {
+      invState[field] = val;
+      if (field === 'transferFrom' && HubDB.state.requestedChangesEnabled && invState.transferTo === val) {
+        const whs = ((HubDB.state.derived && HubDB.state.derived.warehouses) || []).filter((w) => w.active);
+        const other = whs.find((w) => w.code !== val);
+        if (other) invState.transferTo = other.code;
+      }
       HubApp.render();
     },
     filterTransferPart(q) { invState.partPickerQuery = q; invState.partPickerSelected = ''; HubApp.render(); },

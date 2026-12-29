@@ -8,15 +8,6 @@
 
   const LAYER_1_ITEMS = [
     {
-      id: '55',
-      code: '#55',
-      title: 'Quitar el color de los estatus en Listados base',
-      summary: 'Muestra ACTIVO e INACTIVO con el mismo color de texto de la tabla, sin fondo ni borde de color, en las cuatro pestañas.',
-      actions: [
-        { label: 'Ver en Listados base', layer: 1, route: '/inventario/entidades-fiscales' }
-      ]
-    },
-    {
       id: '47',
       code: '#47',
       title: 'Ajuste a la baja de existencias con confirmación de Coordinación (BIZOP)',

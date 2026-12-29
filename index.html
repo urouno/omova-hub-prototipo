@@ -259,7 +259,7 @@
                 <span class="hub-req-slider"></span>
                 <span class="hub-req-label">Cambios solicitados</span>
               </label>
-              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (45)</button>
+              <button type="button" class="hub-req-info-btn" onclick="HubApp.openChangesSummary()">ⓘ Ver (47)</button>
             </div>
             <div class="hub-req-bar hub-roles-switch">
               <label class="hub-req-switch">
@@ -318,13 +318,13 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261229-01"></script>
+  <script src="js/sheets-db.js?v=20261229-02"></script>
   <script src="js/part-picker.js?v=20261228-04"></script>
   <script src="js/views-hub.js?v=20261229-01"></script>
-  <script src="js/views-inventario.js?v=20261229-01"></script>
+  <script src="js/views-inventario.js?v=20261229-02"></script>
   <script src="js/views-ventas.js?v=20261229-01"></script>
   <script src="js/views.js?v=20261228-04"></script>
-  <script src="js/roles.js?v=20261228-08"></script>
+  <script src="js/roles.js?v=20261229-02"></script>
   <script>
     (function () {
       function currentRoute() {
@@ -729,22 +729,23 @@
             return tmp.innerHTML;
           };
           HubViews.showModal(
-            'Cambios solicitados al desarrollador (45)',
+            'Cambios solicitados al desarrollador (47)',
             withChecks(`<p style="margin-top:0;color:#334155;font-size:0.92rem;line-height:1.5;">
                Usa el switch de la barra superior para comparar el comportamiento <strong>actual en línea (apagado)</strong> contra los <strong>cambios solicitados (encendido)</strong>.
              </p>
              <div class="hub-changes-toolbar">
-               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 29 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (con detalles pendientes: #31, #36, #42 y #43; #46 publicado apagado)</span>
+               <span style="font-size:0.86rem;color:#15803d;">Revisado en Omova HUB el 29 de diciembre de 2026 · <strong id="hub-changes-done-count"></strong> (pendientes: #31, #36, #42, #43 y #47; #46 publicado apagado)</span>
                <div class="hub-changes-toolbar-actions">
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(true)">Expandir todas</button>
                  <button type="button" class="hub-btn-sm" onclick="HubApp.toggleAllChanges(false)">Contraer todas</button>
                </div>
              </div>
              <div style="margin:10px 0 12px;padding:10px 12px;border:1px solid #cbd5e1;background:#f8fafc;border-radius:10px;font-size:0.85rem;color:#334155;line-height:1.5;">
-               <strong>Resumen de verificación en línea (29 de diciembre de 2026 · últimos 15 cambios #31–#33 y #35–#46):</strong>
+               <strong>Resumen de verificación en línea (29 de diciembre de 2026 · bloque #31–#47):</strong>
                <ul style="margin:4px 0 0;padding-left:20px;">
-                 <li><strong style="color:#15803d;">Listos (10 de 15 · 66.7%):</strong> #32, #33, #35, #37, #38, #39, #40, #41, #44 y #45.</li>
-                 <li><strong style="color:#b45309;">Con detalles pendientes (5 de 15 · 33.3%):</strong> #31 (traslape menor de columna fija <code>REVISIÓN</code> a 1280px), #36 (<code>purchase_unit</code> sigue en <code>null</code> + aviso en Carga inicial), #42 (sublínea dice <code>kilos · m lineal</code> en vez de <code>g · cm²</code>), #43 (falta bloqueo de <code>E+</code> en formularios y confirmar XLSX texto) y #46 (estructura y matriz listas, pero roles apagados y sin crear en BD).</li>
+                 <li><strong style="color:#15803d;">Listos (10 de 16 · 62.5%):</strong> #32, #33, #35, #37, #38, #39, #40, #41, #44 y #45.</li>
+                 <li><strong style="color:#b45309;">Con detalles pendientes (5 de 16 · 31.3%):</strong> #31 (traslape menor de columna fija <code>REVISIÓN</code> a 1280px), #36 (<code>purchase_unit</code> sigue en <code>null</code> + aviso en Carga inicial), #42 (sublínea dice <code>kilos · m lineal</code> en vez de <code>g · cm²</code>), #43 (falta bloqueo de <code>E+</code> en formularios y confirmar XLSX texto) y #46 (estructura y matriz listas, pero roles apagados y sin crear en BD).</li>
+                 <li><strong style="color:#1d4ed8;">Nuevo solicitado (1 de 16 · 6.3%):</strong> #47 — Ajuste a la baja de existencias por diferencia, con confirmación de Coordinación (BIZOP).</li>
                </ul>
              </div>
              ${HubApp.renderClientQuestions()}
@@ -1339,6 +1340,20 @@
                  </div>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                    <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/ventas/surtido');">Probar comanda en Panel de surtido</button>
+                 </div>
+               </div>
+               <div style="padding:10px 12px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;">
+                 <strong style="color:#1e3a8a;">47. Ajuste a la baja de existencias por diferencia, con confirmación de Coordinación (BIZOP)</strong>
+                 <p style="margin:4px 0 0;font-size:0.86rem;color:#475569;"><strong>Qué pasa hoy:</strong> el cambio #40 permite bajar piezas de un release <em>pendiente de ingresar</em>, pero no existe forma de ajustar la <strong>existencia ya ingresada en almacén</strong> cuando hay una diferencia física (conteo físico, pieza dañada o merma).</p>
+                 <ul style="margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;">
+                   <li><strong>Solo hacia abajo:</strong> nunca permite subir existencias (hacia arriba siempre entra por orden de compra y release).</li>
+                   <li><strong>Solicitud en <em>Existencias</em>:</strong> botón <strong>− Ajustar existencia</strong> (y por partida/entrada) para elegir almacén (<code>AZ</code>, <code>FULL</code> o <code>DEV</code>), entrada específica o descuento automático <strong>PEPS</strong>, cantidad a descontar (máximo disponible), motivo obligatorio y quién solicita.</li>
+                   <li><strong>Confirmación obligatoria de Coordinación (BIZOP):</strong> queda en estado <strong>Ajuste por confirmar</strong> sin mover inventario hasta que otra persona con rol <strong>Coordinación (BIZOP)</strong> (o Superadministrador, distinto a quien solicitó) lo confirme o rechace.</li>
+                   <li><strong>Trazabilidad en Kardex:</strong> al confirmarse, descuenta la existencia y registra movimiento tipo <code>AJUSTE</code> (−) en <em>Movimientos</em> con motivo, entrada afectada, quién solicitó y quién confirmó.</li>
+                 </ul>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                   <button type="button" class="hub-btn-sm primary" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/existencias');">Probar ajuste en Existencias</button>
+                   <button type="button" class="hub-btn-sm" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/inventario/movimientos');">Ver movimiento AJUSTE en Kardex</button>
                  </div>
                </div>
              </div>

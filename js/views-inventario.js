@@ -498,7 +498,7 @@
           <input id="inv-mov-search" placeholder="Parte, venta, release, folio u orden" value="${esc(invState.movQuery)}" oninput="HubViewsInv.setMovFilter('movQuery', this.value)">
           <select onchange="HubViewsInv.setMovFilter('movType', this.value)">
             <option value="">Todos los tipos</option>
-            ${['CANCELACIÓN', 'CARGA INICIAL', 'DEVOLUCIÓN', 'INGRESO', 'TRASLADO', 'VENTA']
+            ${['AJUSTE', 'CANCELACIÓN', 'CARGA INICIAL', 'DEVOLUCIÓN', 'INGRESO', 'TRASLADO', 'VENTA']
               .map((t) => `<option value="${t}" ${invState.movType === t ? 'selected' : ''}>${t}</option>`)
               .join('')}
           </select>
@@ -527,7 +527,7 @@
                 ${pageRows.length
                   ? pageRows
                       .map((m) => {
-                        const cls = m.type === 'VENTA' ? 'movement-venta' : m.type === 'CANCELACIÓN' ? 'movement-ajuste' : '';
+                        const cls = m.type === 'VENTA' ? 'movement-venta' : (m.type === 'CANCELACIÓN' || m.type === 'AJUSTE') ? 'movement-ajuste' : '';
                         const qtyTxt = m.qty > 0 ? `+${m.qty}` : `${m.qty}`;
                         return `<tr>
                           <td><strong>${esc(m.id)}</strong></td>
@@ -1042,8 +1042,16 @@
     const full = all.reduce((a, s) => a + s.FULL, 0);
     const dev = all.reduce((a, s) => a + s.DEV, 0);
     const surtidasSinSalida = (db.derived && db.derived.surtidasSinSalida) || 0;
+    const showPending = !!db.requestedChangesEnabled;
+    const stockAdjusts = (db.derived && db.derived.stockAdjustments) || [];
+    const pendingStockAdjusts = stockAdjusts.filter((a) => a.status === 'PENDIENTE');
+    const resolvedStockAdjusts = stockAdjusts.filter((a) => a.status !== 'PENDIENTE').slice(0, 6);
 
     const ocf = HubDB.ocf;
+    const unitForNp = (np) => {
+      const u = ocf ? ocf.unitShort(ocf.getStockUnit(np)) : 'pza';
+      return u || 'pza';
+    };
     const rowsHtml = filtered.length
       ? filtered
           .map((s) => {
@@ -1069,7 +1077,10 @@
                             <td>${esc(e.condition)}</td>
                             <td>${esc(e.supplier)}</td>
                             <td>${ocf ? ocf.formatNumberSmart(e.total) : e.total}</td>
-                            <td><button type="button" onclick="HubViewsInv.openTrace('${esc(e.entryNumber)}')">Trazabilidad</button></td>
+                            <td class="row-actions">
+                              <button type="button" onclick="HubViewsInv.openTrace('${esc(e.entryNumber)}')">Trazabilidad</button>
+                              ${showPending && e.total > 0 ? `<button type="button" class="hub-btn-sm" data-hub-permission="stockAdjustRequest" onclick="HubViewsInv.openStockAdjustModal('${esc(s.np)}', '${esc(s.owner)}', '${esc(e.entryNumber)}')">− Ajustar</button>` : ''}
+                            </td>
                           </tr>`
                         )
                         .join('')}
@@ -1085,11 +1096,49 @@
               <td>${fmtU(s.FULL)}</td>
               <td>${fmtU(s.DEV)}</td>
               <td><strong>${fmtU(s.total)}</strong>${tag ? ` <small class="unit-tag">${esc(tag)}</small>` : ''}</td>
-              <td><button type="button" onclick="HubViewsInv.toggleStock('${esc(key)}')">${isExp ? 'Ocultar' : 'Entradas'}</button></td>
+              <td class="row-actions">
+                <button type="button" onclick="HubViewsInv.toggleStock('${esc(key)}')">${isExp ? 'Ocultar' : 'Entradas'}</button>
+                ${showPending && s.total > 0 ? `<button type="button" class="hub-btn-sm" data-hub-permission="stockAdjustRequest" onclick="HubViewsInv.openStockAdjustModal('${esc(s.np)}', '${esc(s.owner)}', 'PEPS')">− Ajustar</button>` : ''}
+              </td>
             </tr>${subRows}`;
           })
           .join('')
       : '<tr><td colspan="7" class="empty">No hay existencias para este filtro.</td></tr>';
+
+    const stockAdjustPanelHtml = showPending && (pendingStockAdjusts.length || resolvedStockAdjusts.length)
+      ? `<section class="catalog-card" style="padding:14px 16px;margin-bottom:16px;border-left:4px solid ${pendingStockAdjusts.length ? '#ea580c' : '#16a34a'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:${pendingStockAdjusts.length ? '10px' : '6px'};">
+            <div>
+              <strong style="color:#0f172a;font-size:14px;">Ajustes a la baja de existencias · Cambio #47</strong>
+              <span style="margin-left:8px;font-size:12px;color:#64748b;">Solo a la baja (hacia arriba entra por release) · Confirma Coordinación (BIZOP)</span>
+            </div>
+            ${pendingStockAdjusts.length ? `<span style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;">${pendingStockAdjusts.length} por confirmar</span>` : ''}
+          </div>
+          ${pendingStockAdjusts.map((a) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;margin-bottom:6px;color:#9a3412;font-size:13px;">
+              <div>
+                <strong>${esc(a.code)} · Ajuste por confirmar:</strong>
+                <code>${esc(a.np)}</code> <strong>−${a.qty.toLocaleString('es-MX')} ${esc(unitForNp(a.np))}</strong> en <strong>${esc(a.warehouse)}</strong>
+                (${a.entryNumber === 'PEPS' ? 'PEPS automático' : esc(a.entryNumber)}) ·
+                Motivo: <em>${esc(a.reason)}</em> ·
+                Solicitó <strong>${esc(a.requestedBy)}</strong> (${esc(a.requestedAt)})
+              </div>
+              <button type="button" class="hub-btn-sm primary" data-hub-permission="stockAdjustConfirm" onclick="HubViewsInv.openResolveStockAdjustModal(${a.id})">Revisar (BIZOP)</button>
+            </div>
+          `).join('')}
+          ${resolvedStockAdjusts.length ? `
+            <div style="font-size:12px;color:#64748b;margin-top:6px;display:grid;gap:4px;">
+              ${resolvedStockAdjusts.map((a) => `
+                <div>
+                  <strong style="color:${a.status === 'CONFIRMADO' ? '#15803d' : '#b91c1c'};">${esc(a.code)} · ${a.status === 'CONFIRMADO' ? 'CONFIRMADO' : 'RECHAZADO'}:</strong>
+                  <code>${esc(a.np)}</code> −${a.qty.toLocaleString('es-MX')} ${esc(unitForNp(a.np))} en ${esc(a.warehouse)}
+                  ${a.allocations && a.allocations.length ? `(${a.allocations.map((al) => `${esc(al.entryNumber)}: −${al.qty}`).join(', ')})` : ''} ·
+                  ${esc(a.reason)} · solicitó ${esc(a.requestedBy)} · ${a.status === 'CONFIRMADO' ? 'confirmó' : 'rechazó'} ${esc(a.resolvedBy)} (${esc(a.resolvedAt)})
+                </div>
+              `).join('')}
+            </div>` : ''}
+        </section>`
+      : '';
 
     return `
       <main class="inventory-page stock-page">
@@ -1098,7 +1147,10 @@
             <h1>Existencias</h1>
             <p>Existencia por número de parte, propietario y almacén. Lo de compras se consulta en la ventana de trazabilidad.</p>
           </div>
-          <button type="button" class="upload" onclick="HubViewsInv.exportStock()">${downloadSvg}Descargar XLSX</button>
+          <div class="header-actions">
+            ${showPending ? `<button type="button" data-hub-permission="stockAdjustRequest" onclick="HubViewsInv.openStockAdjustModal()">− Ajustar existencia</button>` : ''}
+            <button type="button" class="upload" onclick="HubViewsInv.exportStock()">${downloadSvg}Descargar XLSX</button>
+          </div>
         </header>
 
         <section class="summary-grid">
@@ -1107,6 +1159,8 @@
           <article class="summary-card"><small>DEV</small><strong>${dev.toLocaleString('es-MX')}</strong><span>Devoluciones</span></article>
           <article class="summary-card"><small>SURTIDAS SIN SALIDA</small><strong>${surtidasSinSalida.toLocaleString('es-MX')}</strong><span>Ventas surtidas que faltan por salir</span></article>
         </section>
+
+        ${stockAdjustPanelHtml}
 
         <section class="catalog-card filters">
           <label>Buscar<input id="inv-stock-search" placeholder="Clave o descripción" value="${esc(invState.stockQuery)}" oninput="HubViewsInv.setStockFilter('stockQuery', this.value)"></label>
@@ -1972,6 +2026,140 @@
         </div>`;
     }
 
+    if (type === 'adjust_stock') {
+      const cfg = payload || {};
+      const selNp = cfg.np || invState.partPickerSelected || '';
+      const selOwner = cfg.owner || '';
+      const selWh = cfg.warehouse || 'AZ';
+      const selEntry = cfg.entryNumber || 'PEPS';
+      const stockRows = (d.existencias || []).filter((s) => s.total > 0);
+      const owners = (d.fiscalEntities || []).filter((o) => o.active);
+      const ocf = HubDB.ocf;
+      const uShort = selNp && ocf ? (ocf.unitShort(ocf.getStockUnit(selNp)) || 'pza') : 'pza';
+      const matchingEntries = (d.entries || []).filter((e) =>
+        e.status !== 'CANCELADA' && e.np === selNp && (!selOwner || e.owner === selOwner) && (e.stock[selWh] || 0) > 0
+      );
+      const availWh = selEntry && selEntry !== 'PEPS'
+        ? ((matchingEntries.find((e) => e.entryNumber === selEntry) || {}).stock || {})[selWh] || 0
+        : matchingEntries.reduce((acc, e) => acc + (e.stock[selWh] || 0), 0);
+      const defaultRequester = (global.HubRoles && typeof global.HubRoles.activeUserName === 'function' && global.HubRoles.isEnabled && global.HubRoles.isEnabled())
+        ? global.HubRoles.activeUserName()
+        : '';
+
+      if (global.HubPartPicker) {
+        HubPartPicker.registerCallback('stockadj-part', (np) => {
+          invState.partPickerSelected = np;
+          const match = stockRows.find((s) => s.np === np);
+          invState.modal = {
+            type: 'adjust_stock',
+            payload: { np, owner: match ? match.owner : selOwner, warehouse: selWh, entryNumber: 'PEPS' }
+          };
+          HubApp.render();
+        });
+      }
+
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
+          <form class="purchase-order-modal" oninput="this.querySelector('[data-error]').textContent=''" onsubmit="event.preventDefault(); HubViewsInv.submitStockAdjust(this);">
+            <header>
+              <h2>Solicitar ajuste a la baja de existencia</h2>
+              <button type="button" onclick="HubViewsInv.closeModal()">×</button>
+            </header>
+            <div class="purchase-order-form">
+              <p class="full hint"><strong>Solo a la baja</strong> por diferencia (conteo físico, merma o daño). Para subir existencias siempre se usa orden de compra y release. No cambia el inventario hasta que <strong>Coordinación (BIZOP)</strong> lo confirme.</p>
+              <label class="full">Número de parte *
+                ${HubPartPicker.render({ id: 'stockadj', value: selNp, placeholder: 'Escribe la clave o descripción…' })}
+              </label>
+              <label>Propietario
+                <select name="owner" onchange="HubViewsInv.updateStockAdjustField('owner', this.value)">
+                  <option value="">Automático</option>
+                  ${owners.map((o) => `<option value="${esc(o.rfc)}" ${selOwner === o.rfc ? 'selected' : ''}>${esc(o.rfc)}</option>`).join('')}
+                </select>
+              </label>
+              <label>Almacén *
+                <select name="warehouse" onchange="HubViewsInv.updateStockAdjustField('warehouse', this.value)">
+                  ${['AZ', 'FULL', 'DEV'].map((w) => {
+                    const tot = (d.entries || []).filter((e) => e.status !== 'CANCELADA' && e.np === selNp && (!selOwner || e.owner === selOwner)).reduce((acc, e) => acc + (e.stock[w] || 0), 0);
+                    return `<option value="${w}" ${selWh === w ? 'selected' : ''}>${w}${selNp ? ` (disponible: ${tot.toLocaleString('es-MX')} ${esc(uShort)})` : ''}</option>`;
+                  }).join('')}
+                </select>
+              </label>
+              <label>Entrada a descontar
+                <select name="entryNumber" onchange="HubViewsInv.updateStockAdjustField('entryNumber', this.value)">
+                  <option value="PEPS" ${selEntry === 'PEPS' ? 'selected' : ''}>Automático (PEPS · entrada más antigua)</option>
+                  ${matchingEntries.map((e) => `<option value="${esc(e.entryNumber)}" ${selEntry === e.entryNumber ? 'selected' : ''}>${esc(e.entryNumber)} · disp. ${(e.stock[selWh] || 0).toLocaleString('es-MX')} ${esc(uShort)} (${esc(e.receivedAt)})</option>`).join('')}
+                </select>
+              </label>
+              <label>Cantidad a descontar (${esc(uShort)}) *
+                <input type="number" name="qty" min="1" ${availWh > 0 ? `max="${availWh}"` : ''} step="any" required placeholder="Ej. 2">
+                <small class="unit-hint">${selNp ? `Máximo disponible en ${esc(selWh)}: ${availWh.toLocaleString('es-MX')} ${esc(uShort)}` : 'Selecciona un número de parte para ver el disponible.'}</small>
+              </label>
+              <label class="full">Motivo de la diferencia *
+                <input name="reason" required placeholder="Ej. Diferencia en conteo físico, pieza dañada o merma">
+              </label>
+              <label class="full">Solicita (nombre) *
+                <input name="by" required value="${esc(defaultRequester)}" placeholder="Ej. Almacén / Marco">
+              </label>
+              <p class="full modal-error" data-error aria-live="polite"></p>
+            </div>
+            <footer>
+              <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
+              <button type="submit" class="upload">Enviar a confirmación (BIZOP)</button>
+            </footer>
+          </form>
+        </div>`;
+    }
+
+    if (type === 'resolve_stock_adjust') {
+      const a = payload;
+      const ocf = HubDB.ocf;
+      const uShort = ocf ? (ocf.unitShort(ocf.getStockUnit(a.np)) || 'pza') : 'pza';
+      const activeEntries = (d.entries || []).filter((e) => e.status !== 'CANCELADA' && e.np === a.np && (!a.owner || e.owner === a.owner));
+      const availNow = a.entryNumber && a.entryNumber !== 'PEPS'
+        ? (((activeEntries.find((e) => e.entryNumber === a.entryNumber) || {}).stock || {})[a.warehouse] || 0)
+        : activeEntries.reduce((acc, e) => acc + ((e.stock || {})[a.warehouse] || 0), 0);
+      const afterQty = Math.max(0, availNow - a.qty);
+      const defaultConfirmer = (global.HubRoles && typeof global.HubRoles.activeUserName === 'function' && global.HubRoles.isEnabled && global.HubRoles.isEnabled())
+        ? global.HubRoles.activeUserName()
+        : '';
+
+      return `
+        <div class="modal-backdrop" onclick="if(event.target===this) HubViewsInv.closeModal()">
+          <form class="purchase-order-modal" oninput="this.querySelector('[data-error]').textContent=''" onsubmit="event.preventDefault(); HubViewsInv.submitResolveStockAdjust(this, ${a.id}, true);">
+            <header>
+              <h2>Confirmar ajuste de existencia · ${esc(a.code)}</h2>
+              <button type="button" onclick="HubViewsInv.closeModal()">×</button>
+            </header>
+            <div class="purchase-order-form">
+              <p class="full hint">Solicitó <strong>${esc(a.requestedBy)}</strong> (${esc(a.requestedAt)}) · Motivo: <strong>${esc(a.reason)}</strong>. Al confirmar se descuenta la existencia y se registra movimiento <code>AJUSTE</code> en el Kardex.</p>
+              <div class="full lines">
+                <table>
+                  <thead><tr><th>Número de parte</th><th>Almacén / Entrada</th><th>Disponible hoy</th><th>Ajuste</th><th>Quedará</th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>${esc(a.np)}</strong><small style="display:block;color:#64748b;">${esc(a.owner)}</small></td>
+                      <td><strong>${esc(a.warehouse)}</strong> · ${a.entryNumber === 'PEPS' ? 'PEPS automático' : esc(a.entryNumber)}</td>
+                      <td>${availNow.toLocaleString('es-MX')} ${esc(uShort)}</td>
+                      <td style="color:#b91c1c;font-weight:700;">−${a.qty.toLocaleString('es-MX')} ${esc(uShort)}</td>
+                      <td><strong>${afterQty.toLocaleString('es-MX')} ${esc(uShort)}</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <label class="full">Confirma o rechaza · Coordinación (BIZOP) *
+                <input name="by" required value="${esc(defaultConfirmer)}" placeholder="Nombre de quien autoriza (distinto a quien solicitó)">
+              </label>
+              <p class="full modal-error" data-error aria-live="polite"></p>
+            </div>
+            <footer>
+              <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
+              <button type="button" onclick="HubViewsInv.submitResolveStockAdjust(this.form, ${a.id}, false)">Rechazar</button>
+              <button type="submit" class="upload">Confirmar ajuste (−)</button>
+            </footer>
+          </form>
+        </div>`;
+    }
+
     if (type === 'new_transfer') {
       const parts = d.numerosDeParte || [];
       const owners = (d.fiscalEntities || []).filter((o) => o.active);
@@ -2395,6 +2583,58 @@
       if (!res.ok) { form.querySelector('[data-error]').textContent = res.error; return; }
       HubViewsInv.closeModal();
     },
+    openStockAdjustModal(np, owner, entryNumber) {
+      invState.modalError = '';
+      invState.partPickerSelected = np || '';
+      invState.modal = {
+        type: 'adjust_stock',
+        payload: { np: np || '', owner: owner || '', warehouse: 'AZ', entryNumber: entryNumber || 'PEPS' }
+      };
+      HubApp.render();
+    },
+    updateStockAdjustField(field, value) {
+      if (!invState.modal || invState.modal.type !== 'adjust_stock') return;
+      invState.modal.payload[field] = value;
+      if (field === 'warehouse' || field === 'owner') invState.modal.payload.entryNumber = 'PEPS';
+      HubApp.render();
+    },
+    submitStockAdjust(form) {
+      const fd = new FormData(form);
+      const np = invState.partPickerSelected || (invState.modal && invState.modal.payload && invState.modal.payload.np) || '';
+      const res = HubDB.actions.requestStockAdjust({
+        np,
+        owner: fd.get('owner'),
+        warehouse: fd.get('warehouse'),
+        entryNumber: fd.get('entryNumber'),
+        qty: fd.get('qty'),
+        reason: fd.get('reason'),
+        by: fd.get('by')
+      });
+      if (!res.ok) {
+        const errEl = form.querySelector('[data-error]');
+        if (errEl) errEl.textContent = res.error;
+        return;
+      }
+      HubViewsInv.closeModal();
+    },
+    openResolveStockAdjustModal(id) {
+      const a = ((HubDB.state.derived && HubDB.state.derived.stockAdjustments) || []).find((x) => x.id === id);
+      if (!a) return;
+      invState.modalError = '';
+      invState.modal = { type: 'resolve_stock_adjust', payload: a };
+      HubApp.render();
+    },
+    submitResolveStockAdjust(form, id, approve) {
+      const by = String(new FormData(form).get('by') || '').trim();
+      const res = HubDB.actions.resolveStockAdjust(id, { approve, by });
+      if (!res.ok) {
+        const errEl = form.querySelector('[data-error]');
+        if (errEl) errEl.textContent = res.error;
+        return;
+      }
+      HubViewsInv.closeModal();
+    },
+
     openCloseOrderModal(id) {
       const o = (HubDB.state.derived.ordenes || []).find((x) => x.id === id);
       if (o) { invState.modal = { type: 'close_order', payload: o }; HubApp.render(); }

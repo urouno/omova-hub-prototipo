@@ -58,6 +58,8 @@
     ['Existencias, traslados y movimientos', [
       ['25', 'stockRead', 'Consultar existencias, PEPS y trazabilidad', '*'],
       ['25', 'stockExport', 'Descargar Excel de existencias', office],
+      ['25', 'stockAdjustRequest', 'Solicitar ajuste a la baja de existencia', 'coord planning ops receiving picking'],
+      ['25', 'stockAdjustConfirm', 'Confirmar o rechazar ajuste a la baja de existencia (Coordinación / BIZOP)', 'coord'],
       ['26', 'transferCreate', 'Ejecutar traslado', ops],
       ['27', 'transferCancel', 'Cancelar traslado y descargar Excel', ops],
       ['28', 'movementRead', 'Consultar, rastrear y descargar el Kardex', office + ' read'],
@@ -133,7 +135,7 @@
     '/inventario/ordenes-de-compra': ['orderRead', 'orderCreate', 'orderOp', 'orderAmend', 'orderCost', 'releaseCreate', 'orderClose', 'orderDelete', 'orderExport'],
     '/inventario/recepcion-de-material': ['receive', 'receiveRead', 'receiveRemove'],
     '/inventario/ingresos': ['ingress', 'historic', 'entryCondition', 'entryCost', 'entryPedimento', 'entryCancel', 'entryExport'],
-    '/inventario/existencias': ['stockRead', 'stockExport'],
+    '/inventario/existencias': ['stockRead', 'stockExport', 'stockAdjustRequest', 'stockAdjustConfirm'],
     '/inventario/traslados': ['transferCreate', 'transferCancel'],
     '/omova-hub': ['recipeRead', 'recipeUpload', 'recipeConfirm'],
     '/ventas/cargar': ['saleCreate', 'saleRecipe', 'saleDispatch', 'saleEnable'],
@@ -233,6 +235,7 @@
     createOrder: 'orderCreate', assignOrderNumber: (_, type) => type === 'op' ? 'orderOp' : 'orderCreate',
     amendOrder: 'orderAmend', updateOrderCosts: 'orderCost', createRelease: 'releaseCreate',
     requestReleaseAdjust: 'releaseCreate', resolveReleaseAdjust: 'releaseAdjustConfirm',
+    requestStockAdjust: 'stockAdjustRequest', resolveStockAdjust: 'stockAdjustConfirm',
     closeOrder: 'orderClose', deleteOrder: 'orderDelete', deleteRelease: 'orderDelete',
     receiveRelease: 'receive', removeReception: 'receiveRemove', ingressRelease: 'ingress', historicIngress: 'historic',
     updateEntry: (_, patch) => [
@@ -275,6 +278,8 @@
     openHistoricIngressModal: 'historic', submitHistoricIngress: 'historic',
     openEditEntryModal: ['entryCondition', 'entryCost', 'entryPedimento'], submitEditEntry: ['entryCondition', 'entryCost', 'entryPedimento'],
     exportIngress: 'entryExport', exportOrders: 'orderExport', exportTransfers: 'transferCancel', exportStock: 'stockExport',
+    openStockAdjustModal: 'stockAdjustRequest', submitStockAdjust: 'stockAdjustRequest',
+    openResolveStockAdjustModal: 'stockAdjustConfirm', submitResolveStockAdjust: 'stockAdjustConfirm',
     openTransferModal: 'transferCreate', submitTransfer: 'transferCreate'
   };
 

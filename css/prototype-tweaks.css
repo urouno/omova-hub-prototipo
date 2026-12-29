@@ -1305,13 +1305,6 @@ details[open] > summary .hub-change-chevron {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Cambio #55: estatus sin color en Listados base */
-.hub-pending .inventory-page .fiscal-entities-card .entity-status {
-  background: transparent;
-  border-color: transparent;
-  color: inherit;
-}
-
 /* =========================================================================
    Cambio #45: Vista previa de comanda impresa (años AFZ / medida cm OCF)
    ========================================================================= */

@@ -207,10 +207,10 @@
   }
 
   // =========================================================================
-  // 1. PANEL DE CONTROL (/dashboards/main) — 1:1 con producción (switch apagado) / Cambio #41 (switch encendido)
+  // 1. PANEL DE CONTROL (/dashboards/main) — Cambio #41 verificado en línea (29-dic-2026)
   // =========================================================================
   function renderDashboard(db) {
-    if (!db || !db.requestedChangesEnabled) {
+    if (!db) {
       return `<div dusk="dashboard-main"><div class="mb-3"></div></div>`;
     }
     const d = db.derived || {};

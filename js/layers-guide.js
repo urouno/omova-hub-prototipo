@@ -111,6 +111,13 @@
       actions: [
         { label: 'Ver Devueltas y XLSX', layer: 1, route: '/ventas', before: () => { if (global.HubViewsVentas) HubViewsVentas.setField('reviewExitFilter', 'returned'); } }
       ]
+    },
+    {
+      id: '56',
+      code: '#56',
+      title: 'Formato siempre real en Cargar ventas (Sin stock y Cancelada en su lugar)',
+      summary: 'En línea, SIN STOCK sale en la columna Formato, y no es un formato. Formato debe mostrar solo Individual, Conjunta o Individual + Full; Sin stock y su motivo van en Fecha/hora de entrega, y Cancelada y su motivo, bajo el número de venta.',
+      actions: [{ label: 'Ver en Cargar ventas', layer: 1, route: '/ventas/cargar' }]
     }
   ];
 

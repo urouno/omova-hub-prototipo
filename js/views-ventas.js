@@ -278,9 +278,10 @@
             const isOutOfStock = s.status === 'out_of_stock' || s.requiresReschedule;
             const isJoint = s.items.length > 1;
 
-            const formatLabel = isCancelled
+            // En línea el estatus reemplaza al formato; con el cambio #56 Formato muestra siempre cómo se cargó la venta
+            const formatLabel = !pending && isCancelled
               ? 'CANCELADA'
-              : reqEnabled && isOutOfStock
+              : !pending && isOutOfStock
               ? 'SIN STOCK'
               : isJoint
               ? 'CONJUNTA'
@@ -311,13 +312,16 @@
               </td>
               <td>
                 ${esc(s.number)}
+                ${pending && isCancelled ? `<small class="report-tag"><strong>Cancelada</strong>${s.reportNote && !/^(venta )?cancelada$/i.test(s.reportNote.trim()) ? ` ${esc(s.reportNote)}` : ''}</small>` : ''}
                 ${pending && s.replacedCancelled ? '<span class="req-change-badge">Reemplaza cancelada</span>' : ''}
               </td>
               <td>${esc(loadChannelLabel(s.channel, reqEnabled))}</td>
-              <td>${isOutOfStock ? 'Entrega por reprogramar' : esc(saleDate(s.deliveryAt))}</td>
+              <td>${pending && isOutOfStock && !isCancelled
+                ? `Entrega por reprogramar<small class="report-tag"><strong>Sin stock</strong>${s.reportNote && !/^sin stock( físico)?$/i.test(s.reportNote.trim()) ? ` ${esc(s.reportNote)}` : ''}</small>`
+                : isOutOfStock ? 'Entrega por reprogramar' : esc(saleDate(s.deliveryAt))}</td>
               <td>
                 <span class="badge">${formatLabel}</span>
-                ${isCancelled && s.reportNote ? `<small class="report-tag">${esc(s.reportNote)}</small>` : isOutOfStock ? `<small class="report-tag">${esc(s.reportNote || 'Sin stock físico')}</small>` : ''}
+                ${pending ? '' : isCancelled && s.reportNote ? `<small class="report-tag">${esc(s.reportNote)}</small>` : isOutOfStock ? `<small class="report-tag">${esc(s.reportNote || 'Sin stock físico')}</small>` : ''}
               </td>
               <td>
                 ${isJoint

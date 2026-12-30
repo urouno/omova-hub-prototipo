@@ -40,7 +40,7 @@
     'TUBO MEDIDOR', 'TAPA FILTRO', 'RETEN BOMBA', 'SOLENOIDE', 'KIT TROMPOS',
     'VALVULA PISTON', 'SELLOS', 'BUJES', 'RADIADOR', 'ARNES',
     'KIT FIBRA', 'KIT FORRAR', 'FIBRA', 'RESINA',
-    'KIT FORRAR + FLAKES', 'KIT FIBRA + FLAKES', 'FIBRA + FLAKES'
+    'KIT FORRAR + FLAKES', 'KIT FIBRA + FLAKES', 'FLAKES'
   ];
 
   function nowLocalDefaults() {
@@ -624,26 +624,6 @@
       </div>`;
   }
 
-  function surtidoExtra(s, d) {
-    const ocf = HubDB.ocf;
-    const partsRef = (d && d.numerosDeParte) || [];
-    const badge = s.items.some((it) => it.recipeModified) ? '<span class="req-change-badge modified">Receta ajustada en venta</span>' : '';
-    const rows = s.items.map((it) => {
-      const recMatch = (d.recetas || []).find((r) => String(r.ID_Omova || '').toUpperCase() === String(it.idOmova || '').toUpperCase());
-      const largo = it.largoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Inicio) : 0);
-      const alto = it.altoCm || (recMatch && ocf && ocf.isOcfRecipe(recMatch) ? HubDB.num(recMatch.Año_Final) : 0);
-      const fib = (it.components || []).find((c) => /^OCF-\d+$/i.test(c.np));
-      const forged = fib && ocf && ocf.isForgedFiber && ocf.isForgedFiber(fib.np);
-      const banner = !fib ? ''
-        : forged ? `<div class="ocf-cut-banner">⚖ <strong>Pesar ${ocf.formatNumberSmart(fib.qty)} g</strong> de <code>${esc(fib.np)}</code></div>`
-        : largo > 0 && alto > 0 ? `<div class="ocf-cut-banner">✂ <strong>Cortar ${largo} × ${alto} cm</strong> → descuenta <strong>${ocf.formatNumberSmart(fib.qty)} cm²</strong> de <code>${esc(fib.np)}</code></div>`
-        : '';
-      const comps = (it.components || []).map((c) => `<span><strong>${esc(c.np)}</strong> · ${esc(ocf ? ocf.formatQtyWithUnit(c.qty, c.np, partsRef) : String(c.qty))}</span>`).join(' · ');
-      return `${banner}<div><strong>${esc(it.idOmova)}:</strong> ${comps}</div>`;
-    }).join('');
-    return `${badge}<div class="mock-products">${rows}</div>`;
-  }
-
   function renderPanelSurtido(db) {
     const d = db.derived || {};
     const reqEnabled = true; const pending = !!db.requestedChangesEnabled;
@@ -685,12 +665,11 @@
                   ${s.items.length > 1
                     ? `<span>VENTA CONJUNTA · ${s.items.length} PRODUCTOS</span><button type="button" class="products-button" onclick="HubViewsVentas.toggleExpandPubs(${s.id})">${salesState.expandedProducts[s.id] ? '⌃ Ocultar productos' : '› Ver productos'} <i>${s.items.length}</i></button>${salesState.expandedProducts[s.id] ? `<div class="mock-products">${s.items.map((it, i) => `<div>Producto ${i + 1} de ${s.items.length} · <strong>${esc(it.title)}</strong></div>`).join('')}</div>` : ''}`
                     : `<span>NOMBRE DE LA PUBLICACIÓN</span><strong>${esc(first.title)}</strong><b class="product-tag">${esc(first.classification || 'KF')}</b>`}
-                  ${pending ? surtidoExtra(s, d) : ''}
                 </div>
 
                 <div class="fulfillment-actions">
                   ${s.pendingStock
-                    ? (pending ? `<small>${esc(s.reportNote || 'Reportada sin stock físico')}</small>` : '')
+                    ? ''
                     : `<button type="button" class="print-order" onclick="HubViewsVentas.printOrder(${s.id})">${SVG_PRINT}${s.printed ? 'Reimprimir comanda' : 'Imprimir comanda'}</button>
                        ${s.printed ? '<span class="printed-order"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg>Comanda impresa</span>' : ''}
                        <button type="button" class="scan-button" onclick="HubViewsVentas.openScanModal(${s.id})">${SVG_BARS}Escanear y validar</button>`}

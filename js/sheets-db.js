@@ -362,7 +362,7 @@
         o.status = 'CONSUMIDA';
       }
     } else {
-      o.status = anyOrdered ? 'PARCIAL' : 'ABIERTA';
+      o.status = anyOrdered ? 'PARCIAL' : 'PREAUTORIZADA';
     }
   }
 
@@ -497,8 +497,7 @@
   // ---------- Datos iniciales realistas del HUB ----------
   function buildSeedOps() {
     const fiscalEntities = [
-      { id: 1, rfc: 'MOVO9710209P9', name: 'OMOVA COMERCIALIZADORA S.A. DE C.V.', relationship: 'own', active: true },
-      { id: 2, rfc: 'AAU190722QM4', name: 'AFINAZONE AUTOMOTRIZ S.A. DE C.V.', relationship: 'customer', active: true }
+      { id: 1, rfc: 'MOVO9710209P9', name: 'OMOVA COMERCIALIZADORA S.A. DE C.V.', relationship: 'own', active: true }
     ];
     const suppliers = [
       { id: 1, taxId: 'LIYUN-CN01', name: 'LIYUN TRANSMISSION PARTS', origin: 'Internacional', terms: 'Crédito 30 días', active: true },
@@ -519,11 +518,11 @@
       { np: 'OMF-006', oem: '31726-1XF00', desc: 'FILTRO CARTUCHO JF011E NISSAN SENTRA / X-TRAIL', cat: 'FILTRO CARTUCHO JF011 IMPORTACIÓN', unit: 'PZA', r1: '42', r3: '114', r6: '210', r12: '372' },
       { np: 'OMJ-011', oem: '31397-1XF0C', desc: 'JUNTA DE CÁRTER JF011E HULE-METAL 18 HOYOS', cat: 'JUNTA JF011 NISSAN IMPORTACIÓN', unit: 'PZA', r1: '39', r3: '102', r6: '180', r12: '336' },
       { np: 'OMC-004', oem: '31728-1XF03', desc: 'FILTRO CUERPO DE VÁLVULAS JF011E TOMA CORTA', cat: 'FILTRO CUERPO VALVULAS', unit: 'PZA', r1: '27', r3: '75', r6: '132', r12: '228' },
-      { np: 'OMA-001', oem: '999MP-NS200P', desc: 'ACEITE TRANSMISIÓN CVT NS-2 / NS-3 BOTELLA 946ML', cat: 'ACEITE TRANSMISION CVT', unit: 'LT', r1: '185', r3: '492', r6: '900', r12: '1680' },
+      { np: 'OMA-001', oem: '999MP-NS200P', desc: 'ACEITE TRANSMISIÓN CVT NS-2 / NS-3 BOTELLA 946ML', cat: 'ACEITE TRANSMISION CVT', unit: 'LTS', r1: '185', r3: '492', r6: '900', r12: '1680' },
       { np: 'OMOR-002', oem: '31526-1XG0A', desc: 'O-RING ENFRIADOR TRANSMISIÓN CVT JF011E', cat: 'O-RING', unit: 'PZA', r1: '40', r3: '108', r6: '192', r12: '348' },
-      { np: 'OMSL-001', oem: 'JF011-SOL-01', desc: 'KIT DE SOLENOIDES JF011E RE0F10A', cat: 'SOLENOIDE', unit: 'KIT', r1: '11', r3: '27', r6: '48', r12: '84' },
+      { np: 'OMSL-001', oem: 'JF011-SOL-01', desc: 'KIT DE SOLENOIDES JF011E RE0F10A', cat: 'SOLENOIDE', unit: 'PZA', r1: '11', r3: '27', r6: '48', r12: '84' },
       { np: 'OMSTK-01', oem: 'N/A', desc: 'STICKER GARANTÍA Y KILOMETRAJE AFINAZONE', cat: 'STICKER', unit: 'PZA', r1: '90', r3: '255', r6: '480', r12: '900' },
-      { np: 'OMAC-DRV-CVT', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN CVT DRIVE', cat: 'ACEITE TRANSMISIÓN CVT', unit: 'LITRO', r1: '0', r3: '0', r6: '0', r12: '0' }
+      { np: 'OMAC-DRV-CVT', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN CVT DRIVE', cat: 'ACEITE TRANSMISIÓN CVT', unit: 'LTS', r1: '0', r3: '0', r6: '0', r12: '0' }
     ];
 
     const orders = [
@@ -551,7 +550,7 @@
         supplier: 'STUNT MÉXICO S.A.',
         supplierOrigin: 'Nacional',
         owner: 'MOVO9710209P9',
-        status: 'ABIERTA',
+        status: 'PREAUTORIZADA',
         notes: 'Reposición aceites CVT y solenoides',
         closedReason: '',
         lines: [
@@ -1200,11 +1199,41 @@
     recipeOnlyCodes = ops.recipeOnlyCodes;
   }
 
+  // Deja los datos de prueba (hoja, demo y lo guardado en el navegador) con los nombres del HUB en línea
+  const DEMO_OWNER = 'MOVO9710209P9';
+  const RETIRED_OWNERS = ['AFZ210415ABC', 'AAU190722QM4'];
+  const ONLINE_UNITS = { PZ: 'PZA', PIEZA: 'PZA', PIEZAS: 'PZA', LITRO: 'LTS', LITROS: 'LTS', LT: 'LTS' };
+
+  function alignWithOnline(ops) {
+    if (Array.isArray(ops.fiscalEntities)) {
+      const kept = ops.fiscalEntities.filter((f) => !RETIRED_OWNERS.includes(String(f.rfc || '').toUpperCase()));
+      if (kept.length) ops.fiscalEntities = kept;
+    }
+    const swapOwner = (node) => {
+      if (!node || typeof node !== 'object') return;
+      Object.keys(node).forEach((k) => {
+        const v = node[k];
+        if (typeof v === 'string') {
+          RETIRED_OWNERS.forEach((rfc) => { if (node[k].includes(rfc)) node[k] = node[k].split(rfc).join(DEMO_OWNER); });
+        } else swapOwner(v);
+      });
+    };
+    swapOwner(ops);
+    (ops.parts || []).forEach((p) => {
+      const u = String(p.unit || '').trim().toUpperCase();
+      if (ONLINE_UNITS[u]) p.unit = ONLINE_UNITS[u];
+    });
+    (ops.orders || []).forEach((o) => { if (o.status === 'ABIERTA') o.status = 'PREAUTORIZADA'; });
+    (ops.recipes || []).forEach((r) => { if (r.Clasificación_Producto === 'FIBRA + FLAKES') r.Clasificación_Producto = 'KIT FIBRA'; });
+    (ops.hubImports || []).forEach((imp) => (imp.rows || []).forEach((r) => { if (r.classification === 'FIBRA + FLAKES') r.classification = 'KIT FIBRA'; }));
+  }
+
   // Garantiza escenarios de prueba visibles para todos los cambios propuestos (16-28),
   // tanto en modo local como después de sincronizar con Google Sheets.
   function ensureDemoScenarios(ops) {
     if (!ops) return ops;
     dropFillerParts(ops);
+    alignWithOnline(ops);
     const owner = (ops.fiscalEntities && ops.fiscalEntities[0] && ops.fiscalEntities[0].rfc) || 'MOVO9710209P9';
     const owner2 = (ops.fiscalEntities && ops.fiscalEntities[1] && ops.fiscalEntities[1].rfc) || owner;
     const ownerId = (ops.fiscalEntities && ops.fiscalEntities[0] && ops.fiscalEntities[0].id) || 1;
@@ -1768,7 +1797,7 @@
         supplier: 'TRANSPEED AUTOMOTIVE',
         supplierOrigin: 'Internacional',
         owner: owner2,
-        status: 'ABIERTA',
+        status: 'PREAUTORIZADA',
         notes: 'Pedido sensores y cárter CVT',
         closedReason: '',
         lines: [
@@ -1795,7 +1824,7 @@
         supplier: 'LIYUN TRANSMISSION PARTS',
         supplierOrigin: 'Internacional',
         owner,
-        status: 'ABIERTA',
+        status: 'PREAUTORIZADA',
         notes: 'Stock de seguridad temporada alta',
         closedReason: '',
         lines: [
@@ -2456,7 +2485,7 @@
         Directo: '',
         Descripción: 'Fibra Carbono 100x10cm + Flake Rojo',
         Transmisión: '',
-        Clasificación_Producto: 'FIBRA + FLAKES',
+        Clasificación_Producto: 'KIT FIBRA',
         Marca_Auto: '3K TWILL 2X2',
         Modelo_Auto: 'NEGRO',
         Año_Inicio: '100',
@@ -2470,8 +2499,8 @@
     ];
     // Partes y receta demo para Cambio 30: cantidades separadas por coma emparejadas con códigos
     const cambio30DemoParts = [
-      { np: 'OMAC-MTL-DCT', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN MOTUL MULTI DCTF', cat: 'ACEITE TRANSMISIÓN', unit: 'LITRO', r1: '0', r3: '0', r6: '0', r12: '0' },
-      { np: 'OMAC-MTL-MHF', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN MOTUL MULTI HF', cat: 'ACEITE TRANSMISIÓN', unit: 'LITRO', r1: '0', r3: '0', r6: '0', r12: '0' }
+      { np: 'OMAC-MTL-DCT', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN MOTUL MULTI DCTF', cat: 'ACEITE TRANSMISIÓN', unit: 'LTS', r1: '0', r3: '0', r6: '0', r12: '0' },
+      { np: 'OMAC-MTL-MHF', oem: 'N/A', desc: 'ACEITE TRANSMISIÓN MOTUL MULTI HF', cat: 'ACEITE TRANSMISIÓN', unit: 'LTS', r1: '0', r3: '0', r6: '0', r12: '0' }
     ];
     cambio30DemoParts.forEach((p) => {
       if (!ops.parts.some((x) => String(x.np || '').toUpperCase() === p.np)) {
@@ -3844,7 +3873,7 @@
           oem: cleanSheetVal(pick(p, ['OEM NUMBER', 'OEM'])) || 'N/A',
           desc: cleanSheetVal(pick(p, ['Descripción *', 'Descripción', 'Descripcion'])) || np,
           cat: cleanSheetVal(pick(p, ['Categoria *', 'Categoría', 'Categoria'])) || 'GENERAL',
-          unit: cleanSheetVal(pick(p, ['Unidad *', 'Unidad'])) || 'PZ',
+          unit: cleanSheetVal(pick(p, ['Unidad *', 'Unidad'])) || 'PZA',
           r1: cleanSheetVal(pick(p, ['Ritmo 1M'])) || '0',
           r3: cleanSheetVal(pick(p, ['Ritmo 3M'])) || '0',
           r6: cleanSheetVal(pick(p, ['Ritmo 6M'])) || '0',
@@ -3919,7 +3948,7 @@
         const oem = cleanSheetVal(pick(b, ['OEM NUMBER', 'OEM'])) || 'N/A';
         const desc = cleanSheetVal(pick(b, ['Descripción *', 'Descripción', 'Descripcion'])) || np;
         const cat = cleanSheetVal(pick(b, ['Categoria *', 'Categoría', 'Categoria'])) || 'SIN CATEGORÍA';
-        const unit = cleanSheetVal(pick(b, ['Unidad *', 'Unidad'])) || 'PZ';
+        const unit = cleanSheetVal(pick(b, ['Unidad *', 'Unidad'])) || 'PZA';
 
         if (!partsMap.has(np.toUpperCase())) {
           partsMap.set(np.toUpperCase(), { np, oem, desc, cat, unit, r1: '0', r3: '0', r6: '0', r12: '0' });
@@ -3969,7 +3998,7 @@
             supplier: supObj.name,
             supplierOrigin: supObj.origin,
             owner,
-            status: 'ABIERTA',
+            status: 'PREAUTORIZADA',
             notes: ocRaw ? 'Sincronizada desde Base_inicial_HUB' : `Importación ${impNum || 'Histórica'}`,
             closedReason: '',
             linesMap: new Map(),
@@ -4120,7 +4149,7 @@
           supplier: o.supplier,
           supplierOrigin: o.supplierOrigin,
           owner: o.owner,
-          status: o.hasActiveStage ? (o.ingressedTotal > 0 ? 'PARCIAL' : 'ABIERTA') : 'CONSUMIDA',
+          status: o.hasActiveStage ? (o.ingressedTotal > 0 ? 'PARCIAL' : 'PREAUTORIZADA') : 'CONSUMIDA',
           notes: o.notes,
           closedReason: '',
           latestDate: o.latestDate,
@@ -4167,7 +4196,7 @@
         oem: 'N/A',
         desc: 'ACEITE TRANSMISIÓN CVT DRIVE',
         cat: 'ACEITE TRANSMISIÓN CVT',
-        unit: 'LITRO',
+        unit: 'LTS',
         r1: '0',
         r3: '0',
         r6: '0',
@@ -4994,7 +5023,7 @@
         supplier: supplier || 'Sin proveedor previsto',
         supplierOrigin: supObj ? supObj.origin : 'Nacional',
         owner: owner || 'MOVO9710209P9',
-        status: 'ABIERTA',
+        status: 'PREAUTORIZADA',
         notes: notes || '',
         closedReason: '',
         lines: lines.map((l) => {
@@ -5139,7 +5168,7 @@
         if (o && o.status !== 'CERRADA') {
           o.status = o.lines.every((l) => l.ordered + l.closedShort >= l.authorized)
             ? 'CONSUMIDA'
-            : o.lines.some((l) => l.ordered > 0) ? 'PARCIAL' : 'ABIERTA';
+            : o.lines.some((l) => l.ordered > 0) ? 'PARCIAL' : 'PREAUTORIZADA';
         }
         if (r.stage === 'to_ingress' && r.lines.every((l) => l.ingressed >= l.ordered)) r.stage = 'complete';
       }
@@ -5631,7 +5660,7 @@
           if (ol) ol.ordered = Math.max(0, ol.ordered - rl.ordered);
         });
         const anyOrdered = o.lines.some((l) => l.ordered > 0);
-        if (o.status !== 'CERRADA') o.status = anyOrdered ? 'PARCIAL' : 'ABIERTA';
+        if (o.status !== 'CERRADA') o.status = anyOrdered ? 'PARCIAL' : 'PREAUTORIZADA';
       }
       state.ops.releases = state.ops.releases.filter((x) => x.id !== releaseId);
       saveOps();

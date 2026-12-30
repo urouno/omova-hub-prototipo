@@ -100,18 +100,32 @@
       ['/inventario/existencias', 'Existencias', 'Consultar saldo por almacén'],
       ['/omova-hub', 'Omova Hub', 'Validar y cargar recetario']
     ];
+    // Con roles activos cada perfil ve solo lo suyo; se suman las pantallas que son la función principal de algún rol
+    const rolesOn = !!global.HubRoles?.isEnabled();
+    if (rolesOn) {
+      if (!HubRoles.allows(['saleReview', 'saleExit'])) shortcuts[2][2] = 'Consultar el avance de las ventas';
+      if (!HubRoles.allows('scan')) shortcuts[1][2] = 'Consultar e imprimir comandas';
+      shortcuts.push(
+        ['/inventario/numeros-de-parte', 'Números de parte', HubRoles.allows('partUpload') ? 'Subir y actualizar números de parte' : 'Consultar números de parte'],
+        ['/inventario/carga-inicial', 'Carga inicial', 'Subir existencias iniciales'],
+        ['/inventario/entidades-fiscales', 'Listados base', 'Entidades, proveedores y almacenes'],
+        ['/seguridad/accesos', 'Matriz de permisos', 'Revisar qué puede hacer cada rol']
+      );
+    }
+    const canOpen = ([path]) => !rolesOn || HubRoles.canVisit(path);
+    const myFigures = figures.filter(canOpen);
 
     return `
       <main class="hub-dashboard" dusk="dashboard-main">
         <h1>Panel de Control</h1>
         <p class="hub-dashboard-intro">Resumen operativo del día en Omova HUB.</p>
-        <section class="hub-dashboard-figures">
-          ${figures.map(([path, title, value, link]) => `<a href="#${path}" class="hub-dashboard-figure"><span>${title}</span><strong>${value.toLocaleString('es-MX')}</strong><small>Abrir ${link} →</small></a>`).join('')}
-        </section>
+        ${myFigures.length ? `<section class="hub-dashboard-figures">
+          ${myFigures.map(([path, title, value, link]) => `<a href="#${path}" class="hub-dashboard-figure"><span>${title}</span><strong>${value.toLocaleString('es-MX')}</strong><small>Abrir ${link} →</small></a>`).join('')}
+        </section>` : ''}
         <section class="hub-dashboard-shortcuts">
           <h2>Accesos rápidos</h2>
           <div>
-            ${shortcuts.map(([path, title, text]) => `<a href="#${path}"><strong>${title}</strong><span>${text}</span></a>`).join('')}
+            ${shortcuts.filter(canOpen).map(([path, title, text]) => `<a href="#${path}"><strong>${title}</strong><span>${text}</span></a>`).join('')}
           </div>
         </section>
       </main>`;

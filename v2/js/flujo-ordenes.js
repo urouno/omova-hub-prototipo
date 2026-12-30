@@ -26,7 +26,8 @@
   const hasSupplier = (o) => !!o.supplier && o.supplier !== 'Sin proveedor previsto';
   const hasItems = (o) => (o.source === 'inventario' ? o.lines : o.items || []).length > 0;
 
-  const needRole = (perm, who) => ({ label: `Rol permitido: ${who}`, ok: () => FinStore.can(perm) });
+  const rolesText = (perm, who) => (global.HubRoles && HubRoles.isEnabled() ? HubRoles.rolesFor(perm).join(', ') : who);
+  const needRole = (perm, who) => ({ label: `Rol permitido: ${rolesText(perm, who)}`, ok: () => FinStore.can(perm) });
 
   // Requisitos para ENTRAR a cada estatus.
   const REGLAS = {
@@ -48,7 +49,7 @@
       requisitos: () => [
         needRole('authorizeOrder', 'Validador, Finanzas o Dirección'),
         {
-          label: 'Quien solicitó no autoriza su propia orden (excepto Dirección)',
+          label: `Quien solicitó no autoriza su propia orden (excepto ${global.HubRoles && HubRoles.isEnabled() ? 'Administrador' : 'Dirección'})`,
           ok: (o) => FinStore.getRole().id === 'direccion' || o.requester !== FinStore.getRole().person
         },
         { label: 'Tiene proveedor definido', ok: hasSupplier },

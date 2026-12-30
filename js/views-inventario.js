@@ -1165,7 +1165,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:${pendingStockAdjusts.length ? '10px' : '6px'};">
             <div>
               <strong style="color:#0f172a;font-size:14px;">Ajustes a la baja de existencias · Cambio #47</strong>
-              <span style="margin-left:8px;font-size:12px;color:#64748b;">Solo a la baja (hacia arriba entra por release) · Confirma Coordinación (BIZOP)</span>
+              <span style="margin-left:8px;font-size:12px;color:#64748b;">Solo a la baja (hacia arriba entra por release) · Confirma BIZOP</span>
             </div>
             ${pendingStockAdjusts.length ? `<span style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;">${pendingStockAdjusts.length} por confirmar</span>` : ''}
           </div>
@@ -1453,7 +1453,7 @@
               <label>Existencia total<input readonly value="${p.existencia.toLocaleString('es-MX')}${reqOn ? ` ${uShort}` : ''}"></label>
               <label>Por almacén<input readonly value="AZ ${az} · FULL ${full} · DEV ${dev}"></label>
               <label>Ritmo 1M / 3M / 6M / 12M<input readonly value="${esc(p.r1Eff != null ? p.r1Eff : p.r1)} / ${esc(p.r3Eff != null ? p.r3Eff : p.r3)} / ${esc(p.r6Eff != null ? p.r6Eff : p.r6)} / ${esc(p.r12Eff != null ? p.r12Eff : p.r12)}"></label>
-              <label class="full">Recetas que lo usan<input readonly value="${esc(usedIn)}"></label>
+              ${global.HubRoles?.allows('recipeRead') !== false ? `<label class="full">Recetas que lo usan<input readonly value="${esc(usedIn)}"></label>` : ''}
               <p class="full hint">Ritmo = (salidas de venta − devoluciones) de los últimos 30, 90, 180 y 365 días ÷ 1, 3, 6 y 12. El detalle de entradas y su trazabilidad está en Existencias.</p>
             </div>
             <footer>
@@ -2136,11 +2136,11 @@
               ${reqOn ? `
                 <label class="full" data-hub-permission="entryPedimento">Pedimento ${isSci ? '<span class="pedimento-sci-badge" style="margin-left:6px;">⚠ Notación científica · corregir</span>' : ''}
                   <input name="pedimento" maxlength="100" value="${esc(e.pedimento || '')}" placeholder="Ej. 261618616003697">
-                  <small class="unit-hint">Solo Coordinación y Finanzas pueden corregir el pedimento. Captura los 15 dígitos completos como texto (sin notación científica E+). El cambio queda en bitácora.</small>
+                  <small class="unit-hint">Solo BIZOP y Finanzas pueden corregir el pedimento. Captura los 15 dígitos completos como texto (sin notación científica E+). El cambio queda en bitácora.</small>
                 </label>
                 ${pedHist.length ? `<div class="full hint" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;"><strong>Historial de pedimento:</strong> ${pedHist.map((h) => `${esc(h.at)} (${esc(h.by)}): <code>${esc(h.from || '—')}</code> → <code>${esc(h.to || '—')}</code>`).join(' · ')}</div>` : ''}
               ` : ''}
-              <p class="full hint">Proveedor y costo MXN vienen de la orden y el release${reqOn ? '; el pedimento solo lo corrigen Coordinación o Finanzas con registro en bitácora.' : '; el pedimento o folio viene de la recepción.'}</p>
+              <p class="full hint">Proveedor y costo MXN vienen de la orden y el release${reqOn ? '; el pedimento solo lo corrigen BIZOP o Finanzas con registro en bitácora.' : '; el pedimento o folio viene de la recepción.'}</p>
             </div>
             <footer>
               <button type="button" onclick="HubViewsInv.closeModal()">Cancelar</button>
@@ -2190,7 +2190,7 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
-              <p class="full hint"><strong>Solo a la baja</strong> por diferencia (conteo físico, merma o daño). Para subir existencias siempre se usa orden de compra y release. No cambia el inventario hasta que <strong>Coordinación (BIZOP)</strong> lo confirme.</p>
+              <p class="full hint"><strong>Solo a la baja</strong> por diferencia (conteo físico, merma o daño). Para subir existencias siempre se usa orden de compra y release. No cambia el inventario hasta que <strong>BIZOP</strong> lo confirme.</p>
               <label class="full">Número de parte *
                 ${HubPartPicker.render({ id: 'stockadj', value: selNp, placeholder: 'Escribe la clave o descripción…' })}
               </label>
@@ -2270,7 +2270,7 @@
                   </tbody>
                 </table>
               </div>
-              <label class="full">Confirma o rechaza · Coordinación (BIZOP) *
+              <label class="full">Confirma o rechaza · BIZOP *
                 <input name="by" required value="${esc(defaultConfirmer)}" placeholder="Nombre de quien autoriza (distinto a quien solicitó)">
               </label>
               <p class="full modal-error" data-error aria-live="polite"></p>

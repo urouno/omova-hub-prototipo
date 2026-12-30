@@ -929,7 +929,7 @@
     const blocked = !o.fin.isCommitted
       ? `Solo se ajusta lo real en órdenes autorizadas. Esta está en "${o.opStatus}".`
       : !FinStore.can('adjustReal')
-      ? 'Tu rol no puede ajustar la información real. Usa Finanzas, Validador o Dirección.'
+      ? 'Tu rol no puede ajustar la información real.'
       : '';
     if (blocked) {
       HubViews.showModal(`No se puede ajustar · ${o.folio}`, `<p style="margin-top:0;font-size:13px;">${esc(blocked)}</p>`);

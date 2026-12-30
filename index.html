@@ -8,10 +8,10 @@
   <!-- Tipografía y hojas de estilo reales de Laravel Nova + Omova HUB -->
   <link href="https://fonts.googleapis.com/css?family=Nunito:200,200i,300,300i,400,400i,600,600i,800,800i,900,900i" rel="stylesheet">
   <link rel="stylesheet" href="https://d3drqakk4qz2ti.cloudfront.net/80fba7b7-7829-45ab-b092-bd3eb09d3902/vendor/nova/app.css?id=64677f827b92240de3a7">
-  <link rel="stylesheet" href="css/hub-real.css?v=20261229-14">
-  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261229-14">
-  <link rel="stylesheet" href="v2/css/finanzas-v2.css?v=20261229-14">
-  <link rel="stylesheet" href="css/roles.css?v=20261229-14">
+  <link rel="stylesheet" href="css/hub-real.css?v=20261229-15">
+  <link rel="stylesheet" href="css/prototype-tweaks.css?v=20261229-15">
+  <link rel="stylesheet" href="v2/css/finanzas-v2.css?v=20261229-15">
+  <link rel="stylesheet" href="css/roles.css?v=20261229-15">
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body class="min-w-site bg-40 text-black min-h-full">
@@ -243,7 +243,7 @@
           </h3>
 
           <!-- 9. Bloque WhatsApp (referencia) -->
-          <div onclick="HubApp.go('/ref/whatsapp')" style="cursor: pointer; text-align: center; padding-bottom: 1.5rem;">
+          <div id="roles-whatsapp" onclick="HubApp.go('/ref/whatsapp')" style="cursor: pointer; text-align: center; padding-bottom: 1.5rem;">
             <img src="https://firebasestorage.googleapis.com/v0/b/afinazone-9f9c4.appspot.com/o/Digital_Glyph_Green.png?alt=media&amp;token=091b7054-46ec-417f-a67b-52cf9682b038" alt="WhatsApp" style="width: 30px; height: auto; display: block; margin: 0px auto;">
             <span style="color: white; font-size: 14px;">Para comunicarte con nosotros da clic aquí</span>
           </div>
@@ -337,20 +337,20 @@
     </div>
   </div>
 
-  <script src="js/sheets-db.js?v=20261229-14"></script>
-  <script src="js/part-picker.js?v=20261229-14"></script>
-  <script src="js/views-hub.js?v=20261229-14"></script>
-  <script src="js/views-inventario.js?v=20261229-14"></script>
-  <script src="js/views-ventas.js?v=20261229-14"></script>
-  <script src="v2/js/terminologia.js?v=20261229-14"></script>
-  <script src="v2/js/flujo-ordenes.js?v=20261229-14"></script>
-  <script src="v2/js/finanzas-store.js?v=20261229-14"></script>
-  <script src="v2/js/views-inventario-v2.js?v=20261229-14"></script>
-  <script src="v2/js/views-finanzas.js?v=20261229-14"></script>
-  <script src="js/views.js?v=20261229-14"></script>
-  <script src="js/roles.js?v=20261229-14"></script>
-  <script src="js/changes-history.js?v=20261229-14"></script>
-  <script src="js/layers-guide.js?v=20261229-14"></script>
+  <script src="js/sheets-db.js?v=20261229-15"></script>
+  <script src="js/part-picker.js?v=20261229-15"></script>
+  <script src="js/views-hub.js?v=20261229-15"></script>
+  <script src="js/views-inventario.js?v=20261229-15"></script>
+  <script src="js/views-ventas.js?v=20261229-15"></script>
+  <script src="v2/js/terminologia.js?v=20261229-15"></script>
+  <script src="v2/js/flujo-ordenes.js?v=20261229-15"></script>
+  <script src="v2/js/finanzas-store.js?v=20261229-15"></script>
+  <script src="v2/js/views-inventario-v2.js?v=20261229-15"></script>
+  <script src="v2/js/views-finanzas.js?v=20261229-15"></script>
+  <script src="js/views.js?v=20261229-15"></script>
+  <script src="js/roles.js?v=20261229-15"></script>
+  <script src="js/changes-history.js?v=20261229-15"></script>
+  <script src="js/layers-guide.js?v=20261229-15"></script>
   <script>
     (function () {
       const LAYER_STORAGE_KEY = 'omova-hub-layer-level-v1';
@@ -636,9 +636,9 @@
       const FIN_TO_HUB_USER = {
         finanzas: 'finance',
         direccion: 'admin',
-        autorizador: 'coord',
-        solicitante: 'planning',
-        almacen: 'receiving'
+        autorizador: 'bizop',
+        solicitante: 'ops',
+        almacen: 'ops'
       };
 
       window.HubAppV2 = {
@@ -655,39 +655,17 @@
           HubApp.render();
         },
         openRoleMatrix() {
-          if (!window.FinStore) {
-            HubApp.go('/seguridad/accesos');
-            return;
-          }
-          const current = FinStore.getRole().id;
-          const rows = [
-            ['Crear Borrador y pasar a Solicitada', 'Sí', 'Sí', 'No', 'Sí', 'Lectura'],
-            ['Pasar a En validación y Autorizada', 'No', 'Sí', 'No', 'Sí (según tope)', 'Sí'],
-            ['Crear Release (órdenes autorizadas)', 'Sí (Armando)', 'Lectura', 'No', 'Lectura', 'Lectura'],
-            ['Recepción de material e Ingresos', 'Lectura', 'Lectura', 'Sí', 'Lectura', 'Lectura'],
-            ['Subir facturas, anticipos y pagos en CXP', 'No', 'No', 'No', 'Sí', 'Lectura'],
-            ['Gestionar Proveedores (finanzas) y Precios', 'Catálogos', 'Sí', 'No', 'Sí', 'Lectura'],
-            ['Ver Resumen financiero y exportar reportes', 'No', 'Sí', 'No', 'Sí', 'Sí']
-          ];
+          const { roles, rows } = HubRoles.purchaseMatrix();
           HubViews.showModal(
-            'Matriz de roles en Compras y Finanzas (Capa 3)',
-            `<p style="margin-top:0;font-size:12.5px;color:#475569;">Regla de separación de 3 roles en el ciclo de compra (sincronizada con el usuario activo de Capa 2). Haz clic en un perfil para probarlo:</p>
+            'Roles en Compras y Finanzas (Capa 3)',
+            `<p style="margin-top:0;font-size:12.5px;color:#475569;">Quien solicita una orden no autoriza la suya (excepto Administrador). Haz clic en un rol para probarlo:</p>
              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-               ${Object.values(FinStore.ROLES).map((r) => `<button type="button" class="fin-btn ${r.id === current ? 'primary' : ''}" onclick="HubAppV2.switchRole('${r.id}'); document.getElementById('hub-modal-root').remove();">${r.label} (${r.person})</button>`).join('')}
-               <button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/seguridad/accesos');">Ver matriz general P-01 a P-45 →</button>
+               ${roles.map((r) => `<button type="button" class="fin-btn ${r.active ? 'primary' : ''}" onclick="document.getElementById('hub-modal-root').remove(); HubRoles.selectUser('${r.id}');">${r.name}</button>`).join('')}
+               ${HubRoles.canVisit('/seguridad/accesos') ? `<button type="button" class="fin-btn" onclick="document.getElementById('hub-modal-root').remove(); HubApp.go('/seguridad/accesos');">Ver matriz general →</button>` : ''}
              </div>
              <div class="table-wrap">
                <table style="width:100%;font-size:12px;">
-                 <thead>
-                   <tr>
-                     <th>ACCIÓN / PANTALLA</th>
-                     <th>Solicitante</th>
-                     <th>Validador / Autoriz.</th>
-                     <th>Almacén</th>
-                     <th>Finanzas / CXP</th>
-                     <th>Dirección</th>
-                   </tr>
-                 </thead>
+                 <thead><tr><th>ACCIÓN</th>${roles.map((r) => `<th>${r.name}</th>`).join('')}</tr></thead>
                  <tbody>
                    ${rows.map((r) => `<tr>${r.map((c, i) => i === 0 ? `<td><strong>${c}</strong></td>` : `<td style="text-align:center;">${c}</td>`).join('')}</tr>`).join('')}
                  </tbody>

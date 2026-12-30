@@ -737,7 +737,10 @@
   }
 
   function getRole() {
-    return ROLES[activeRole] || ROLES.finanzas;
+    const base = ROLES[activeRole] || ROLES.finanzas;
+    // En el prototipo principal manda el rol activo de Capa 2
+    const hub = global.HubRoles && HubRoles.purchaseProfile && HubRoles.purchaseProfile();
+    return hub ? { ...base, ...hub } : base;
   }
 
   function setRole(roleId) {
@@ -1179,7 +1182,7 @@
     adjustReal(folio, { lines, extras, reason }) {
       const before = findUnifiedByFolio(global.HubDB.state, folio);
       if (!before) return { ok: false, error: 'Orden no encontrada.' };
-      if (!can('adjustReal')) return { ok: false, error: 'Tu rol no puede ajustar la información real. Usa Finanzas, Validador o Dirección.' };
+      if (!can('adjustReal')) return { ok: false, error: 'Tu rol no puede ajustar la información real.' };
       if (!before.fin.isCommitted) return { ok: false, error: `Solo se ajusta lo real en órdenes autorizadas. Esta está en "${before.opStatus}".` };
       if (!String(reason || '').trim()) return { ok: false, error: 'El motivo del cambio es obligatorio.' };
       if (lines.some((l) => !(l.qty >= 0) || !(l.unitCost >= 0)) || !(extras >= 0)) return { ok: false, error: 'Cantidades y montos deben ser números de 0 en adelante.' };

@@ -272,12 +272,13 @@ Definido por Arturo. Sustituye a los 9 perfiles anteriores; donde D16, D17, D21,
 
 ## Capa 3 · Finanzas y Compras — Feedback confirmado por Perla (`C3-15`, 30-dic-2026)
 
-1. **Requisitos documentales para avanzar estatus:**
-   - **Para pasar a `Autorizada`:** se exige **Orden firmada** adjunta (firma física o virtual).
+1. **Requisitos por etapa y descarga para firma física:**
+   - **Para pasar a `Autorizada`:** la firma se hace en **físico**; el HUB debe permitir **descargar la orden para imprimirla**, y **`Orden firmada`** es únicamente el estatus previo a autorizar (no requiere firma digital ni PDF firmado obligatorio).
    - **Para pasar a `Recibida` en ODC (inventario):** se exige **Factura PDF/XML** o documento de recepción (`Evidencia de recepción` / `Remisión / acuse`) que valide qué llegó y cuánto, además de releases completos.
    - **Para pasar a `Recibida` en ODP (gastos):** se exige **Factura PDF/XML** (o documento de respaldo) **y Comprobante de pago** registrado.
    - **Pagos en CXP:** el **Comprobante de pago** es obligatorio al registrar cualquier pago o anticipo.
-2. **Sin retrocesos ni rechazos de estatus:** una orden nunca puede regresar a una etapa anterior. Si por cualquier motivo no se cumple, se marca **`Cancelada`** (estatus final) y se genera una **nueva orden**.
+2. **Sin retrocesos ni rechazos de estatus:** una orden nunca puede regresar a una etapa anterior. Si por cualquier motivo no se cumple y **no** tiene pagos ni releases activos, se marca **`Cancelada`** (estatus final) y se genera una **nueva orden**; si ya tuvo pagos o entregas parciales, se usa **Cerrar con faltante**.
 3. **Edición antes de autorizar y validación real contra factura:** se pueden editar costos antes de autorizar, pero la validación definitiva de **qué se recibió realmente y cuánto costó** se registra al llegar la factura / en la etapa de **Recibida** mediante `✎ Ajustar real` (*Planeado vs. real*).
-4. **Actualización de costo en inventario (PEPS) sujeta a validación:** cuando se ajusta el costo real en una orden de inventario, Cuentas por pagar se actualiza de inmediato y el cambio de costo en **inventario (releases pendientes y entradas PEPS)** queda **pendiente de validación** por **Coordinador de Operaciones** o **Planeación de Materiales** (o Administrador), quienes pueden aprobarlo para aplicarlo al inventario o rechazarlo (dejándolo solo en CXP).
+4. **Actualización de costo en inventario (PEPS) sujeta a validación:** cuando se ajusta el costo real en una orden de inventario, Cuentas por pagar se actualiza de inmediato y el cambio de costo en **inventario (releases pendientes y entradas PEPS)** queda **pendiente de validación** por **Coordinador de Operaciones** o **Planeación de Materiales** (o Administrador), quienes pueden aprobarlo (actualizando `ENT` y releases pendientes **sin** recalcular ventas históricas ya cerradas) o rechazarlo (dejándolo solo en CXP).
+
 

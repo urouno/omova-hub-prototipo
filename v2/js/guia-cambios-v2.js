@@ -42,8 +42,8 @@
       after: 'Se agrega <details open class="finance-navigation"> debajo de Ventas con 5 pantallas: Resumen financiero, Órdenes de pago y gastos, Cuentas por pagar, Precios y comparador, y Facturación y concil. (2C).',
       specs: [
         'Reusar exactamente la estructura CSS de .inventory-navigation / .sales-navigation (summary en mayúsculas, chevron SVG, punto indicador y fondo activo hsla(0,0%,100%,.15)).',
-        'El último enlace lleva etiqueta discreta "2C" porque su alcance funcional queda reservado para Fase 2C.',
-        'Visibilidad por rol: Solicitante y Almacén no ven Resumen financiero ni Cuentas por pagar.'
+        'El último enlace ("Facturación y concil. 2C") es solo espacio reservado informativo sin lógica ni tablas en BD en esta etapa.',
+        'Visibilidad por rol según los 8 perfiles de Capa 2 (Almacén Surtido, Almacén Ventas, Planeación de Materiales y Gestión de Plataformas no ven Resumen financiero ni Cuentas por pagar).'
       ],
       cta: 'Ver bloque Finanzas ↗'
     },
@@ -51,15 +51,15 @@
       id: 'E2-02',
       cat: 'Menú y Roles',
       kind: 'Permisos',
-      title: 'Matriz de 5 roles y separación estricta de funciones (regla de 3 roles)',
+      title: 'Separación de funciones en compras (usando los 8 roles de Capa 2)',
       route: '/finanzas/resumen',
       action: 'matrix',
       before: 'Roles actuales en Nova sin separación entre quien pide una orden, quien la autoriza y quien registra pagos en CXP.',
-      after: '5 roles operativos claros: Solicitante (Armando/Chaires), Validador/Autorizador, Almacén (Operador), Finanzas/CXP (Perla) y Dirección (Omar).',
+      after: 'Se integran los 8 roles vigentes de Capa 2 al ciclo de compras: Coordinador de Operaciones solicita, recibe e ingresa; Finanzas o BIZOP autorizan; Finanzas registra facturas y pagos; Administrador tiene acceso total.',
       specs: [
-        'Regla dura (validada en código): quien crea un Borrador/Solicitada NO puede autorizar su propia orden (solo Dirección puede autorizar cualquier orden).',
-        'Solo Almacén registra Recepción de material e Ingresos PEPS.',
-        'Solo Finanzas/CXP sube facturas, registra anticipos/pagos y ajusta fechas base en Cuentas por pagar.'
+        'Regla dura (validada en servidor): quien crea un Borrador/Solicitada NO puede autorizar su propia orden (salvo Administrador).',
+        'Solo Coordinador de Operaciones (más BIZOP/Administrador) registra Recepción de material e Ingresos PEPS.',
+        'Solo Finanzas (más BIZOP/Administrador) sube facturas, registra anticipos/pagos y ajusta fechas base en Cuentas por pagar.'
       ],
       cta: 'Abrir Matriz de permisos ↗'
     },
@@ -74,7 +74,7 @@
       after: 'Se mantiene el alta rápida inline y se suma ficha estructurada: Nombre comercial, Razón social, Moneda por defecto (MXN/USD/EUR/CNY), Condición (Contado/Crédito/Anticipo + saldo/Tarjeta), Días de crédito, % Anticipo, Fecha base de vencimiento (Emisión/Factura/Recepción/Otra), Contacto, Correo de pagos y CLABE/SWIFT.',
       specs: [
         'Al elegir un proveedor en "Nueva orden de compra", el sistema precarga automáticamente moneda, condición, días de crédito y fecha base.',
-        'Migración (F-D14): los proveedores existentes en producción heredan MXN + Fecha base = Factura y conservan su texto actual en Notas.'
+        'Migración (F-D14): los proveedores existentes en producción heredan MXN/USD según origen + Fecha base = Factura y conservan su texto actual en Notas; CLABE/SWIFT y correo son opcionales.'
       ],
       cta: 'Ir a Proveedores ↗'
     },
@@ -88,7 +88,8 @@
       before: 'Solo guarda Número de importación, Pedimento y Descripción.',
       after: 'Se suman País de origen, Incoterm, Agente aduanal, TC MXN de referencia y Gastos aduanales estimados, más el botón "Órdenes (N)" que abre el concentrado de mercancía (USD) y gastos/fletes (MXN) vinculados.',
       specs: [
-        'Regla multimoneda: en el concentrado de una importación, las OC de mercancía en USD y las ODP de aduana/flete en MXN se muestran en su moneda original, nunca sumadas entre sí.'
+        'Regla multimoneda: las ODC de mercancía en USD y las ODP de aduana/flete en MXN se muestran en su moneda original, nunca sumadas entre sí.',
+        'El TC de referencia de la importación es solo informativo; cada entrada PEPS (ENT) guarda su propio TC aplicado al ingresar.'
       ],
       cta: 'Ir a Importaciones ↗'
     },
@@ -99,7 +100,7 @@
       title: 'Números de parte: Categoría de compra, IVA, Caja/Litros y Precios vigentes',
       route: '/inventario/numeros-de-parte',
       before: 'Muestra clave, OEM, descripción, categoría, unidad, existencia total y ritmos 1M/3M/6M/12M.',
-      after: 'Conserva exactamente todas las columnas actuales y suma: Categoría de compra (Material directo / indirecto / Importación), IVA aplicable (16%/8%/0%), bandera "Caja / Litros" (litros por caja para aceites) y columna "PRECIO VIGENTE" (solo lectura).',
+      after: 'Conserva exactamente todas las columnas actuales y suma: Categoría de compra (Material directo / indirecto / Importación), IVA aplicable (16%/8%/0%), bandera "Caja / Litros" (litros por caja para aceites) y columna "PRECIO VIGENTE" (solo referencia/precarga, editable en ODC antes de autorizar).',
       specs: [
         'En el modal "Detalle" se conserva existencia por almacén, ritmos y recetas, y se añade la tabla de precios vigentes por proveedor con botón "Comparar en Precios ↗".',
         'Definición Caja/Litros (F-D9): el inventario vive siempre en litros/piezas enteros; Caja/Litros es solo equivalencia de compra y comparador.'
@@ -129,9 +130,9 @@
       route: '/inventario/ordenes-de-compra',
       action: 'linkOp',
       before: 'Hoy en producción al hacer clic en "＋ OP" se genera e inserta un folio consecutivo OP-XXXXXX al instante sin preguntar.',
-      after: 'Al hacer clic en "＋ OP" se abre un modal de confirmación donde se revisa o captura el folio OP-XXXXXX a vincular y se puede ir directo a la pestaña Pagos del Expediente.',
+      after: 'Al hacer clic en "＋ OP" se abre un modal de confirmación donde se revisa o captura el folio ODP a vincular y se puede ir directo a la pestaña Pagos del Expediente.',
       specs: [
-        'Convención de series (F-D10, actualizada en E2-15): las órdenes de pago usan un solo consecutivo ODP-XXXXXX, estén ligadas a una ODC o sean independientes.'
+        'Convención de series (F-D10 / E2-15): las órdenes de pago usan un solo consecutivo ODP sin guion (ODP000001). Vincular un folio ODP a una ODC mediante ＋ OP es solo referencia y NO duplica la deuda en CXP.'
       ],
       cta: 'Probar modal ＋ OP ↗'
     },
@@ -143,11 +144,11 @@
       route: '/inventario/ordenes-de-compra',
       action: 'expediente',
       before: 'No existe un lugar centralizado para ver facturas, anticipos, pagos parciales, comprobantes y auditoría de una orden.',
-      after: 'Botón "Expediente" en Órdenes, CXP, Recepción e Ingresos que abre un modal ancho con 4 pestañas: 1. Resumen (con ajuste de fecha base CXP) · 2. Pagos (bloqueo de sobrepago) · 3. Documentos · 4. Movimientos.',
+      after: 'Botón "Expediente" en Órdenes, CXP, Recepción e Ingresos que abre un modal ancho con 4 pestañas: 1. Resumen (y etapas/ajuste de fecha base CXP) · 2. Pagos (bloqueo de sobrepago) · 3. Documentos · 4. Movimientos.',
       specs: [
-        '1. Resumen: proveedor, RFC, condición, fecha límite CXP (Finanzas puede ajustar manualmente la fecha base cuando hay múltiples facturas o Fecha base = Otra).',
+        '1. Resumen: proveedor, RFC, condición, etapas y fecha límite CXP (Finanzas puede ajustar manualmente la fecha base cuando hay múltiples facturas o Fecha base = Otra).',
         '2. Pagos: bloquea montos ≤ 0 o mayores al saldo pendiente (F-D7) y siempre registra en la misma moneda de la orden.',
-        '3. Documentos: Factura PDF/XML, Comprobante de pago y Evidencia de recepción (hasta 15 MB).',
+        '3. Documentos: Factura PDF/XML, Comprobante de pago y Evidencia de recepción (PDF/XML/JPG/PNG hasta 15 MB).',
         '4. Movimientos: bitácora inmutable de auditoría.'
       ],
       cta: 'Abrir Expediente ejemplo ↗'
@@ -159,7 +160,7 @@
       title: 'Puente automático Almacén → Cuentas por pagar y Documentos (cero recaptura)',
       route: '/inventario/recepcion-de-material',
       before: 'Al confirmar llegada en Recepción de material solo cambia la etapa del release a "Por ingresar".',
-      after: 'Con el mismo clic de "Confirmar recepción", el sistema: (1) pasa el release a "Por ingresar", (2) si la OC tiene Fecha base = Recepción, fija/recalcula la fecha límite en CXP, y (3) adjunta la evidencia en Documentos del Expediente.',
+      after: 'Con el mismo clic de "Confirmar recepción", el sistema: (1) pasa el release a "Por ingresar", (2) si la ODC tiene Fecha base = Recepción, fija/recalcula la fecha límite en CXP, y (3) adjunta la evidencia en Documentos del Expediente.',
       specs: [
         'Múltiples recepciones (F-D4): la primera recepción física activa la fecha base de la orden (si se requiere ajustar por recepción final, Finanzas puede editar la fecha base en el Expediente).'
       ],
@@ -198,9 +199,10 @@
       title: 'Órdenes de pago y gastos (ODP / IND / EXT) que no pasan por almacén',
       route: '/finanzas/ordenes-de-pago',
       before: 'Servicios, fletes, agentes aduanales, papelería y compras extraordinarias se llevan fuera del HUB.',
-      after: 'Nueva vista con pestañas por tipo (Todas, Órdenes de pago ODP, Material indirecto IND, Compras extraordinarias EXT), flujo de aprobación idéntico al de OC, vínculo opcional a Importación u OC, y el mismo Expediente de 4 pestañas.',
+      after: 'Nueva vista con pestañas por tipo (Todas, Órdenes de pago ODP, Material indirecto IND, Compras extraordinarias EXT), flujo de aprobación idéntico al de ODC, vínculo opcional a Importación u ODC, y el mismo Expediente de 4 pestañas.',
       specs: [
-        'Al autorizarse, caen automáticamente en Cuentas por pagar junto con las OC de inventario.'
+        'Las ODP/IND/EXT de gastos independientes (fletes, aduanas, servicios) generan su propio compromiso en CXP al autorizarse.',
+        'Vincular un folio ODP a una ODC mediante ＋ OP para pagar esa mercancía es solo referencia y NO duplica la deuda en CXP.'
       ],
       cta: 'Ir a Órdenes de pago ↗'
     },
@@ -211,7 +213,7 @@
       title: 'Cuentas por pagar (CXP) con previsión de pagos clicable',
       route: '/finanzas/cuentas-por-pagar',
       before: 'No existe control de vencimientos ni saldos por pagar en el HUB.',
-      after: 'Muestra exclusivamente órdenes Autorizadas (OC + ODP + IND + EXT) con 4 tarjetas KPI clicables que filtran la tabla: Vencido, Próximos 7 días, Este mes y Próximo mes.',
+      after: 'Muestra exclusivamente órdenes Autorizadas (ODC + ODP + IND + EXT) con 4 tarjetas KPI clicables que filtran la tabla: Vencido, Próximos 7 días, Este mes y Próximo mes.',
       specs: [
         'Botón directo "＋ Pago / anticipo" en cada fila que actualiza saldo y pasa a Pago parcial o Liquidado.',
         'Calcula fecha límite con: Fecha base + Días de crédito. Si falta fecha base, marca "Sin vencimiento" y permite fijarla desde el Expediente.'
@@ -225,18 +227,19 @@
       title: 'Precios y comparador de proveedores (+ espacio reservado Fase 2C)',
       route: '/finanzas/precios',
       before: 'Las cotizaciones de proveedores se comparan manualmente en Excel (cajas vs. litros, monedas distintas).',
-      after: 'Comparador lado a lado por número de parte con cantidad, envío y otros gastos; marca el mejor precio por moneda, calcula precio por litro en Caja/Litros, calcula ahorro, permite "＋ Crear OC con este proveedor" en 1 clic, mantiene historial inmutable e importa listas XLSX/CSV.',
+      after: 'Comparador lado a lado por número de parte con cantidad, envío y otros gastos; marca el mejor precio por moneda, calcula precio por litro en Caja/Litros, calcula ahorro, permite "＋ Crear ODC con este proveedor" en 1 clic, mantiene historial inmutable e importa listas XLSX/CSV.',
       specs: [
         'Nunca sobreescribe precios anteriores: cada actualización crea una nueva vigencia con fecha.',
-        'Incluye espacio reservado "Facturación y conciliación (Fase 2C)".'
+        'La importación XLSX/CSV solo actualiza números de parte ya existentes en catálogo (rechaza claves inexistentes).',
+        'Incluye espacio reservado informativo "Facturación y conciliación (Fase 2C)" sin lógica en esta etapa.'
       ],
       cta: 'Probar Comparador ↗'
     },
-    {"id": "E2-15", "cat": "Inventario", "kind": "Órdenes", "title": "Terminología homologada: ODC y ODP", "route": "/inventario/ordenes-de-compra", "before": "Las órdenes de compra se llaman OC y las de pago OP u ODP.", "after": "Todo se muestra como ODC (orden de compra) y ODP (orden de pago), con folio sin guion como en el sistema de Perla: pantallas, filtros, mensajes y descargas.", "specs": ["Las ODP ligadas a una ODC y las independientes comparten un solo consecutivo ODP- (reemplaza F-D10).", "Los folios ya guardados (OC-, OP-) se conservan internamente y se muestran sin guion, como ODC000001 / ODP000001. En producción hay que decidir si se renombran en la base."], "cta": "Ir a Órdenes ↗"},
+    {"id": "E2-15", "cat": "Inventario", "kind": "Órdenes", "title": "Terminología homologada: ODC y ODP", "route": "/inventario/ordenes-de-compra", "before": "Las órdenes de compra se llaman OC y las de pago OP u ODP.", "after": "Todo se muestra como ODC (orden de compra) y ODP (orden de pago), con folio sin guion como en el sistema de Perla: pantallas, filtros, mensajes y descargas.", "specs": ["Las ODP ligadas a una ODC y las independientes comparten un solo consecutivo ODP sin guion (reemplaza F-D10).", "Los folios históricos ya guardados en BD (OC-, OP-) NO se renombran en base de datos; solo se muestran sin guion en vista y los nuevos nacen como ODC000001 / ODP000001."], "cta": "Ir a Órdenes ↗"},
     {"id": "E2-16", "cat": "Inventario", "kind": "Órdenes", "title": "Listados ordenados por fecha de emisión", "route": "/inventario/ordenes-de-compra", "before": "Las órdenes salen en el orden en que están en la base.", "after": "Por defecto primero las más recientes; el encabezado FECHA / EMISIÓN cambia el orden.", "specs": ["Aplica en Órdenes y releases, Órdenes de pago y gastos, Cuentas por pagar y Resumen."], "cta": "Ir a Órdenes ↗"},
     {"id": "E2-17", "cat": "Inventario", "kind": "Órdenes", "title": "Filtros combinables con \"Limpiar filtros\"", "route": "/inventario/ordenes-de-compra", "before": "Solo búsqueda general y algunos selectores.", "after": "Filtros por rango de fechas, tipo, número ODC/ODP, proveedor, estatus, financiero, propietario y moneda.", "specs": ["La descarga XLSX respeta los filtros y el orden."], "cta": "Ir a Órdenes ↗"},
-    {"id": "E2-18", "cat": "Inventario", "kind": "Órdenes", "title": "Flujo por etapas, requisitos documentales y sin retroceso (Perla)", "route": "/inventario/ordenes-de-compra", "before": "Los botones aparecen o se deshabilitan sin explicar por qué ni validar documentos obligatorios.", "after": "Cada orden muestra etapa, siguiente paso y requisitos documentales en el Expediente → Etapas: orden firmada (física o virtual) para Autorizar, factura/acuse de recepción y comprobante de pago para Recibida.", "specs": ["Solo se avanza una etapa a la vez; nunca se regresa a un estatus anterior. Si una orden no se cumple, se cancela (estatus final) y se genera una nueva orden.", "Requisitos confirmados por Perla: orden firmada (física o virtual), documento/factura de recepción que valide qué llegó y cuánto, y comprobante de pago obligatorio."], "cta": "Ir a Órdenes ↗"},
-    {"id": "E2-19", "cat": "Inventario", "kind": "Órdenes", "title": "Ajuste real vs. factura y validación de costo en inventario (Perla)", "route": "/inventario/ordenes-de-compra", "before": "Cambiar costo o cantidad sobrescribía el valor original y solo impactaba Cuentas por pagar.", "after": "Antes de autorizar se pueden editar costos; al llegar la factura / en Recibida, «✎ Ajustar real» valida qué se recibió y cuánto costó, actualiza CXP y envía el cambio de costo en inventario (PEPS) a validación.", "specs": ["No permite cantidad menor a lo ya pedido ni total menor a lo ya pagado.", "Cuentas por pagar usa el total real de inmediato.", "El cambio de costo en inventario (releases pendientes y entradas PEPS) queda pendiente de validación por Coordinador de Operaciones o Planeación de Materiales."], "cta": "Ir a Órdenes ↗"}
+    {"id": "E2-18", "cat": "Inventario", "kind": "Órdenes", "title": "Descarga para firma física, requisitos por etapa y sin retroceso (Perla)", "route": "/inventario/ordenes-de-compra", "before": "Los botones aparecen o se deshabilitan sin explicar por qué ni validar documentos obligatorios.", "after": "El HUB permite descargar/imprimir la orden para firmarla en físico (\"Orden firmada\" es el estatus previo a Autorizar). Para pasar a Recibida exige: factura o acuse de recepción en ODC, y factura/respaldo + comprobante de pago en ODP.", "specs": ["Solo se avanza una etapa a la vez; nunca se regresa a un estatus anterior.", "Si una orden no se cumple y NO tiene pagos ni releases activos, se marca Cancelada (estatus final) y se genera una nueva orden; si ya tuvo pagos o entregas parciales, se usa Cerrar con faltante (F-D3)."], "cta": "Ir a Órdenes ↗"},
+    {"id": "E2-19", "cat": "Inventario", "kind": "Órdenes", "title": "Ajuste real vs. factura y validación de costo en inventario (Perla)", "route": "/inventario/ordenes-de-compra", "before": "Cambiar costo o cantidad sobrescribía el valor original y solo impactaba Cuentas por pagar.", "after": "Antes de autorizar se pueden editar costos; al llegar la factura / en Recibida, «✎ Ajustar real» valida qué se recibió y cuánto costó, actualiza CXP al instante y envía el cambio de costo en inventario (PEPS) a validación.", "specs": ["No permite cantidad menor a lo ya pedido ni total menor a lo ya pagado (para faltantes de entrega usar Cerrar con faltante).", "Cuentas por pagar usa el total real de inmediato.", "El cambio de costo en inventario (releases pendientes y entradas PEPS) queda pendiente de validación por Coordinador de Operaciones o Planeación de Materiales (o Administrador); al aprobarse actualiza ENT y releases pendientes SIN recalcular ventas históricas ya cerradas."], "cta": "Ir a Órdenes ↗"}
   ];
 
   // 14 Dudas técnicas y casos borde anticipados al estilo Luis Eric (ya resueltos con regla recomendada)
@@ -255,27 +258,27 @@
     },
     {
       id: 'F-D2',
-      ref: 'E2-06',
-      title: 'Si una orden YA está Autorizada y se usa "＋ Ampliar" o "✎ Costos", ¿actualiza CXP directo o regresa a aprobación?',
-      context: 'Hoy en producción se puede ampliar una orden o ajustar costos unitarios después de crearla. Si ya entró a CXP, el monto comprometido cambia.',
+      ref: 'E2-06 / E2-19',
+      title: 'Si una orden YA está Autorizada, ¿cómo se manejan "＋ Ampliar" y los cambios de costo contra factura?',
+      context: 'Los costos unitarios se editan antes de autorizar (E2-19); después pueden ocurrir ampliaciones de piezas o diferencias de costo en la factura final.',
       options: [
-        'Actualiza el saldo en CXP automáticamente y registra el cambio en la pestaña Movimientos (sin bloquear operación).',
+        '＋ Ampliar actualiza el saldo en CXP con traza en Movimientos; las diferencias de costo contra factura se capturan en Recibida con "✎ Ajustar real" (actualiza CXP y envía el costo PEPS a validación).',
         'Regresar la orden a "En validación" y bloquear releases hasta que se vuelva a autorizar.'
       ],
       recommended: 0,
-      resolution: 'Para no frenar almacén ni compras: Ampliar y Costos actualizan el total/saldo en CXP al instante y dejan traza obligatoria en Movimientos (quién, cuándo y qué cambió). Solo Solicitante/Validador/Finanzas pueden editar.'
+      resolution: 'Regla alineada con E2-19: los costos se editan libremente solo antes de autorizar; ya autorizada, ＋ Ampliar actualiza CXP con auditoría, y el ajuste real contra factura se hace en Recibida con "✎ Ajustar real" (CXP al instante + validación de costo PEPS por Coordinador de Operaciones o Planeación de Materiales, sin recalcular ventas pasadas).'
     },
     {
       id: 'F-D3',
-      ref: 'E2-06 / E2-08',
+      ref: 'E2-06 / E2-18',
       title: '¿Se puede cancelar o eliminar una orden que ya tiene pagos registrados o releases activos?',
-      context: 'Si se borra una orden con anticipo ya pagado, se pierde la trazabilidad del dinero salido del banco.',
+      context: 'E2-18 indica que no hay retrocesos (si no se cumple, se cancela y se crea nueva orden), pero si ya salió dinero o hubo entregas parciales no se puede perder la trazabilidad.',
       options: [
-        'Bloquear eliminación y cancelación si existen pagos registrados > 0 o releases activos (integridad financiera estricta).',
+        'Bloquear eliminación y cancelación si existen pagos registrados > 0 o releases activos (usar "Cerrar con faltante"); solo se cancela cuando no tiene pagos ni releases activos.',
         'Permitir cancelar con motivo y dejar el pago como saldo a favor del proveedor.'
       ],
       recommended: 0,
-      resolution: 'Regla implementada en el prototipo: nunca se puede eliminar ni cancelar una orden con pagos registrados o releases activos. Si llegó menos mercancía, se usa "Cerrar orden" con faltante.'
+      resolution: 'Regla alineada con E2-18: si la orden no se cumple y NO tiene pagos ni releases activos, se marca Cancelada (estatus final) y se genera nueva orden. Si ya tiene pagos o entregas parciales, nunca se cancela ni elimina: se usa "Cerrar con faltante".'
     },
     {
       id: 'F-D4',
@@ -364,14 +367,14 @@
     {
       id: 'F-D11',
       ref: 'E2-02 / E2-06',
-      title: '¿Finanzas y Validador pueden autorizar cualquier monto, o existe un tope a partir del cual solo autoriza Dirección?',
-      context: 'La matriz dice "Sí (según tope)" para Finanzas / CXP en autorizaciones.',
+      title: '¿Finanzas y BIZOP pueden autorizar cualquier monto, o existe un tope a partir del cual solo autoriza Administrador?',
+      context: 'En el flujo de compras se puede requerir un tope por moneda a futuro, pero en el arranque conviene no frenar operación si no hay montos definidos.',
       options: [
-        'Configurar un tope por moneda (ej. hasta $50,000 MXN o $2,500 USD autoriza Validador/Finanzas; arriba de ese monto solo Dirección).',
-        'Sin tope numérico en Fase 2A: cualquier Validador o Dirección puede autorizar.'
+        'Sin tope numérico obligatorio en esta etapa (parámetro opcional por moneda desactivado por defecto en ajustes), manteniendo siempre que nadie autoriza su propia orden salvo Administrador.',
+        'Activar tope fijo desde el arranque (definir monto por moneda).'
       ],
       recommended: 0,
-      resolution: 'Dejar el tope como parámetro configurable por moneda (ej. $50,000 MXN / $2,500 USD) en ajustes, manteniendo siempre la regla dura de que quien solicita no puede autorizar su propia orden.'
+      resolution: 'Arrancar sin tope numérico obligatorio (dejando el tope como parámetro opcional desactivado por defecto) y mantener la regla dura en servidor de que nadie puede autorizar su propia orden, salvo Administrador.'
     },
     {
       id: 'F-D12',

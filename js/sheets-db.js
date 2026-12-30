@@ -4519,12 +4519,19 @@
     return { ok: remaining === 0, taken: qtyNeeded - remaining, remaining, allocations };
   }
 
-  function findRecipeByPub(pubRaw) {
-    const clean = String(pubRaw || '').trim().toLowerCase();
-    if (!clean) return null;
+  function findRecipeByPub(pubRaw, channel) {
+    const raw = String(pubRaw || '').trim();
+    if (!raw) return null;
+    const clean = raw.toLowerCase();
+    const reqOn = !!state.requestedChangesEnabled;
+    const matchAsin = (r) => {
+      const asin = String(r['#_ASIN_AMZ'] || '').trim();
+      if (!asin) return false;
+      return reqOn ? asin.toLowerCase() === clean : asin === raw;
+    };
     return state.ops.recipes.find((r) =>
       String(r['#_Publicación_ML'] || '').trim().toLowerCase() === clean ||
-      String(r['#_ASIN_AMZ'] || '').trim().toLowerCase() === clean ||
+      matchAsin(r) ||
       String(r.ID_Web_AFZ || r['#_UPC_Web_AFZ'] || '').trim().toLowerCase() === clean ||
       String(r.URL_OCF || r.URL_Web_OCF || '').trim().toLowerCase() === clean ||
       String(r.Directo || r['#_Ref_Directo'] || '').trim().toLowerCase() === clean ||
@@ -5860,11 +5867,18 @@
 
     // 7. Ventas
     createSale({ channel, channelLabel, ownerId, number, full, deliveryDate, deliveryTime, pubs, customComponentsByIdx }) {
+      const reqOn = !!state.requestedChangesEnabled;
       const ownerObj = state.ops.fiscalEntities.find((f) => f.id === Number(ownerId) && f.active);
       if (!ownerObj) return { ok: false, fiscalEntityError: 'Selecciona una entidad fiscal activa.' };
 
       const cleanNum = String(number || '').trim();
-      if (!/^\d+$/.test(cleanNum)) return { ok: false, saleNumberError: 'Ingresa solo dígitos numéricos para el # de venta.' };
+      if (reqOn) {
+        if (!/^\d+(?:-\d+)*$/.test(cleanNum)) {
+          return { ok: false, saleNumberError: 'Ingresa solo números y guiones para el # de venta (ej. 702-1234567-8901234).' };
+        }
+      } else if (!/^\d+$/.test(cleanNum)) {
+        return { ok: false, saleNumberError: 'Ingresa solo dígitos numéricos para el # de venta.' };
+      }
 
       const sameNumberSales = state.ops.sales.filter((s) => s.number === cleanNum);
       if (sameNumberSales.length > 0) {
@@ -5884,16 +5898,21 @@
       pubs.forEach((rawPub, idx) => {
         const cleanPub = String(rawPub || '').trim();
         if (!cleanPub) return;
-        const normPub = cleanPub.toLowerCase();
+        const normPub = (channel === 'amazon' && !reqOn) ? cleanPub : cleanPub.toLowerCase();
         if (seenPubs.has(normPub)) {
           pubErrors[idx] = 'Esta publicación está repetida.';
           return;
         }
         seenPubs.add(normPub);
 
-        const match = findRecipeByPub(cleanPub);
+        const match = findRecipeByPub(cleanPub, channel);
         if (!match) {
-          pubErrors[idx] = `No se encontró receta en Omova Hub para "${cleanPub}".`;
+          const ciAsinMatch = channel === 'amazon' && !reqOn && state.ops.recipes.some(
+            (r) => String(r['#_ASIN_AMZ'] || '').trim().toLowerCase() === cleanPub.toLowerCase()
+          );
+          pubErrors[idx] = ciAsinMatch
+            ? `No se encontró receta en Omova Hub para "${cleanPub}" (en línea el ASIN de Amazon distingue mayúsculas/minúsculas).`
+            : `No se encontró receta en Omova Hub para "${cleanPub}".`;
           return;
         }
 
@@ -5905,9 +5924,13 @@
 
         const customComps = customComponentsByIdx && customComponentsByIdx[idx];
         const useCustom = Array.isArray(customComps) && customComps.length > 0;
+        const canonicalAsin = String(match['#_ASIN_AMZ'] || '').trim();
+        const savedPubCode = (channel === 'amazon' && reqOn && canonicalAsin && canonicalAsin.toLowerCase() === cleanPub.toLowerCase())
+          ? canonicalAsin.toUpperCase()
+          : cleanPub;
 
         items.push({
-          pubCode: cleanPub,
+          pubCode: savedPubCode,
           idOmova: match.ID_Omova,
           classification: match.Clasificación_Producto || 'KF',
           title: match.Descripción || `${match.Clasificación_Producto || ''} ${match.Marca_Auto || ''} ${match.Modelo_Auto || ''} (${match.Transmisión || ''})`.trim(),

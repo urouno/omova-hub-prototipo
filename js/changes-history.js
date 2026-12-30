@@ -1,5 +1,5 @@
 // Historial completo de cambios publicados (#1-#30, #32-#35, #37-#41, #44-#45),
-// detalle extendido de Capa 1 (#31, #36, #42, #43, #47-#52, #54, #56) y dudas confirmadas D1-D22.
+// detalle extendido de Capa 1 (#31, #36, #42, #43, #47-#52, #54, #56, #57) y dudas confirmadas D1-D22.
 (function (global) {
   'use strict';
 
@@ -324,6 +324,12 @@
     "title": "Formato siempre real en Cargar ventas (Sin stock y Cancelada en su lugar)",
     "titleHtml": "Formato siempre real en Cargar ventas (Sin stock y Cancelada en su lugar)",
     "bodyHtml": "<p style=\"margin:4px 0 0;font-size:0.86rem;color:#475569;\"><strong>Qué pasa hoy:</strong> en <em>Cargar ventas</em>, una venta sin piezas muestra <code>SIN STOCK</code> en la columna <em>Formato</em>, y se pierde su formato real.</p>\n                 <ul style=\"margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;\">\n                   <li><strong>Formato:</strong> mostrar solo Individual, Conjunta o Individual + Full.</li>\n                   <li><strong>Sin stock</strong> y su motivo: en <em>Fecha/hora de entrega</em>, junto a «Entrega por reprogramar».</li>\n                   <li><strong>Cancelada</strong> y su motivo: bajo el número de venta.</li>\n                 </ul>"
+  },
+  "57": {
+    "num": "57",
+    "title": "Validación de # Venta con guiones y ASIN sin distinguir mayúsculas/minúsculas en Amazon",
+    "titleHtml": "Validación de <code># Venta</code> con guiones y <code>ASIN</code> sin distinguir mayúsculas/minúsculas en Amazon",
+    "bodyHtml": "<p style=\"margin:4px 0 0;font-size:0.86rem;color:#475569;\"><strong>Qué pasa hoy:</strong> en <em>Cargar ventas</em>, el campo <code># VENTA</code> solo acepta dígitos numéricos (rechaza guiones como en los folios de Amazon <code>702-1234567-8901234</code>) y el <code>ASIN</code> en el canal Amazon exige coincidir exactamente con mayúsculas.</p>\n                 <ul style=\"margin:6px 0 0;padding-left:20px;font-size:0.85rem;color:#475569;\">\n                   <li><strong>Campo <code># VENTA</code>:</strong> aceptar números y guiones (ej. <code>702-1234567-8901234</code>) sin rechazar el formulario.</li>\n                   <li><strong>ASIN en canal Amazon:</strong> aceptar el ASIN sin importar si se escribe en mayúsculas o minúsculas (ej. <code>B09X1KFT01</code> o <code>b09x1kft01</code>) y normalizarlo al guardar.</li>\n                 </ul>\n                 <div style=\"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;\">\n                   <button type=\"button\" class=\"hub-btn-sm primary\" onclick=\"document.getElementById('hub-modal-root').remove(); if (HubApp.getLayerLevel() < 1) HubApp.setLayerLevel(1); HubViewsVentas.setChannel('amazon'); HubApp.go('/ventas/cargar');\">Probar en Cargar ventas (Amazon)</button>\n                 </div>"
   }
 };
 

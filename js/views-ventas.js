@@ -258,9 +258,13 @@
     const chObj = CHANNELS.find((c) => c.id === salesState.channel) || CHANNELS[2];
     const selectedIds = Object.keys(salesState.selectedLoaded).filter((k) => salesState.selectedLoaded[k]).map(Number);
 
+    const saleNumValid = pending
+      ? /^\d+(?:-\d+)*$/.test(salesState.saleNumber.trim())
+      : /^\d+$/.test(salesState.saleNumber.trim());
+
     const canSubmit =
       Boolean(salesState.ownerId) &&
-      /^\d+$/.test(salesState.saleNumber.trim()) &&
+      saleNumValid &&
       Boolean(salesState.deliveryDate) &&
       Boolean(salesState.deliveryTime) &&
       salesState.pubs.some((p) => String(p || '').trim().length > 0);
@@ -378,7 +382,7 @@
 
               <label># VENTA <b>*</b></label>
               <div class="sale-number-row">
-                <input id="sale-number-input" inputmode="numeric" placeholder="Número de venta" class="${salesState.saleNumberError ? 'has-error' : ''}" value="${esc(salesState.saleNumber)}" oninput="HubViewsVentas.setSaleNumber(this.value)">
+                <input id="sale-number-input" inputmode="${pending ? 'text' : 'numeric'}" placeholder="${pending ? 'Número de venta (ej. 702-1234567-8901234)' : 'Número de venta'}" class="${salesState.saleNumberError ? 'has-error' : ''}" value="${esc(salesState.saleNumber)}" oninput="HubViewsVentas.setSaleNumber(this.value)">
                 <div class="full-field">
                   <label class="switch ${salesState.channel !== 'mercado_libre' ? 'disabled' : ''}">
                     <input type="checkbox" ${salesState.full ? 'checked' : ''} ${salesState.channel !== 'mercado_libre' ? 'disabled' : ''} onchange="HubViewsVentas.setField('full', this.checked)">
@@ -389,7 +393,7 @@
                 </div>
               </div>
               ${salesState.saleNumberError ? `<small class="field-error">${esc(salesState.saleNumberError)}</small>` : ''}
-              <small>ⓘ Solo números, tal como aparece en el canal.</small>
+              <small>${pending ? 'ⓘ Números y guiones (ej. 702-1234567-8901234), tal como aparece en el canal.' : 'ⓘ Solo números, tal como aparece en el canal.'}</small>
 
               <label>FECHA Y HORA DE ENTREGA <b>*</b></label>
               <div class="date-fields">
@@ -403,7 +407,7 @@
               ${salesState.pubs
                 .map((pub, idx) => {
                   const err = salesState.pubErrors[idx];
-                  const matched = pub ? HubDB.findRecipeByPub(pub) : null;
+                  const matched = pub ? HubDB.findRecipeByPub(pub, salesState.channel) : null;
                   const customComps = salesState.customComponentsByIdx[idx];
                   const shownComps = matched
                     ? customComps || HubDB.parseRecipeComponents(matched.RECETA).map((c) => ({ np: c.codigo, qty: HubDB.num(c.cantidad) || 1 }))
@@ -426,6 +430,7 @@
                     </div>`;
                 })
                 .join('')}
+              ${pending && salesState.channel === 'amazon' ? '<small>ⓘ En Amazon el ASIN no distingue mayúsculas ni minúsculas (ej. B09X1KFT01 o b09x1kft01).</small>' : ''}
 
               <div class="form-actions">
                 <button type="button" class="secondary" onclick="HubViewsVentas.addPub()">＋ Agregar publicación</button>
@@ -2035,7 +2040,7 @@
     // Editor de receta por venta (Cambios 1 y 2)
     openDraftRecipeEditor(idx) {
       const pub = salesState.pubs[idx];
-      const match = HubDB.findRecipeByPub(pub);
+      const match = HubDB.findRecipeByPub(pub, salesState.channel);
       if (!match) return;
       const base = HubDB.parseRecipeComponents(match.RECETA).map((c) => ({ np: c.codigo, qty: HubDB.num(c.cantidad) || 1 }));
       const current = salesState.customComponentsByIdx[idx] || base;

@@ -118,6 +118,13 @@
       title: 'Formato siempre real en Cargar ventas (Sin stock y Cancelada en su lugar)',
       summary: 'En línea, SIN STOCK sale en la columna Formato, y no es un formato. Formato debe mostrar solo Individual, Conjunta o Individual + Full; Sin stock y su motivo van en Fecha/hora de entrega, y Cancelada y su motivo, bajo el número de venta.',
       actions: [{ label: 'Ver en Cargar ventas', layer: 1, route: '/ventas/cargar' }]
+    },
+    {
+      id: '57',
+      code: '#57',
+      title: 'Validación de # Venta con guiones y ASIN sin distinguir mayúsculas/minúsculas en Amazon',
+      summary: 'Permite capturar guiones en el campo # Venta (ej. 702-1234567-8901234) y en el canal Amazon valida el ASIN sin importar si se ingresa en mayúsculas o minúsculas.',
+      actions: [{ label: 'Probar en Cargar ventas (Amazon)', layer: 1, route: '/ventas/cargar', before: () => { if (global.HubViewsVentas) HubViewsVentas.setChannel('amazon'); } }]
     }
   ];
 

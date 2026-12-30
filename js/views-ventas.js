@@ -108,7 +108,7 @@
   };
 
   function saleDeletePermission(sale) {
-    return global.HubRoles?.canDeleteSale(sale) === false ? 'movementDelete' : 'saleDispatch';
+    return global.HubRoles?.canDeleteSale(sale) === false ? 'movementDelete' : 'saleCancel';
   }
 
   function showToast(title, subtitle, isError) {
@@ -1023,7 +1023,7 @@
           </section>
 
           <section class="card review-selection-bar">
-            <strong>${selectedIds.length ? `${selectedIds.length} venta(s) seleccionada(s)` : 'Ninguna venta seleccionada'}${exitBlockedReason ? `<small class="exit-blocked-reason">${esc(exitBlockedReason)}</small>` : ''}</strong>
+            <strong data-hub-permission="saleReview saleExit">${selectedIds.length ? `${selectedIds.length} venta(s) seleccionada(s)` : 'Ninguna venta seleccionada'}${exitBlockedReason ? `<small class="exit-blocked-reason">${esc(exitBlockedReason)}</small>` : ''}</strong>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               ${pending ? `<button type="button" class="hub-btn-sm" onclick="HubViewsVentas.exportSales()">⬇ Descargar XLSX (${shown.length})</button>` : ''}
               <button type="button" class="review-authorize-selected" ${selectedIds.length ? '' : 'disabled'} onclick="HubViewsVentas.authorizeSelected()">⊙ Autorizar seleccionadas</button>
@@ -1035,7 +1035,7 @@
             <table class="review-table">
               <thead>
                 <tr>
-                  <th><input type="checkbox" onchange="document.querySelectorAll('.review-table tbody input[type=checkbox]:not(:disabled)').forEach((c) => { if (c.checked !== this.checked) c.click(); })"></th><th>ID VENTA</th><th>CANAL</th><th>TÍTULO</th><th>RECETA (ESPERADO)</th><th>LO QUE SE SURTIÓ</th><th>FECHA Y HORA</th><th>REVISIÓN</th>
+                  <th><input type="checkbox" data-hub-permission="saleReview saleExit" onchange="document.querySelectorAll('.review-table tbody input[type=checkbox]:not(:disabled)').forEach((c) => { if (c.checked !== this.checked) c.click(); })"></th><th>ID VENTA</th><th>CANAL</th><th>TÍTULO</th><th>RECETA (ESPERADO)</th><th>LO QUE SE SURTIÓ</th><th>FECHA Y HORA</th><th>REVISIÓN</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>

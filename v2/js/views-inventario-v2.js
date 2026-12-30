@@ -681,7 +681,7 @@
                         ${o.fin.isCommitted
                           ? `<button type="button" class="fin-btn" onclick="HubViewsFin.openAdjustModal('${esc(o.folio)}')">✎ Ajustar real</button>`
                           : `<button type="button" class="fin-btn" ${canDraft ? '' : 'disabled'} onclick="HubViewsInvV2.openCostsModal('${esc(o.folio)}')">✎ Costos</button>`}
-                        <button type="button" class="fin-btn" ${canCreateRel ? '' : 'disabled title="Requiere orden Enviada al proveedor, piezas por pedir y rol Solicitante"'} onclick="HubViewsInvV2.openNewReleaseModal('${esc(o.folio)}')">Release</button>
+                        <button type="button" class="fin-btn" ${canCreateRel ? '' : 'disabled title="Requiere orden Enviada al proveedor, y piezas por pedir"'} onclick="HubViewsInvV2.openNewReleaseModal('${esc(o.folio)}')">Release</button>
                         ${!isClosed && hasPendingToOrder ? `<button type="button" class="fin-btn" ${canDraft ? '' : 'disabled'} onclick="HubViewsInvV2.openCloseOrderModal('${esc(o.folio)}')">Cerrar orden</button>` : ''}
                         <button type="button" class="fin-btn danger" ${canDraft ? '' : 'disabled'} onclick="HubViewsInvV2.deleteOrder('${esc(o.folio)}')">Eliminar</button>
                       </td>
@@ -790,10 +790,10 @@
           </div>
           <div class="header-actions">
             ${isReception
-              ? `<button type="button" class="upload" ${canAlmacen ? '' : 'disabled title="Solo el rol Almacén registra recepciones"'} onclick="HubViewsInvV2.openReceiveModal()">＋ Recibir material</button>`
+              ? `<button type="button" class="upload" ${canAlmacen ? '' : 'disabled title="Tu rol actual no registra recepciones"'} onclick="HubViewsInvV2.openReceiveModal()">＋ Recibir material</button>`
               : `<button type="button" class="download" onclick="HubViewsInvV2.exportIngress()">${downloadSvg}Descargar XLSX</button>
                  <button type="button" class="download" ${canAlmacen ? '' : 'disabled'} onclick="HubViewsInvV2.openHistoricIngressModal()">＋ Carga histórica</button>
-                 <button type="button" class="upload" ${canAlmacen && porIngresar ? '' : 'disabled title="Requiere releases por ingresar y rol Almacén"'} onclick="HubViewsInvV2.openIngressModal()">＋ Ingresar a stock</button>`}
+                 <button type="button" class="upload" ${canAlmacen && porIngresar ? '' : 'disabled title="Requiere releases por ingresar"'} onclick="HubViewsInvV2.openIngressModal()">＋ Ingresar a stock</button>`}
           </div>
         </header>
 
@@ -1244,7 +1244,7 @@
         <div class="fin-exp-kv"><span>EXISTENCIA TOTAL</span><strong>${stock.total.toLocaleString('es-MX')}</strong></div>
         <div class="fin-exp-kv"><span>POR ALMACÉN</span><strong>AZ ${stock.AZ} · FULL ${stock.FULL} · DEV ${stock.DEV}</strong></div>
         <div class="fin-exp-kv"><span>RITMO 1M / 3M / 6M / 12M</span><strong>${esc(part.r1 || 0)} / ${esc(part.r3 || 0)} / ${esc(part.r6 || 0)} / ${esc(part.r12 || 0)}</strong></div>
-        <div class="fin-exp-kv"><span>RECETAS QUE LO USAN</span><strong>${recipes.length}</strong></div>
+        ${!global.HubRoles || HubRoles.allows('recipeRead') ? `<div class="fin-exp-kv"><span>RECETAS QUE LO USAN</span><strong>${recipes.length}</strong></div>` : ''}
         <div class="fin-exp-kv"><span>CATEGORÍA COMPRA · IVA</span><strong>${esc(m.purchaseCategory)} · ${m.ivaRate}%</strong></div>
         <div class="fin-exp-kv"><span>PRESENTACIÓN</span><strong>${m.hasBoxLiters ? `Caja (${m.litersPerBox || 12} L)` : esc(part.unit || 'PZA')}</strong></div>
       </div>
@@ -1957,6 +1957,7 @@
   }
 
   // --- EDITAR ENTRADA PEPS (producción) ---
+  const roleAllows = (key) => !global.HubRoles || HubRoles.allows(key);
   function openEditEntryModal(entryId) {
     const e = ((HubDB.state.derived && HubDB.state.derived.entries) || []).find((x) => x.id === Number(entryId));
     if (!e) return;
@@ -1964,12 +1965,12 @@
       `Entrada ${e.entryNumber}`,
       `<form onsubmit="event.preventDefault(); HubViewsInvV2.submitEditEntryForm(this, ${e.id});">
         <div class="fin-form-grid">
-          <label>Condición
+          ${roleAllows('entryCondition') ? `<label>Condición
             <select name="condition">
               ${['Nuevo', 'Usado', 'Remanufacturado'].map((c) => `<option value="${c}" ${(e.condition || 'Nuevo') === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
-          </label>
-          <label>Costo USD por pieza<input name="costUsd" type="number" step="0.01" min="0" value="${Number(e.costUsd || 0)}"></label>
+          </label>` : ''}
+          ${roleAllows('entryCost') ? `<label>Costo USD por pieza<input name="costUsd" type="number" step="0.01" min="0" value="${Number(e.costUsd || 0)}"></label>` : ''}
         </div>
         <p style="font-size:12px;color:#60718a;margin:10px 0 0;">Proveedor, costo MXN y pedimento o folio vienen de la orden, el release y la recepción.</p>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
@@ -1983,7 +1984,10 @@
   function submitEditEntryForm(form, entryId) {
     const fd = new FormData(form);
     if (HubDB.actions && HubDB.actions.updateEntry) {
-      HubDB.actions.updateEntry(entryId, { condition: fd.get('condition'), costUsd: Number(fd.get('costUsd') || 0) });
+      HubDB.actions.updateEntry(entryId, {
+        ...(fd.has('condition') ? { condition: fd.get('condition') } : {}),
+        ...(fd.has('costUsd') ? { costUsd: Number(fd.get('costUsd') || 0) } : {})
+      });
     }
     const m = document.getElementById('hub-modal-root');
     if (m) m.remove();

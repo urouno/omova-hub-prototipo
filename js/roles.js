@@ -2,6 +2,108 @@
   'use strict';
 
   const roles = {
+    admin: 'Administrador',
+    bizop: 'BIZOP',
+    finance: 'Finanzas',
+    planning: 'Planeación de Materiales',
+    ops: 'Coordinador de Operaciones',
+    picking: 'Almacén Surtido',
+    sales: 'Almacén Ventas',
+    platforms: 'Gestión de Plataformas'
+  };
+  // Administrador y BIZOP no se listan en cada fila: el primero tiene todo y BIZOP todo lo del HUB (ver baseAllows)
+  const permissionGroups = [
+    ['Listados base', [
+      ['01', 'fiscal', 'Gestionar entidades fiscales', 'finance'],
+      ['02', 'suppliers', 'Gestionar proveedores', 'finance ops'],
+      ['03', 'warehouses', 'Gestionar almacenes', 'ops'],
+      ['04', 'imports', 'Gestionar números de importación', 'finance ops'],
+      ['05', 'listingDelete', 'Eliminar registros de listados sin uso', 'finance']
+    ]],
+    ['Números de parte y carga inicial', [
+      ['06', 'partEdit', 'Dar de alta y editar números de parte', 'planning'],
+      ['07', 'partUpload', 'Cargar números de parte desde Excel', 'planning'],
+      ['08', 'partDelete', 'Eliminar números de parte sin historial', 'planning'],
+      ['09', 'partRead', 'Consultar números de parte y ritmos de venta', 'planning finance ops platforms'],
+      ['09', 'partExport', 'Descargar Excel de números de parte', 'planning finance ops'],
+      ['10', 'initialValidate', 'Subir y validar el Excel de carga inicial', 'ops'],
+      ['11', 'initialConfirm', 'Confirmar carga inicial o eliminar lote en vista previa', 'ops', 'El prototipo 1 solo valida y muestra la vista previa.']
+    ]],
+    ['Órdenes de compra y releases', [
+      ['12', 'orderCreate', 'Crear orden de compra o de pago', 'ops'],
+      ['13', 'orderOp', 'Vincular orden de pago a una orden de compra', 'finance ops'],
+      ['14', 'orderAmend', 'Ampliar orden de compra', 'ops'],
+      ['15', 'orderCost', 'Modificar costos unitarios de compra', 'finance'],
+      ['16', 'releaseCreate', 'Emitir release y solicitar ajuste a la baja', 'ops'],
+      ['16', 'releaseAdjustConfirm', 'Confirmar o rechazar ajuste a la baja de release', ''],
+      ['17', 'orderClose', 'Cerrar orden abierta', 'ops'],
+      ['18', 'orderDelete', 'Eliminar orden o release sin uso', 'ops'],
+      ['18', 'orderRead', 'Consultar órdenes y releases', 'finance ops'],
+      ['18', 'orderExport', 'Descargar Excel de órdenes y releases', 'finance ops']
+    ]],
+    ['Recepción e ingresos', [
+      ['19', 'receive', 'Confirmar recepción física', 'ops'],
+      ['19', 'receiveRead', 'Consultar y supervisar la recepción', 'ops'],
+      ['20', 'receiveRemove', 'Quitar recepción aún no ingresada', 'ops'],
+      ['21', 'ingress', 'Ingresar a stock', 'ops'],
+      ['22', 'historic', 'Capturar carga histórica', 'ops'],
+      ['23', 'entryCondition', 'Editar condición de la entrada', 'ops'],
+      ['23', 'entryCost', 'Editar costo USD de la entrada', 'finance'],
+      ['23', 'entryPedimento', 'Corregir pedimento de la entrada', 'finance'],
+      ['24', 'entryCancel', 'Cancelar entrada intacta', 'ops'],
+      ['24', 'entryExport', 'Descargar Excel de ingresos', 'finance ops']
+    ]],
+    ['Existencias, traslados y movimientos', [
+      ['25', 'stockRead', 'Consultar existencias, PEPS y trazabilidad', 'finance ops'],
+      ['25', 'stockExport', 'Descargar Excel de existencias', 'finance ops'],
+      ['25', 'stockAdjustRequest', 'Solicitar ajuste a la baja de existencia', 'ops'],
+      ['25', 'stockAdjustConfirm', 'Confirmar o rechazar ajuste a la baja de existencia', ''],
+      ['26', 'transferCreate', 'Ejecutar traslado', 'ops'],
+      ['27', 'transferCancel', 'Cancelar traslado y descargar Excel', 'ops'],
+      ['28', 'movementRead', 'Consultar, rastrear y descargar el Kardex', 'finance ops'],
+      ['29', 'movementDelete', 'Borrar movimientos del Kardex', '', 'Bloqueado para todos los perfiles.']
+    ]],
+    ['Recetas', [
+      ['30', 'recipeUpload', 'Subir y validar recetas, y descargar incidencias', 'platforms'],
+      ['31', 'recipeConfirm', 'Confirmar lote de recetas válidas', 'platforms'],
+      ['32', 'recipeEdit', 'Gestionar recetas y componentes puntualmente', 'platforms', 'El prototipo 1 permite alta y baja de recetas. La edición y la gestión de componentes figuran como referencia.'],
+      ['33', 'recipeRead', 'Consultar recetas, historial e incidencias', 'platforms']
+    ]],
+    ['Ventas y surtido', [
+      ['34', 'saleCreate', 'Cargar venta diaria', 'sales ops'],
+      ['35', 'saleRecipe', 'Editar receta para una venta puntual', 'ops'],
+      ['36', 'saleDispatch', 'Enviar ventas a surtir', 'sales ops'],
+      ['36', 'saleCancel', 'Cancelar ventas y eliminar canceladas', 'ops'],
+      ['37', 'saleEnable', 'Reactivar venta detenida sin stock', 'ops'],
+      ['38', 'print', 'Consultar Panel de surtido e imprimir comandas', 'picking ops'],
+      ['39', 'scan', 'Escanear y confirmar surtido', 'picking'],
+      ['40', 'scanReport', 'Reportar incidencias desde surtido', 'picking'],
+      ['41', 'saleRead', 'Consultar Ver ventas y descargar Excel', 'sales ops finance'],
+      ['41', 'saleReview', 'Auditar receta y aprobar o rechazar venta', 'ops'],
+      ['42', 'saleExit', 'Validar salida de almacén', 'ops'],
+      ['43', 'saleTrace', 'Consultar trazabilidad y costo de la venta', 'finance ops'],
+      ['43', 'saleReturn', 'Registrar devolución a DEV', 'ops'],
+      ['44', 'exceptions', 'Gestionar excepciones del escáner', 'ops']
+    ]],
+    ['Seguridad y portal', [
+      ['45', 'accessEdit', 'Administrar usuarios y permisos', ''],
+      ['45', 'accessRead', 'Auditar usuarios y permisos', ''],
+      ['46', 'portalRead', 'Consultar recursos fuera del HUB (Afinazone, Omova Carbon Fiber y tienda)', '']
+    ]],
+    ['Compras y finanzas (se usa con Capa 3)', [
+      ['47', 'finRequest', 'Solicitar gastos y órdenes de pago', 'finance ops'],
+      ['48', 'finAuthorize', 'Validar y autorizar órdenes solicitadas por otra persona', 'finance'],
+      ['49', 'finAdjust', 'Ajustar la información real de una orden autorizada', 'finance'],
+      ['50', 'finPay', 'Registrar facturas, anticipos y pagos', 'finance'],
+      ['51', 'finPrices', 'Registrar y comparar precios por proveedor', 'finance ops'],
+      ['52', 'finSummary', 'Consultar resumen financiero y descargar reportes', 'finance']
+    ]]
+  ];
+  // Solo Administrador: BIZOP ve y valida todo el HUB, pero no cambia permisos ni entra al portal
+  const adminOnly = new Set(['accessEdit', 'portalRead']);
+
+  // Matriz tal como está hoy en línea (roles apagados). Es solo de consulta y no sigue el reparto nuevo.
+  const onlineRoles = {
     admin: 'Superadministrador',
     coord: 'Coordinación',
     finance: 'Finanzas',
@@ -12,13 +114,11 @@
     recipes: 'Recetario',
     read: 'Consulta'
   };
-  const office = 'coord finance planning ops';
-  const ops = 'coord ops';
-  const permissionGroups = [
+  const onlineGroups = [
     ['Listados base', [
       ['01', 'fiscal', 'Gestionar entidades fiscales', 'finance'],
       ['02', 'suppliers', 'Gestionar proveedores', 'finance planning'],
-      ['03', 'warehouses', 'Gestionar almacenes', ops],
+      ['03', 'warehouses', 'Gestionar almacenes', 'coord ops'],
       ['04', 'imports', 'Gestionar números de importación', 'finance planning'],
       ['05', 'listingDelete', 'Eliminar registros de listados sin uso', 'coord finance']
     ]],
@@ -27,9 +127,9 @@
       ['07', 'partUpload', 'Cargar números de parte desde Excel', 'planning'],
       ['08', 'partDelete', 'Eliminar números de parte sin historial', 'planning'],
       ['09', 'partRead', 'Consultar detalle, existencias y ritmos de venta', '*'],
-      ['09', 'partExport', 'Descargar Excel de números de parte', office],
+      ['09', 'partExport', 'Descargar Excel de números de parte', 'coord finance planning ops'],
       ['10', 'initialValidate', 'Subir y validar el Excel de carga inicial', 'ops coord finance'],
-      ['11', 'initialConfirm', 'Confirmar carga inicial o eliminar lote en vista previa', ops, 'El prototipo 1 solo valida y muestra la vista previa.']
+      ['11', 'initialConfirm', 'Confirmar carga inicial o eliminar lote en vista previa', 'coord ops']
     ]],
     ['Órdenes de compra y releases', [
       ['12', 'orderCreate', 'Crear orden de compra o de pago', 'planning'],
@@ -40,74 +140,89 @@
       ['16', 'releaseAdjustConfirm', 'Confirmar o rechazar ajuste a la baja de release', 'coord'],
       ['17', 'orderClose', 'Cerrar orden abierta', 'planning coord'],
       ['18', 'orderDelete', 'Eliminar orden o release sin uso', 'planning'],
-      ['18', 'orderRead', 'Consultar órdenes y releases', office],
-      ['18', 'orderExport', 'Descargar Excel de órdenes y releases', office]
+      ['18', 'orderRead', 'Consultar órdenes y releases', 'coord finance planning ops'],
+      ['18', 'orderExport', 'Descargar Excel de órdenes y releases', 'coord finance planning ops']
     ]],
     ['Recepción e ingresos', [
       ['19', 'receive', 'Confirmar recepción física', 'receiving'],
       ['19', 'receiveRead', 'Consultar y supervisar la recepción', 'receiving ops coord'],
-      ['20', 'receiveRemove', 'Quitar recepción aún no ingresada', ops],
-      ['21', 'ingress', 'Ingresar a stock', ops],
-      ['22', 'historic', 'Capturar carga histórica', ops],
+      ['20', 'receiveRemove', 'Quitar recepción aún no ingresada', 'coord ops'],
+      ['21', 'ingress', 'Ingresar a stock', 'coord ops'],
+      ['22', 'historic', 'Capturar carga histórica', 'coord ops'],
       ['23', 'entryCondition', 'Editar condición de la entrada', 'ops'],
       ['23', 'entryCost', 'Editar costo USD de la entrada', 'finance'],
       ['23', 'entryPedimento', 'Corregir pedimento de la entrada', 'coord finance'],
-      ['24', 'entryCancel', 'Cancelar entrada intacta', ops],
-      ['24', 'entryExport', 'Descargar Excel de ingresos', office]
+      ['24', 'entryCancel', 'Cancelar entrada intacta', 'coord ops'],
+      ['24', 'entryExport', 'Descargar Excel de ingresos', 'coord finance planning ops']
     ]],
     ['Existencias, traslados y movimientos', [
       ['25', 'stockRead', 'Consultar existencias, PEPS y trazabilidad', '*'],
-      ['25', 'stockExport', 'Descargar Excel de existencias', office],
+      ['25', 'stockExport', 'Descargar Excel de existencias', 'coord finance planning ops'],
       ['25', 'stockAdjustRequest', 'Solicitar ajuste a la baja de existencia', 'coord planning ops receiving picking'],
       ['25', 'stockAdjustConfirm', 'Confirmar o rechazar ajuste a la baja de existencia (Coordinación / BIZOP)', 'coord'],
-      ['26', 'transferCreate', 'Ejecutar traslado', ops],
-      ['27', 'transferCancel', 'Cancelar traslado y descargar Excel', ops],
-      ['28', 'movementRead', 'Consultar, rastrear y descargar el Kardex', office + ' read'],
-      ['29', 'movementDelete', 'Borrar movimientos del Kardex', '', 'Bloqueado para todos los perfiles.']
+      ['26', 'transferCreate', 'Ejecutar traslado', 'coord ops'],
+      ['27', 'transferCancel', 'Cancelar traslado y descargar Excel', 'coord ops'],
+      ['28', 'movementRead', 'Consultar, rastrear y descargar el Kardex', 'coord finance planning ops read'],
+      ['29', 'movementDelete', 'Borrar movimientos del Kardex', '']
     ]],
     ['Recetario', [
       ['30', 'recipeUpload', 'Validar recetario y descargar incidencias', 'recipes coord'],
       ['31', 'recipeConfirm', 'Confirmar lote de recetas válidas', 'recipes coord'],
-      ['32', 'recipeEdit', 'Gestionar recetas y componentes puntualmente', 'recipes', 'El prototipo 1 permite alta y baja de recetas. La edición y la gestión de componentes figuran como referencia.'],
-      ['33', 'recipeRead', 'Consultar recetas, historial e incidencias', office + ' recipes']
+      ['32', 'recipeEdit', 'Gestionar recetas y componentes puntualmente', 'recipes'],
+      ['33', 'recipeRead', 'Consultar recetas, historial e incidencias', 'coord finance planning ops recipes']
     ]],
     ['Ventas y surtido', [
-      ['34', 'saleCreate', 'Cargar venta diaria', ops],
-      ['35', 'saleRecipe', 'Editar receta para una venta puntual', ops],
-      ['36', 'saleDispatch', 'Enviar a surtir, cancelar y eliminar canceladas', ops],
-      ['37', 'saleEnable', 'Reactivar venta detenida sin stock', ops],
+      ['34', 'saleCreate', 'Cargar venta diaria', 'coord ops'],
+      ['35', 'saleRecipe', 'Editar receta para una venta puntual', 'coord ops'],
+      ['36', 'saleDispatch', 'Enviar a surtir, cancelar y eliminar canceladas', 'coord ops'],
+      ['37', 'saleEnable', 'Reactivar venta detenida sin stock', 'coord ops'],
       ['38', 'print', 'Consultar Panel de surtido e imprimir comandas', 'picking receiving ops coord'],
       ['39', 'scan', 'Escanear y confirmar surtido', 'picking'],
       ['40', 'scanReport', 'Reportar incidencias desde surtido', 'picking'],
-      ['41', 'saleReview', 'Auditar receta y aprobar o rechazar venta', ops],
-      ['42', 'saleExit', 'Registrar salida de almacén', ops],
+      ['41', 'saleReview', 'Auditar receta y aprobar o rechazar venta', 'coord ops'],
+      ['42', 'saleExit', 'Registrar salida de almacén', 'coord ops'],
       ['43', 'saleTrace', 'Consultar trazabilidad y costo de la venta', 'finance ops coord'],
-      ['43', 'saleReturn', 'Registrar devolución a DEV', ops],
-      ['44', 'exceptions', 'Gestionar excepciones del escáner', ops]
+      ['43', 'saleReturn', 'Registrar devolución a DEV', 'coord ops'],
+      ['44', 'exceptions', 'Gestionar excepciones del escáner', 'coord ops']
     ]],
     ['Seguridad y accesos', [
       ['45', 'accessEdit', 'Administrar usuarios y permisos', ''],
       ['45', 'accessRead', 'Auditar usuarios y permisos', 'coord']
     ]]
   ];
+  const onlineAllows = (role, key, allowed) => key !== 'movementDelete' &&
+    (role === 'admin' || allowed === '*' || allowed.split(' ').includes(role));
 
   const permissions = new Map(permissionGroups.flatMap(([, rows]) => rows.map(
-    ([code, key, label, allowed, note]) => [key, { code, label, allowed: allowed === '*' ? Object.keys(roles) : allowed.split(' ').filter(Boolean), note }]
+    ([code, key, label, allowed, note]) => [key, { code, label, allowed: allowed.split(' ').filter(Boolean), note }]
   )));
   const mandatory = new Set(['partRead', 'stockRead', 'accessRead']);
   const baseAllows = (role, key) => key !== 'movementDelete' && permissions.has(key) &&
-    (role === 'admin' || permissions.get(key).allowed.includes(role));
+    (role === 'admin' || (role === 'bizop' && !adminOnly.has(key)) || permissions.get(key).allowed.includes(role));
 
   const storageKey = 'omova-hub-p1-roles';
   const seedUsers = Object.keys(roles).map((role) => ({
     id: role,
-    name: role === 'admin' ? 'Cuenta de soporte' : 'Demo · ' + roles[role],
+    name: 'Demo · ' + roles[role],
     role,
     active: true
   }));
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch {}
+  // Reparto de 8 perfiles: los usuarios de ejemplo se renuevan y los creados a mano conservan su rol equivalente.
+  const rolesVersion = 2;
+  if (saved && saved.version !== rolesVersion) {
+    const oldIds = Object.keys(onlineRoles);
+    const renamed = { coord: 'bizop', receiving: 'ops', recipes: 'platforms' };
+    const custom = (Array.isArray(saved.users) ? saved.users : []).filter((user) => !oldIds.includes(user.id)).map((user) => {
+      const role = renamed[user.role] || user.role;
+      // Consulta ya no existe: el usuario queda inactivo hasta que se le asigne un rol.
+      return Object.hasOwn(roles, role) ? { ...user, role } : { ...user, role: 'planning', active: false };
+    });
+    saved = { enabled: saved.enabled, selected: renamed[saved.selected] || saved.selected, users: [...seedUsers.map((user) => ({ ...user })), ...custom] };
+  }
   const config = {
+    version: rolesVersion,
     enabled: saved?.enabled === true,
     selected: saved?.selected || 'admin',
     users: Array.isArray(saved?.users) ? saved.users : seedUsers.map((user) => ({ ...user })),
@@ -138,15 +253,15 @@
     '/inventario/existencias': ['stockRead', 'stockExport', 'stockAdjustRequest', 'stockAdjustConfirm'],
     '/inventario/traslados': ['transferCreate', 'transferCancel'],
     '/omova-hub': ['recipeRead', 'recipeUpload', 'recipeConfirm'],
-    '/ventas/cargar': ['saleCreate', 'saleRecipe', 'saleDispatch', 'saleEnable'],
+    '/ventas/cargar': ['saleCreate', 'saleRecipe', 'saleDispatch', 'saleCancel', 'saleEnable'],
     '/ventas/surtido': ['print', 'scan', 'scanReport'],
-    '/ventas': ['saleReview', 'saleExit', 'saleTrace', 'saleReturn'],
+    '/ventas': ['saleRead', 'saleReview', 'saleExit', 'saleTrace', 'saleReturn'],
     '/ventas/excepciones': ['exceptions'],
-    '/finanzas/resumen': ['fiscal', 'orderCost', 'accessRead'],
-    '/finanzas/ordenes-de-pago': ['orderCreate', 'orderOp', 'orderCost', 'orderRead'],
-    '/finanzas/cuentas-por-pagar': ['fiscal', 'orderCost', 'accessRead'],
-    '/finanzas/precios': ['orderCreate', 'orderCost', 'orderRead'],
-    '/finanzas/facturacion': ['fiscal', 'orderCost', 'accessRead']
+    '/finanzas/resumen': ['finSummary'],
+    '/finanzas/ordenes-de-pago': ['finRequest', 'finAuthorize'],
+    '/finanzas/cuentas-por-pagar': ['finPay'],
+    '/finanzas/precios': ['finPrices'],
+    '/finanzas/facturacion': ['finPay']
   };
 
   function canVisit(path) {
@@ -162,7 +277,7 @@
       return allows(['recipeRead', 'recipeEdit']);
     }
     if (routePermissions[clean]) return allows(routePermissions[clean]);
-    return isSupport() && clean.startsWith('/ref/');
+    return clean.startsWith('/ref/') && allows('portalRead');
   }
 
   const listings = {
@@ -255,7 +370,7 @@
     deleteNovaRecord: (resource) => resource === 'recipes' ? 'recipeEdit' : null,
     createSale: 'saleCreate', updateSaleItemRecipe: 'saleRecipe', resetSaleItemRecipe: 'saleRecipe',
     updateSaleStatusInLoad: 'saleEnable', sendSalesToFulfillment: 'saleDispatch',
-    cancelSales: 'saleDispatch', deleteSale: 'saleDispatch', deleteSales: 'saleDispatch',
+    cancelSales: 'saleCancel', deleteSale: 'saleCancel', deleteSales: 'saleCancel',
     markPrinted: 'print', savePartialScan: 'scan', confirmFulfillment: 'scan',
     reportFulfillmentIssue: (_, type, note, fromReview) => fromReview ? 'saleReview' : 'scanReport',
     setSaleReview: 'saleReview', exitSalesFromWarehouse: 'saleExit',
@@ -292,14 +407,14 @@
     submitSale: 'saleCreate',
     openDraftRecipeEditor: 'saleRecipe', openEditSaleRecipe: 'saleRecipe', saveRecipeEditor: 'saleRecipe',
     openEnableSaleModal: 'saleEnable', submitEnableSale: 'saleEnable',
-    sendToFulfillment: 'saleDispatch', openDeleteSale: 'saleDispatch', openDeleteCancelled: 'saleDispatch',
-    confirmDeleteCancelled: 'saleDispatch', openCancelLoaded: 'saleDispatch', submitCancelLoaded: 'saleDispatch',
+    sendToFulfillment: 'saleDispatch', openDeleteSale: 'saleCancel', openDeleteCancelled: 'saleCancel',
+    confirmDeleteCancelled: 'saleCancel', openCancelLoaded: 'saleCancel', submitCancelLoaded: 'saleCancel',
     printOrder: 'print', previewComanda: 'print', printAllPending: 'print', testPrint: 'print',
     openScanModal: 'scan', handleScanSubmit: 'scan', quickScan: 'scan', confirmFulfillment: 'scan',
     openReportFromScan: 'scanReport', submitReport: 'scanReport',
-    openReportSingle: 'saleReview', submitReviewReport: 'saleReview', openDrawer: 'saleReview',
+    openReportSingle: 'saleReview', submitReviewReport: 'saleReview', openDrawer: 'saleRead',
     toggleReview: ['saleReview', 'saleExit'], authorizeSelected: 'saleReview', markWarehouseExit: 'saleExit', exitSingleSale: 'saleExit',
-    exportSales: 'saleTrace',
+    exportSales: 'saleRead',
     openSaleTrace: 'saleTrace', openReturnModal: 'saleReturn', submitReturn: 'saleReturn', submitReturnParts: 'saleReturn',
     openExceptionModal: 'exceptions', submitExceptionForm: 'exceptions', deleteException: 'exceptions'
   };
@@ -309,15 +424,45 @@
     confirmImport: 'recipeConfirm', deleteNova: actionPermissions.deleteNovaRecord
   };
 
+  // Capa 3 · Compras y Finanzas
+  const purchaseControls = {
+    submitBaseListing: (tab) => listings[tab], startEditListing: (tab) => listings[tab],
+    tryDelete: (type) => removals[type], tryRemoveReception: 'receiveRemove',
+    saveSupplierForm: 'suppliers', openEditImportModal: 'imports', saveImportForm: 'imports',
+    handleUploadPartsFile: 'partUpload', openNewPartModal: 'partEdit', submitNewPartForm: 'partEdit',
+    openPartDetailModal: 'partRead', exportParts: 'partExport',
+    openNewOrderModal: 'orderCreate', submitNewOrderForm: 'orderCreate',
+    openAmendOrderModal: 'orderAmend', submitAmendOrderForm: 'orderAmend',
+    openCostsModal: 'orderCost', submitCostsForm: 'orderCost',
+    openCloseOrderModal: 'orderClose', submitCloseOrderForm: 'orderClose', deleteOrder: 'orderDelete',
+    openNewReleaseModal: 'releaseCreate', submitNewReleaseForm: 'releaseCreate',
+    openReceiveModal: 'receive', submitReceiveForm: 'receive',
+    openIngressModal: 'ingress', submitIngressForm: 'ingress',
+    openEditEntryModal: ['entryCondition', 'entryCost'], submitEditEntryForm: ['entryCondition', 'entryCost'],
+    openHistoricIngressModal: 'historic', submitHistoricIngressForm: 'historic'
+  };
+  const financeControls = {
+    openAdjustModal: 'finAdjust', submitAdjustForm: 'finAdjust',
+    openPaymentModal: 'finPay', submitPaymentForm: 'finPay',
+    openLinkOpModal: 'orderOp',
+    openNewExpenseModal: 'finRequest', submitExpenseForm: 'finRequest',
+    openNewPriceModal: 'finPrices', submitPriceForm: 'finPrices', openImportPriceListModal: 'finPrices',
+    importSamplePriceList: 'finPrices', handleImportPriceFile: 'finPrices',
+    openComparatorForPart: 'finPrices', createOrderFromComparator: 'orderCreate',
+    exportResumenXlsx: 'finSummary', exportCxpXlsx: 'finPay'
+  };
+
   const controlGroups = [
     ['HubViewsInv', inventoryControls], ['HubViewsVentas', salesControls],
-    ['HubViewsHub', recipeControls], ['HubDB.actions', actionPermissions]
+    ['HubViewsHub', recipeControls], ['HubViewsInvV2', purchaseControls], ['HubViewsFin', financeControls],
+    ['HubDB.actions', actionPermissions]
   ];
   const getPermission = (rule, args) => typeof rule === 'function' ? rule(...args) : rule;
 
   function install() {
     for (const [namespace, rules] of controlGroups) {
       const target = namespace === 'HubDB.actions' ? HubDB.actions : global[namespace];
+      if (!target) continue;
       for (const [method, rule] of Object.entries(rules)) {
         const original = target[method];
         if (typeof original !== 'function') continue;
@@ -340,9 +485,15 @@
     HubDB.resetDemoData = () => { if (!config.enabled) reset(); };
   }
 
-  const actionPattern = /\b(HubViewsInv|HubViewsVentas|HubViewsHub|HubDB\.actions)\.(\w+)\(/;
-  const goPattern = /\bHubApp\.go\('([^']+)'\)/;
+  const actionPattern = /\b(HubViewsInvV2|HubViewsInv|HubViewsVentas|HubViewsHub|HubViewsFin|HubDB\.actions)\.(\w+)\(([^)]*)/;
+  const goPattern = /\bHubApp(?:V2)?\.go\('([^']+)'\)/;
   const rulesByNamespace = Object.fromEntries(controlGroups);
+
+  // Reglas que dependen del dato enviado (p. ej. Proveedores o Almacenes): se leen los textos escritos en el botón.
+  function controlPermission(rule, rawArgs) {
+    if (typeof rule !== 'function') return rule;
+    return rule(...rawArgs.split(',').map((arg) => arg.trim().match(/^'([^']*)'$/)?.[1]));
+  }
 
   function applyControls(container) {
     if (!config.enabled) return;
@@ -354,9 +505,10 @@
       const declared = element.dataset.hubPermission;
       const action = handler.match(actionPattern);
       const rule = action && rulesByNamespace[action[1]][action[2]];
+      const needed = rule && controlPermission(rule, action[3]);
       if ((destination && !canVisit(destination)) ||
           (declared && !allows(declared.split(' '))) ||
-          (!declared && rule && typeof rule !== 'function' && !allows(rule))) {
+          (!declared && needed && needed.length && !allows(needed))) {
         (element.matches('input[type=file]') ? element.closest('label') || element : element).hidden = true;
       }
     }
@@ -367,19 +519,57 @@
     if (!config.enabled) return;
     const roleMap = {
       admin: 'direccion',
-      coord: 'autorizador',
+      bizop: 'autorizador',
       finance: 'finanzas',
-      planning: 'solicitante',
-      ops: 'solicitante',
-      receiving: 'almacen',
-      picking: 'almacen',
-      recipes: 'almacen',
-      read: 'almacen'
+      ops: 'solicitante'
     };
-    const mapped = roleMap[activeUser().role] || 'direccion';
+    const mapped = roleMap[activeUser().role] || 'almacen';
     if (global.FinStore.getRole().id !== mapped) {
       global.FinStore.setRole(mapped);
     }
+  }
+
+  // Permisos de Capa 3 tomados de la misma matriz, para que haya un solo reparto.
+  const purchasePermissions = {
+    createDraft: ['orderCreate', 'orderAmend', 'orderCost', 'orderClose', 'finRequest'],
+    submitOrder: ['orderCreate', 'finRequest'],
+    validateOrder: ['finAuthorize'],
+    authorizeOrder: ['finAuthorize'],
+    createRelease: ['releaseCreate'],
+    adjustReal: ['finAdjust'],
+    receiveIngress: ['receive', 'receiveRemove', 'ingress', 'historic', 'entryCondition', 'entryCost', 'entryCancel'],
+    registerPayment: ['finPay'],
+    uploadFiscalDoc: ['finPay'],
+    editSuppliersFin: ['suppliers', 'imports'],
+    editPrices: ['finPrices', 'partEdit'],
+    viewSummary: ['finSummary'],
+    exportReports: ['finSummary']
+  };
+  const purchaseSummaries = {
+    admin: 'Ve y puede hacer todo el ciclo de compra y pago.',
+    bizop: 'Valida y autoriza órdenes, confirma ajustes y supervisa todo el ciclo.',
+    finance: 'Autoriza órdenes que solicitó otra persona, define costos y registra facturas y pagos.',
+    ops: 'Crea órdenes y releases, recibe el material y lo ingresa a existencias.',
+    planning: 'Da de alta y actualiza los números de parte.',
+    platforms: 'Consulta los números de parte para armar las recetas.'
+  };
+  function purchaseProfile() {
+    if (!config.enabled) return null;
+    const { role, name } = activeUser();
+    return {
+      label: roles[role], badge: roles[role], person: name, summary: purchaseSummaries[role] || '',
+      perms: Object.fromEntries(Object.entries(purchasePermissions).map(([key, keys]) => [key, allows(keys)]))
+    };
+  }
+  const rolesFor = (purchaseKey) => Object.keys(roles)
+    .filter((role) => purchasePermissions[purchaseKey].some((key) => effective(role, key))).map((role) => roles[role]);
+  function purchaseMatrix() {
+    const keys = ['orderCreate', 'finRequest', 'finAuthorize', 'releaseCreate', 'releaseAdjustConfirm', 'receive', 'ingress', 'orderCost', 'finAdjust', 'finPay', 'finPrices', 'finSummary'];
+    const shown = Object.keys(roles).filter((role) => keys.some((key) => effective(role, key)));
+    return {
+      roles: shown.map((role) => ({ id: role, name: roles[role], active: activeUser().role === role })),
+      rows: keys.map((key) => [permissions.get(key).label, ...shown.map((role) => (effective(role, key) ? 'Sí' : 'No'))])
+    };
   }
 
   function refreshShell() {
@@ -423,6 +613,8 @@
         link.hidden = !canVisit(rt);
       }
     }
+    const whatsapp = document.getElementById('roles-whatsapp');
+    if (whatsapp) whatsapp.hidden = !canVisit('/ref/whatsapp');
     for (const group of document.querySelectorAll('#hub-sidebar details')) {
       if (group.id === 'v2-finance-nav') {
         group.hidden = !comprasOn || (config.enabled && !group.querySelector('[data-route]:not([hidden])'));
@@ -518,7 +710,7 @@
           <form class="hub-access-tools" onsubmit="event.preventDefault(); HubRoles.saveUser(this)">
             <input type="hidden" name="id" value="${esc(user?.id || '')}">
             <label>Nombre de prueba<input name="name" required maxlength="60" value="${esc(user?.name || '')}"></label>
-            ${user ? '' : `<label>Rol<select name="role">${roleOptions('read')}</select></label>`}
+            ${user ? '' : `<label>Rol<select name="role">${roleOptions('sales')}</select></label>`}
             <button class="hub-btn-sm primary" type="submit">${user ? 'Guardar cambios' : 'Crear Usuario'}</button>
             <a class="hub-btn-sm" href="${usersPath}">Cancelar</a>
           </form>
@@ -640,7 +832,7 @@
         <table class="hub-access-matrix">
           <thead><tr><th scope="col">Proceso</th>${Object.values(roles).map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead>
           ${permissionGroups.map(([module, rows]) => `<tbody>
-            <tr class="hub-access-group"><th colspan="10" scope="rowgroup">${module}</th></tr>
+            <tr class="hub-access-group"><th colspan="${Object.keys(roles).length + 1}" scope="rowgroup">${module}</th></tr>
             ${rows.map(([code, key, label, , note]) => `<tr>
               <th scope="row"><span class="hub-access-code">P-${code}</span> ${label}${note ? `<small>${note}</small>` : ''}</th>
               ${Object.keys(roles).map((role) => `<td>${permissionCell(role, key, editable)}</td>`).join('')}
@@ -653,9 +845,9 @@
 
   // Roles apagados: la matriz base tal como está en línea (los ajustes de existencia #47 siguen pendientes)
   function renderBaseMatrix() {
-    const names = Object.entries(roles);
+    const names = Object.entries(onlineRoles);
     const pendingKeys = new Set(['stockAdjustRequest', 'stockAdjustConfirm']);
-    const groups = permissionGroups.map(([module, rows]) =>
+    const groups = onlineGroups.map(([module, rows]) =>
       [module, rows.filter(([, key]) => HubDB.state.requestedChangesEnabled || !pendingKeys.has(key))]);
     return `<div class="hub-access">
       <h1>Matriz de permisos</h1>
@@ -666,21 +858,36 @@
         <thead><tr><th scope="col">Permiso</th>${names.map(([, name]) => `<th scope="col">${name}</th>`).join('')}</tr></thead>
         <tbody>${groups.map(([module, rows]) => `
           <tr class="hub-access-group"><th scope="rowgroup" colspan="${names.length + 1}">${module}</th></tr>
-          ${rows.map(([code, key, label]) => `<tr>
+          ${rows.map(([code, key, label, allowed]) => `<tr>
             <td><small>${code}</small> ${label}${key === 'movementDelete' ? '<em>Bloqueado para todos los perfiles</em>' : ''}</td>
-            ${names.map(([role]) => `<td class="hub-access-mark">${key !== 'movementDelete' && baseAllows(role, key) ? '<b>✓</b>' : '<span>·</span>'}</td>`).join('')}
+            ${names.map(([role]) => `<td class="hub-access-mark">${onlineAllows(role, key, allowed) ? '<b>✓</b>' : '<span>·</span>'}</td>`).join('')}
           </tr>`).join('')}`).join('')}
         </tbody>
       </table></div>
     </div>`;
   }
 
+  const roleDuties = {
+    admin: 'Ve todo: el HUB completo, Afinazone, Omova Carbon Fiber y los demás recursos. Administra usuarios y permisos.',
+    bizop: 'Ve y opera todo el HUB. Valida los procesos clave: ajustes de existencia, ajustes de release y salidas de almacén.',
+    finance: 'Entidades fiscales, proveedores, costos, pedimentos, órdenes de pago y consulta de compras, existencias y ventas. Sin carga inicial ni recetas.',
+    planning: 'Sube y mantiene los números de parte. Es su única pantalla y no muestra recetas.',
+    ops: 'Órdenes, releases, recepción, ingresos, existencias y traslados. Encabeza ventas: carga, revisa, solicita ajustes y valida salidas.',
+    picking: 'Solo Panel de surtido: escanea, confirma, imprime comandas y reporta incidencias.',
+    sales: 'Solo Cargar ventas y Ver ventas: carga la venta, la manda a surtir y consulta su avance.',
+    platforms: 'Sube, valida y mantiene las recetas. Consulta números de parte para armarlas.'
+  };
+
   function renderGuide() {
     if (!config.enabled) return renderBaseMatrix();
     return accessPage('Matriz de permisos', 'Capa 2 · Roles y permisos activos (Cambio #46)',
       `<section class="catalog-card hub-access-card">
         <h2>Simulación de roles activa</h2>
-        <p style="margin:0 0 8px;">Cambia de perfil en el selector <strong>Usuario</strong> de la barra superior. <strong>Superadministrador</strong> puede editar permisos; <strong>Coordinación</strong> audita en solo lectura. Apaga <strong>Capa 2 · Roles</strong> para volver a la vista sin roles.</p>
+        <p style="margin:0 0 8px;">Cambia de perfil en el selector <strong>Usuario</strong> de la barra superior. <strong>Administrador</strong> ve todo y puede editar permisos; <strong>BIZOP</strong> ve todo el HUB, valida ajustes y salidas, y audita los permisos en solo lectura. Apaga <strong>Capa 2 · Roles</strong> para volver a la vista sin roles.</p>
+      </section>
+      <section class="catalog-card hub-access-card">
+        <h2>Qué hace cada rol</h2>
+        ${resourceTable(['Rol', 'Función principal'], Object.entries(roleDuties).map(([role, duty]) => `<tr><th scope="row"><a href="#/resources/roles/${role}">${roles[role]}</a></th><td>${duty}</td></tr>`))}
       </section>
       ${renderMatrix()}
       <section class="catalog-card hub-access-card">
@@ -689,8 +896,8 @@
           <ul>
             <li><strong>Recursos → Other → Usuarios.</strong> En <em>Detalles de Usuario → Roles → Adjuntar Rol</em> se asigna el rol operativo en la ficha existente.</li>
             <li><strong>Recursos → Roles &amp; Permisos → Roles.</strong> En <em>Actualizar Rol → Permisos</em> se marcan los permisos del rol. Desde la ficha de Rol también se pueden revisar los usuarios vinculados y usar <em>Adjuntar Usuario</em>.</li>
-            <li><strong>Recursos → Roles &amp; Permisos → Permisos.</strong> Aquí se consultan los permisos y los roles asociados. La propuesta usa <strong>Matriz de permisos</strong> en ese mismo grupo para auditar los procesos P-01 a P-45.</li>
-            <li>Al activar roles se retiran los borrados temporales (D16) y Operaciones/Coordinación consultan e imprimen comandas en el Panel de surtido sin escanear (D17). El borrado del Kardex queda bloqueado para todos los roles.</li>
+            <li><strong>Recursos → Roles &amp; Permisos → Permisos.</strong> Aquí se consultan los permisos y los roles asociados. La propuesta usa <strong>Matriz de permisos</strong> en ese mismo grupo para auditar los procesos P-01 a P-52.</li>
+            <li>Al activar roles se retiran los borrados temporales (D16) y el Coordinador de Operaciones consulta e imprime comandas en el Panel de surtido sin escanear (D17). El borrado del Kardex queda bloqueado para todos los roles.</li>
           </ul>
         </details>
       </section>`);
@@ -771,6 +978,7 @@
   global.HubRoles = {
     allows, canVisit, install, refreshShell, applyControls, render, setEnabled, selectUser, saveUser, assignRole, toggleUser,
     setPermission, isSupport, canDeleteSale, activeUserName: () => activeUser().name, activeRole: () => activeUser().role,
-    isEnabled: () => config.enabled, simulating: () => config.enabled, generation: () => generation, syncFinStoreRole
+    isEnabled: () => config.enabled, simulating: () => config.enabled, generation: () => generation, syncFinStoreRole,
+    purchaseProfile, purchaseMatrix, rolesFor
   };
 })(window);

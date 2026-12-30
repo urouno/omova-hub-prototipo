@@ -10,8 +10,8 @@
     {
       id: '47',
       code: '#47',
-      title: 'Ajuste a la baja de existencias con confirmación de Coordinación (BIZOP)',
-      summary: 'Permite descontar diferencias físicas en inventario ya ingresado (solo hacia abajo), por PEPS o entrada elegida en AZ/FULL/DEV, dejando movimiento AJUSTE (−) en Kardex al confirmarlo otra persona con perfil Coordinación.',
+      title: 'Ajuste a la baja de existencias con confirmación de BIZOP',
+      summary: 'Permite descontar diferencias físicas en inventario ya ingresado (solo hacia abajo), por PEPS o entrada elegida en AZ/FULL/DEV, dejando movimiento AJUSTE (−) en Kardex al confirmarlo otra persona con perfil BIZOP.',
       actions: [
         { label: 'Probar en Existencias', layer: 1, route: '/inventario/existencias' },
         { label: 'Ver Kardex', layer: 1, route: '/inventario/movimientos', secondary: true }
@@ -42,7 +42,7 @@
       id: '43',
       code: '#43',
       title: 'Bloqueo de pedimentos E+ en formularios, edición autorizada y exportación XLSX como texto',
-      summary: 'Impide capturar o importar pedimentos en notación científica (E+), letras o espacios dobles; habilita corrección de pedimento en Ingresos (Coordinación/Finanzas, D22); y exporta la columna Pedimento como texto en XLSX.',
+      summary: 'Impide capturar o importar pedimentos en notación científica (E+), letras o espacios dobles; habilita corrección de pedimento en Ingresos (BIZOP/Finanzas, D22); y exporta la columna Pedimento como texto en XLSX.',
       actions: [
         { label: 'Ver Ingresos', layer: 1, route: '/inventario/ingresos', before: () => { if (global.HubViewsInv) HubViewsInv.setReleaseStage('ingresos', ''); } },
         { label: 'Ver Importaciones', layer: 1, route: '/inventario/entidades-fiscales', secondary: true, before: () => { if (global.HubViewsInv) HubViewsInv.setListadosTab('Números de importación'); } }
@@ -125,8 +125,8 @@
     {
       id: '46',
       code: '#46',
-      title: 'Activar los 9 perfiles operativos y matriz interactiva de permisos (P-01 a P-45)',
-      summary: 'Habilita el selector de usuario en la barra superior, filtra menú, buscador y acciones según rol (Superadministrador, Coordinación, Finanzas, Planeación, Operaciones, Almacén Recepción, Almacén Surtido, Recetario y Consulta) y permite editar permisos y asignar roles en Recursos.',
+      title: 'Activar los 8 roles y la matriz interactiva de permisos (P-01 a P-52)',
+      summary: 'Habilita el selector de usuario en la barra superior, filtra menú, buscador y acciones según rol (Administrador, BIZOP, Finanzas, Planeación de Materiales, Coordinador de Operaciones, Almacén Surtido, Almacén Ventas y Gestión de Plataformas) y permite editar permisos y asignar roles en Recursos.',
       actions: [
         { label: 'Abrir Matriz de permisos', layer: 2, route: '/seguridad/accesos' },
         { label: 'Ver Usuarios', layer: 2, route: '/resources/users', secondary: true },
@@ -146,8 +146,8 @@
     {
       id: 'L2-D17',
       code: 'D17',
-      title: 'Panel de surtido para Operaciones y Coordinación (consulta e impresión sin escanear)',
-      summary: 'Operaciones y Coordinación pueden entrar al Panel de surtido para revisar prioridad e imprimir comandas, mientras que Escanear y reportar incidencias queda reservado a Almacén Surtido.',
+      title: 'Panel de surtido para el Coordinador de Operaciones (consulta e impresión sin escanear)',
+      summary: 'El Coordinador de Operaciones entra al Panel de surtido para revisar prioridad e imprimir comandas. Escanear y reportar incidencias es de Almacén Surtido; Administrador y BIZOP también pueden hacerlo.',
       actions: [{ label: 'Probar en Panel de surtido', layer: 2, route: '/ventas/surtido' }]
     }
   ];
@@ -164,7 +164,7 @@
       id: 'C3-02',
       code: 'C3-02',
       title: 'Separación de 3 roles en el ciclo de compra',
-      summary: 'Sincroniza el perfil activo de Capa 2 con el flujo de compras: quien solicita una orden no puede autorizar su propia orden; Almacén recibe e ingresa; Finanzas/CXP registra facturas y pagos.',
+      summary: 'Sincroniza el perfil activo de Capa 2 con el flujo de compras: el Coordinador de Operaciones solicita, recibe e ingresa; Finanzas o BIZOP autorizan (nadie autoriza su propia orden, salvo Administrador); Finanzas registra facturas y pagos.',
       actions: [{ label: 'Ver Matriz de compras', layer: 3, action: 'matrix' }]
     },
     {

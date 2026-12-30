@@ -247,3 +247,25 @@ Reglas confirmadas por Arturo el **29 de diciembre de 2026**:
 2. **Confirmación de Coordinación (BIZOP):** la solicitud queda en estado *Ajuste por confirmar* sin alterar existencias hasta que otra persona con perfil **Coordinación (BIZOP)** (o Superadministrador, validando que sea distinta a quien solicitó) la confirme o rechace.
 3. **Trazabilidad en Kardex:** al confirmarse descuenta por **PEPS** (o de la entrada seleccionada) en el almacén indicado (`AZ`, `FULL` o `DEV`) y registra movimiento tipo `AJUSTE` (−) en *Movimientos* con motivo, quién solicitó y quién confirmó.
 
+
+---
+
+# Cambio 46 · Nuevo reparto de roles (29 de diciembre de 2026)
+
+Definido por Arturo. Sustituye a los 9 perfiles anteriores; donde D16, D17, D21, D22 y el cambio 47 dicen *Coordinación* léase **BIZOP**, donde dicen *Superadministrador* léase **Administrador** y donde dicen *Operaciones* léase **Coordinador de Operaciones**. Los permisos vigentes son los de la Matriz de permisos.
+
+| Rol | Qué hace |
+|---|---|
+| **Administrador** | Todo: HUB, Afinazone, Omova Carbon Fiber y demás recursos. Único que administra usuarios y permisos. |
+| **BIZOP** | Todo el HUB. Valida ajustes de existencia, ajustes de release y salidas de almacén. Audita permisos. |
+| **Finanzas** | Entidades fiscales, proveedores, costos, pedimentos, órdenes de pago y consulta. Sin carga inicial ni recetas. |
+| **Planeación de Materiales** | Solo Números de parte (alta, carga por Excel, edición y baja), sin ver recetas. |
+| **Coordinador de Operaciones** | Órdenes, releases, recepción, ingresos, carga inicial, existencias, traslados y toda la parte de ventas. Solicita ajustes y valida salidas. |
+| **Almacén Surtido** | Solo Panel de surtido. |
+| **Almacén Ventas** | Solo Cargar ventas (incluye mandar a surtir) y Ver ventas en consulta. |
+| **Gestión de Plataformas** | Sube y mantiene recetas; consulta números de parte. |
+
+- **Asignado por lógica (Arturo no lo indicó):** crear y ampliar órdenes de compra, recepción, ingresos, traslados y excepciones quedan en Coordinador de Operaciones; cancelar o eliminar ventas también, separado de *Enviar ventas a surtir*.
+- **Quien solicita no confirma:** el Coordinador de Operaciones solicita el ajuste de existencia o de release y lo confirma BIZOP (o Administrador).
+- **Roles retirados:** Coordinación, Almacén Recepción, Recetario y Consulta.
+- **Sin capas** se sigue mostrando la matriz de 9 perfiles, tal como está en línea.

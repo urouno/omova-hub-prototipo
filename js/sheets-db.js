@@ -2105,7 +2105,7 @@
       }
     }
 
-    // Cambio #47: solicitud de ejemplo de ajuste a la baja de existencia (pendiente de confirmar por Coordinación / BIZOP)
+    // Cambio #47: solicitud de ejemplo de ajuste a la baja de existencia (pendiente de confirmar por BIZOP)
     if (!Array.isArray(ops.stockAdjustments)) ops.stockAdjustments = [];
     if (!ops.seq) ops.seq = {};
     if (!ops.seq.adj) ops.seq.adj = ops.stockAdjustments.length;
@@ -5178,7 +5178,7 @@
       notify();
       return { ok: true };
     },
-    // Cambio #47: ajuste a la baja de existencias por diferencia (solicitud → confirmación de Coordinación / BIZOP; nunca hacia arriba)
+    // Cambio #47: ajuste a la baja de existencias por diferencia (solicitud → confirmación de BIZOP; nunca hacia arriba)
     requestStockAdjust({ np, owner, warehouse, entryNumber, qty, reason, by }) {
       const code = String(np || '').trim();
       const wh = String(warehouse || 'AZ').trim().toUpperCase();
@@ -5243,9 +5243,9 @@
       const adj = list.find((x) => x.id === adjustId);
       if (!adj || adj.status !== 'PENDIENTE') return { ok: false, error: 'No hay un ajuste pendiente por confirmar.' };
       const cleanBy = String(by || '').trim();
-      if (!cleanBy) return { ok: false, error: 'Indica el nombre de quien confirma o rechaza (Coordinación / BIZOP).' };
+      if (!cleanBy) return { ok: false, error: 'Indica el nombre de quien confirma o rechaza (BIZOP).' };
       if (approve && cleanBy.toLowerCase() === String(adj.requestedBy || '').trim().toLowerCase()) {
-        return { ok: false, error: 'Debe confirmar una persona distinta a quien solicitó (Coordinación / BIZOP).' };
+        return { ok: false, error: 'Debe confirmar una persona distinta a quien solicitó (BIZOP).' };
       }
 
       if (approve) {

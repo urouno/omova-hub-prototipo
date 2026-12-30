@@ -42,8 +42,6 @@
     issueFilter: 'all', // all | error | warning
     rowsPerPage: 25,
     rowsPage: 1,
-    issuesPage: 1,
-    issuesPerPage: 25,
     importsPerPage: 10,
     importsPage: 1,
     message: '',
@@ -54,9 +52,6 @@
     novaFilterOpen: false,
     revealedRaw: {},
     hubLineFilter: 'all', // all | afz | ocf
-    hubOcfCat: '',
-    ocfSpecOpen: true,
-    ocfSpecTab: 'cats', // cats | slots | parts
   };
 
   // El menú de filtros se cierra al hacer clic fuera, como en línea
@@ -67,153 +62,6 @@
       box.open = false;
     }
   });
-
-  function renderOcfSpecPanel(db) {
-    const ocf = HubDB.ocf;
-    if (!ocf) return '';
-    const parts = (db.derived && db.derived.numerosDeParte) || [];
-    const reqOn = true;
-
-    const catRows = [
-      ['KIT FIBRA', '109', 'KFI', 'Sí (107) / No (2)', 'OM1 + CF1', 'No', 'O: Tejido (3K/12K Twill, Honeycomb, Camouflage) · P: Color'],
-      ['KIT FORRAR', '48', 'KFO', 'Sí (48/48)', 'RN1 + CN1 + OM1 + CF1', 'No', 'O: Tejido (3K/12K Twill 2X2) · P: Color (NEGRO, AZUL)'],
-      ['FIBRA', '23', 'FIB', 'Sí (23/23)', 'No', 'No', 'O: Tejido · P: Color (NEGRO, ROJO)'],
-      ['RESINA', '13', 'RES', 'No (Q y R vacías)', 'OM1+CF1 / RN1+CN1 / OMUV2+CFUV2', 'No', 'O: Tipo de resina (OM1, RN1, OMUV2) · P: Vacío'],
-      ['KIT FORRAR + FLAKES', '3', 'KFF', 'Sí (3/3)', 'RN1 + CN1 + OM1 + CF1', 'Sí (3/3)', 'O: 12K TWILL 2X2 · P: NEGRO'],
-      ['KIT FIBRA + FLAKES', '1', 'KFI', 'Sí (1/1)', 'OM1 + CF1', 'Sí (1/1)', 'O: 3K TWILL 2X2 · P: NEGRO'],
-      ['FIBRA + FLAKES', '1', 'FIB', 'Sí (1/1)', 'No', 'Sí (1/1)', 'O: 3K TWILL 2X2 · P: NEGRO']
-    ];
-
-    const colMapRows = [
-      ['M', 'Transmisión', 'Ej. JF016 CVT', 'No aplica (siempre vacía)', 'No'],
-      ['N', 'Clasificación_Producto', 'KF, KAT, FILTRO…', 'Una de las 7 categorías OCF (activa perfil OCF)', 'Sí'],
-      ['O', 'Marca_Auto', 'Ej. NISSAN', 'Tejido (en fibra) o Tipo de resina (OM1, RN1, OMUV2)', 'Sí'],
-      ['P', 'Modelo_Auto', 'Ej. X-TRAIL', 'Color (NEGRO, ROJO, AZUL, DORADO, VERDE)', 'Sí en fibra · No en RESINA'],
-      ['Q', 'Año_Inicio', 'Año 4 dígitos (2015)', 'Largo (cm) > 0 (sin rango de año ni Q ≤ R)', 'Sí en fibra · No en RESINA'],
-      ['R', 'Año_Final', 'Año 4 dígitos (2020)', 'Alto / Ancho (cm) > 0 · Regla: Q × R = cm³ de fibra', 'Sí en fibra · No en RESINA']
-    ];
-
-    let tabBody = '';
-    if (hubState.ocfSpecTab === 'cats') {
-      tabBody = `
-        <div class="ocf-rule-callout">
-          <strong>Regla operativa de descuento:</strong> Fibra (<code>OCF-*</code>) se descuenta en <strong>cm³</strong> = <code>Largo (Q) × Alto (R)</code> (ej. <code>100 × 25 = 2,500 cm³</code>; incluso ventas por peso 1 kg = <code>100 × 154 = 15,400 cm³</code>). Resinas y catalizadores en <strong>gramos (GR)</strong> con hasta <strong>3 decimales</strong> (ej. <code>28.125</code>). Flakes (<code>CFF-*</code>) por <strong>pieza (PZA)</strong>.
-        </div>
-        <h3 class="ocf-subhead">1. Las 7 categorías de Fibra y Resina (198 recetas reales)</h3>
-        <div class="omova-table-wrap">
-          <table class="data-table ocf-compact-table">
-            <thead><tr><th>Categoría (Col. N)</th><th>Recetas</th><th>Prefijo ID</th><th>Fibra (Q × R)</th><th>Resina / Cat.</th><th>Flakes</th><th>Uso de Col. O y Col. P</th></tr></thead>
-            <tbody>
-              ${catRows.map(([cat, cnt, pref, fib, res, flk, op]) => `<tr>
-                <td><span class="ocf-cat-badge ${ocf.getOcfCategoryBadgeClass(cat)}">${esc(cat)}</span></td>
-                <td><strong>${cnt}</strong></td>
-                <td><code>${pref}</code></td>
-                <td>${esc(fib)}</td>
-                <td>${esc(res)}</td>
-                <td>${esc(flk)}</td>
-                <td>${esc(op)}</td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-        <h3 class="ocf-subhead" style="margin-top:16px;">2. Mapeo de columnas M–R (Automotriz vs Fibra/Resina OCF)</h3>
-        <div class="omova-table-wrap">
-          <table class="data-table ocf-compact-table">
-            <thead><tr><th>Col.</th><th>Encabezado plantilla</th><th>Automotriz (AFZ)</th><th>Fibra / Resina (OCF)</th><th>Obligatoria OCF</th></tr></thead>
-            <tbody>
-              ${colMapRows.map(([c, h, afz, ocfUse, req]) => `<tr>
-                <td><strong>${c}</strong></td>
-                <td><code>${esc(h)}</code></td>
-                <td>${esc(afz)}</td>
-                <td><strong>${esc(ocfUse)}</strong></td>
-                <td>${esc(req)}</td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>`;
-    } else if (hubState.ocfSpecTab === 'slots') {
-      tabBody = `
-        <div class="ocf-rule-callout">
-          <strong>Cambios en el validador de slots (Cols. 73–92):</strong> habilitar códigos cortos sin guion (<code>OM1</code>, <code>CF1</code>, <code>RN1</code>, <code>CN1</code>, <code>OMUV2</code>, <code>CFUV2</code>), prefijo oficial <code>CFF-###</code> para flakes (corrigiendo <code>CCF-</code> y typo <code>Flarkes</code> → <code>Flakes</code>), código oficial <code>CN1</code> en el slot de catalizador RN1, soporte de hasta 3 decimales y bloqueo <code>component-missing-code</code> si hay cantidad sin código.
-        </div>
-        <div class="omova-table-wrap">
-          <table class="data-table ocf-compact-table">
-            <thead><tr><th>Cols.</th><th>Encabezado</th><th>Códigos válidos</th><th>Unidad</th><th>Nota para desarrollo</th></tr></thead>
-            <tbody>
-              ${ocf.SLOTS.map((s) => `<tr>
-                <td><strong>${esc(s.cols)}</strong></td>
-                <td><code>${esc(s.header)}</code></td>
-                <td><strong>${esc(s.codes)}</strong></td>
-                <td><span class="ocf-unit-pill">${esc(s.unit)}</span></td>
-                <td>${esc(s.note)}</td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>`;
-    } else {
-      const counts = {
-        CM3: ocf.PARTS_CATALOG.filter((p) => p.unit === 'CM3').length,
-        PZA: ocf.PARTS_CATALOG.filter((p) => p.unit === 'PZA').length,
-        GR: ocf.PARTS_CATALOG.filter((p) => p.unit === 'GR').length
-      };
-      tabBody = `
-        <div class="ocf-rule-callout" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-          <div>
-            <strong>Alta en Números de parte (21 claves · hoy 0 en producción) y unidades:</strong>
-            <span class="ocf-unit-pill">CM3</span> (${counts.CM3} fibras) ·
-            <span class="ocf-unit-pill">PZA</span> (${counts.PZA} flakes) ·
-            <span class="ocf-unit-pill">GR</span> (${counts.GR} resinas/catalizadores).
-          </div>
-          <button type="button" class="secondary-button" onclick="HubApp.go('/inventario/numeros-de-parte')">Ver en Números de parte →</button>
-        </div>
-        <div class="omova-table-wrap">
-          <table class="data-table ocf-compact-table">
-            <thead><tr><th>#</th><th>Número de parte</th><th>Grupo</th><th>Descripción sugerida</th><th>Unidad</th><th>Estado en prototipo</th></tr></thead>
-            <tbody>
-              ${ocf.PARTS_CATALOG.map((p, i) => {
-                const exists = parts.some((x) => String(x.np || '').toUpperCase() === p.np);
-                return `<tr>
-                  <td>${i + 1}</td>
-                  <td><strong><code>${esc(p.np)}</code></strong></td>
-                  <td>${esc(p.group)}</td>
-                  <td>${esc(p.desc)}</td>
-                  <td><span class="ocf-unit-pill">${esc(p.unit)}</span></td>
-                  <td>${exists ? '<span class="ocf-status-ok">✓ Cargado en demo (alta pendiente en prod.)</span>' : '<span class="ocf-status-warn">Pendiente</span>'}</td>
-                </tr>`;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>`;
-    }
-
-    return `
-      <div class="panel ocf-spec-panel">
-        <div class="panel-header" style="margin-bottom:${hubState.ocfSpecOpen ? '12px' : '0'};">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <h2 style="margin:0;">Especificación Fibra y Resina (OCF)</h2>
-              <span class="ocf-badge-brand">Cambio #29 · Referencia Luis Eric</span>
-              <span class="ocf-status-pill ${reqOn ? 'on' : 'off'}">${reqOn ? 'Perfil OCF ACTIVO' : 'Modo actual en línea (apagado)'}</span>
-            </div>
-            <p style="margin:4px 0 0;color:#64748b;font-size:13px;">Reglas de validación OCF, mapeo O–R, 8 slots (cols. 73–92) y 21 números de parte con unidades CM3, GR y PZA.</p>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            ${hubState.hubLineFilter !== 'ocf'
-              ? `<button type="button" class="secondary-button" onclick="HubViewsHub.setHubLineFilter('ocf')">Filtrar 8 ejemplos OCF</button>`
-              : ''}
-            <button type="button" class="secondary-button" onclick="HubViewsHub.toggleOcfSpec()">${hubState.ocfSpecOpen ? 'Ocultar guía' : 'Ver reglas OCF'}</button>
-          </div>
-        </div>
-        ${hubState.ocfSpecOpen
-          ? `<div class="ocf-tabs">
-              <button type="button" class="filter-button ${hubState.ocfSpecTab === 'cats' ? 'active' : ''}" onclick="HubViewsHub.setOcfSpecTab('cats')">1. 7 categorías y mapeo O–R</button>
-              <button type="button" class="filter-button ${hubState.ocfSpecTab === 'slots' ? 'active' : ''}" onclick="HubViewsHub.setOcfSpecTab('slots')">2. 8 slots y códigos (73–92)</button>
-              <button type="button" class="filter-button ${hubState.ocfSpecTab === 'parts' ? 'active' : ''}" onclick="HubViewsHub.setOcfSpecTab('parts')">3. 21 números de parte y unidades</button>
-            </div>
-            ${tabBody}`
-          : ''}
-      </div>`;
-  }
 
   // =========================================================================
   // 1. PANEL DE CONTROL (/dashboards/main) — Cambio #41 verificado en línea (29-dic-2026)
@@ -364,14 +212,6 @@
     const filteredRows = allRows.filter((r) => {
       if (hubState.hubLineFilter === 'ocf' && !r.isOcf) return false;
       if (hubState.hubLineFilter === 'afz' && r.isOcf) return false;
-      if (hubState.hubOcfCat) {
-        const cls = String(r.classification || '').toUpperCase();
-        if (hubState.hubOcfCat === 'FLAKES') {
-          if (!cls.includes('FLAKES')) return false;
-        } else if (cls !== hubState.hubOcfCat) {
-          return false;
-        }
-      }
       if (hubState.rowFilter === 'valid') return r.errorsCount === 0;
       if (hubState.rowFilter === 'invalid') return r.errorsCount > 0;
       if (hubState.rowFilter === 'warning') return r.warningsCount > 0;
@@ -398,11 +238,6 @@
       if (hubState.issueFilter === 'warning') return iss.severity === 'warning';
       return true;
     });
-    const totalIssuePages = Math.max(1, Math.ceil(filteredIssues.length / hubState.issuesPerPage));
-    if (hubState.issuesPage > totalIssuePages) hubState.issuesPage = totalIssuePages;
-    const startIssue = (hubState.issuesPage - 1) * hubState.issuesPerPage;
-    const pageIssues = filteredIssues.slice(startIssue, startIssue + hubState.issuesPerPage);
-
     const totalImpPages = Math.max(1, Math.ceil(imports.length / hubState.importsPerPage));
     if (hubState.importsPage > totalImpPages) hubState.importsPage = totalImpPages;
     const startImp = (hubState.importsPage - 1) * hubState.importsPerPage;
@@ -429,474 +264,91 @@
           </div>`
         : '';
 
-    const partsList = (db.derived && db.derived.numerosDeParte) || [];
-    const detailHtml = selectedRow
-      ? selectedRow.isOcf
-        ? `<div class="panel">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
-              <h2 style="margin:0;">Detalle fila ${selectedRow.rowNumber} · Producto Fibra / Resina (OCF)</h2>
-              <span class="ocf-cat-badge ${ocf.getOcfCategoryBadgeClass(selectedRow.classification)}">${esc(selectedRow.classification)}</span>
-            </div>
-            <div class="detail-grid">
-              <div class="detail-card">
-                <h3>Ficha del producto OCF</h3>
-                <ul class="detail-list">
-                  <li><strong>ID Omova:</strong> ${esc(selectedRow.idOmova || '—')}</li>
-                  <li><strong>Entidad fiscal:</strong> ${esc(selectedRow.entity || 'MOVO9710209P9')}</li>
-                  ${selectedRow.description ? `<li><strong>Descripción:</strong> ${esc(selectedRow.description)}</li>` : ''}
-                  <li><strong>Publicación ML:</strong> ${esc(selectedRow.pubMl || '—')}</li>
-                  <li><strong>Categoría (Col. N):</strong> <span class="ocf-cat-badge ${ocf.getOcfCategoryBadgeClass(selectedRow.classification)}">${esc(selectedRow.classification)}</span></li>
-                  <li><strong>${selectedRow.isOcfResina ? 'Tipo de resina (Col. O)' : 'Tejido (Col. O)'}:</strong> ${esc(selectedRow.brand || '—')}</li>
-                  <li><strong>Color (Col. P):</strong> ${selectedRow.isOcfResina ? '— (no aplica en RESINA)' : esc(selectedRow.model || '—')}</li>
-                  <li><strong>Medida (Cols. Q × R):</strong> ${selectedRow.isOcfResina ? '— (no aplica en RESINA)' : (selectedRow.largoCm && selectedRow.altoCm ? `<strong>${selectedRow.largoCm} × ${selectedRow.altoCm} cm</strong>` : '—')}</li>
-                  ${!selectedRow.isOcfResina && selectedRow.fiberExpectedCm3 > 0
-                    ? `<li><strong>Verificación Largo × Alto:</strong>
-                        ${selectedRow.fiberMatch
-                          ? `<span class="ocf-check-ok">${selectedRow.largoCm} × ${selectedRow.altoCm} = ${ocf.formatNumberSmart(selectedRow.fiberActualCm3)} cm³ ✓</span>`
-                          : `<span class="ocf-check-warn">${selectedRow.largoCm} × ${selectedRow.altoCm} = ${ocf.formatNumberSmart(selectedRow.fiberExpectedCm3)} cm³ ≠ ${ocf.formatNumberSmart(selectedRow.fiberActualCm3)} cm³</span>`}
-                      </li>`
-                    : ''}
-                  <li><strong>Precio lista:</strong> ${money(selectedRow.price)}</li>
-                </ul>
-              </div>
-              <div class="detail-card">
-                <h3>Desglose de receta a descontar</h3>
-                <div class="recipe-raw">${esc(selectedRow.recipeRaw || 'Sin receta')}</div>
-                <table class="inner-table">
-                  <thead>
-                    <tr><th>Código</th><th>Nombre</th><th>Cantidad</th><th>Unidad</th><th>Números de parte</th></tr>
-                  </thead>
-                  <tbody>
-                    ${(selectedRow.components || []).length
-                      ? selectedRow.components
-                          .map((c) => {
-                            const codeU = String(c.codigo || '').trim().toUpperCase();
-                            const partObj = partsList.find((p) => String(p.np || '').toUpperCase() === codeU);
-                            const specObj = ocf.PARTS_MAP[codeU];
-                            const unit = ocf.getPartUnit(codeU, partsList);
-                            const name = (partObj && partObj.desc) || (specObj && specObj.desc) || c.clave;
-                            const statusBadge = partObj
-                              ? (partObj.ocfCatalog ? '<span class="ocf-status-ok">✓ Alta OCF (demo)</span>' : '<span class="ocf-status-ok">✓ Existe</span>')
-                              : '<span class="ocf-status-warn">Falta dar de alta</span>';
-                            return `<tr>
-                              <td><strong>${esc(c.codigo)}</strong></td>
-                              <td>${esc(name)}</td>
-                              <td><strong>${esc(ocf.formatNumberSmart(c.cantidad))}</strong></td>
-                              <td><span class="ocf-unit-pill">${esc(ocf.unitShort(unit))}</span></td>
-                              <td>${statusBadge}</td>
-                            </tr>`;
-                          })
-                          .join('')
-                      : '<tr><td colspan="5">Sin componentes detectados.</td></tr>'}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>`
-        : `<div class="panel">
-            <h2>Detalle fila ${selectedRow.rowNumber}</h2>
-            <div class="detail-grid">
-              <div class="detail-card">
-                <h3>Cabecera</h3>
-                <ul class="detail-list">
-                  <li><strong>ID Omova:</strong> ${esc(selectedRow.idOmova || '—')}</li>
-                  ${selectedRow.description ? `<li><strong>Descripción:</strong> ${esc(selectedRow.description)}</li>` : ''}
-                  <li><strong>Publicación ML:</strong> ${esc(selectedRow.pubMl || '—')}</li>
-                  <li><strong>ASIN:</strong> ${esc(selectedRow.asin || '—')}</li>
-                  ${selectedRow.idWeb ? `<li><strong>ID Web AFZ:</strong> ${esc(selectedRow.idWeb)}</li>` : ''}
-                  ${selectedRow.directo ? `<li><strong>Ref Directo:</strong> ${esc(selectedRow.directo)}</li>` : ''}
-                  <li><strong>Clasificación:</strong> ${esc(selectedRow.classification || '—')}</li>
-                  <li><strong>Transmisión:</strong> ${esc(selectedRow.transmission || '—')}</li>
-                  <li><strong>Marca:</strong> ${esc(selectedRow.brand || '—')}</li>
-                  <li><strong>Modelo:</strong> ${esc(selectedRow.model || '—')}</li>
-                  <li><strong>Años:</strong> ${esc(selectedRow.years || '—')}</li>
-                  <li><strong>Final producción:</strong> ${esc(selectedRow.endProduction || '—')}</li>
-                  <li><strong>Volumen:</strong> ${esc(selectedRow.volume || '—')}</li>
-                  <li><strong>Cilindros:</strong> ${esc(selectedRow.cylinders || '—')}</li>
-                  <li><strong>Detalle cilindros:</strong> ${esc(selectedRow.cylDetail || '—')}</li>
-                  <li><strong>Precio lista:</strong> ${money(selectedRow.price)}</li>
-                </ul>
-              </div>
-              <div class="detail-card">
-                <h3>Receta y componentes</h3>
-                <div class="recipe-raw">${esc(selectedRow.recipeRaw || 'Sin receta')}</div>
-                <table class="inner-table">
-                  <thead>
-                    <tr><th>Slot</th><th>Clave</th><th>Código</th><th>Cantidad</th></tr>
-                  </thead>
-                  <tbody>
-                    ${(selectedRow.components || []).length
-                      ? selectedRow.components
-                          .map(
-                            (c) => `<tr>
-                              <td>${esc(c.slot)}</td>
-                              <td>${esc(c.clave)}</td>
-                              <td><strong>${esc(c.codigo)}</strong></td>
-                              <td><strong>${esc(c.cantidad)}</strong>${c.pairedFrom ? ` <span class="nova-resource-badge green" title="Emparejado desde ${esc(c.pairedFrom)}" style="font-size:10px;padding:1px 6px;">emparejado</span>` : ''}</td>
-                            </tr>`
-                          )
-                          .join('')
-                      : '<tr><td colspan="4">Sin componentes detectados.</td></tr>'}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>`
-      : '';
-
-    // Con el switch apagado: la página tal como está en el HUB en línea
-    if (!db.requestedChangesEnabled) {
-      const sel = selectedRow;
-      const btn = (on, label, fn) => `<button type="button" class="filter-button ${on ? 'active' : ''}" onclick="${fn}">${label}</button>`;
-      const li = (label, value) => `<li><strong>${label}:</strong> ${esc(value || '—')}</li>`;
-      const size = (r) => (r.largoCm && r.altoCm ? `${r.largoCm} × ${r.altoCm} cm` : '');
-      const perPage = (list, value, fn) => `<select onchange="${fn}">${list.map((n) => `<option value="${n}" ${value === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
-      const pager = (info, page, pages, fn) => `<div class="pagination"><span>${info}</span><div><button type="button" class="secondary-button" ${page <= 1 ? 'disabled' : ''} onclick="${fn}(${page - 1})">Anterior</button> <span>Página ${page} de ${pages}</span> <button type="button" class="secondary-button" ${page >= pages ? 'disabled' : ''} onclick="${fn}(${page + 1})">Siguiente</button></div></div>`;
-      const ocfLine = hubState.hubLineFilter === 'ocf';
-      const detail = !sel ? '' : `<div class="panel">
-        <h2>Detalle fila ${sel.rowNumber}</h2>
-        <div class="detail-grid">
-          <div class="detail-card">
-            <h3>Cabecera</h3>
-            <ul class="detail-list">
-              ${li('ID Omova', sel.idOmova)}${li('Publicación ML', sel.pubMl)}${li('ASIN', sel.asin)}${li('Clasificación', sel.classification)}${li('Transmisión', sel.transmission)}
-              ${sel.isOcf
-                ? li(sel.isOcfResina ? 'Tipo de resina' : 'Tejido', sel.brand) + (sel.isOcfResina ? '' : li('Color', sel.model) + li('Largo × Alto', size(sel)))
-                : li('Marca', sel.brand) + li('Modelo', sel.model) + li('Años', sel.years)}
-              ${li('Final producción', sel.endProduction)}${li('Volumen', sel.volume)}${li('Cilindros', sel.cylinders)}${li('Detalle cilindros', sel.cylDetail)}${li('Precio lista', sel.price)}
-            </ul>
-          </div>
-          <div class="detail-card">
-            <h3>Receta y componentes</h3>
-            <div class="recipe-raw">${esc(sel.recipeRaw || '—')}</div>
-            <table class="inner-table">
-              <thead><tr><th>Slot</th><th>Clave</th><th>Código</th><th>Cantidad</th></tr></thead>
-              <tbody>${(sel.components || []).map((c) => `<tr><td>${slotNumber(c.slot)}.${c.indice || 1}</td><td>${esc(c.clave)}</td><td>${esc(c.codigo || '—')}</td><td>${c.cantidad ? qty3(c.cantidad) : '—'}</td></tr>`).join('')}</tbody>
-            </table>
-          </div>
+    // La misma página que en línea, con o sin capas (con capas solo se suma el bloqueo del #48)
+    const sel = selectedRow;
+    const btn = (on, label, fn) => `<button type="button" class="filter-button ${on ? 'active' : ''}" onclick="${fn}">${label}</button>`;
+    const li = (label, value) => `<li><strong>${label}:</strong> ${esc(value || '—')}</li>`;
+    const size = (r) => (r.largoCm && r.altoCm ? `${r.largoCm} × ${r.altoCm} cm` : '');
+    const perPage = (list, value, fn) => `<select onchange="${fn}">${list.map((n) => `<option value="${n}" ${value === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    const pager = (info, page, pages, fn) => `<div class="pagination"><span>${info}</span><div><button type="button" class="secondary-button" ${page <= 1 ? 'disabled' : ''} onclick="${fn}(${page - 1})">Anterior</button> <span>Página ${page} de ${pages}</span> <button type="button" class="secondary-button" ${page >= pages ? 'disabled' : ''} onclick="${fn}(${page + 1})">Siguiente</button></div></div>`;
+    const ocfLine = hubState.hubLineFilter === 'ocf';
+    const detail = !sel ? '' : `<div class="panel">
+      <h2>Detalle fila ${sel.rowNumber}</h2>
+      <div class="detail-grid">
+        <div class="detail-card">
+          <h3>Cabecera</h3>
+          <ul class="detail-list">
+            ${li('ID Omova', sel.idOmova)}${li('Publicación ML', sel.pubMl)}${li('ASIN', sel.asin)}${li('Clasificación', sel.classification)}${li('Transmisión', sel.transmission)}
+            ${sel.isOcf
+              ? li(sel.isOcfResina ? 'Tipo de resina' : 'Tejido', sel.brand) + (sel.isOcfResina ? '' : li('Color', sel.model) + li('Largo × Alto', size(sel)))
+              : li('Marca', sel.brand) + li('Modelo', sel.model) + li('Años', sel.years)}
+            ${li('Final producción', sel.endProduction)}${li('Volumen', sel.volume)}${li('Cilindros', sel.cylinders)}${li('Detalle cilindros', sel.cylDetail)}${li('Precio lista', sel.price)}
+          </ul>
         </div>
-      </div>`;
-      return {
-        scope: 'data-v-51158b52',
-        html: `
-        <div class="omova-page">
-          <div class="toolbar">
-            <div class="title-block"><h1>Omova Hub</h1> <p>Carga, valida, corrobora y confirma recetarios masivos.</p></div>
-            <div class="toolbar-actions">
-              ${(currentImport.issues || []).length ? `<a href="javascript:void(0)" class="secondary-button" onclick="HubViewsHub.downloadIssuesCsv(${currentImport.id})">DESCARGAR ISSUES</a>` : ''}
-              <label class="upload-button"><input type="file" accept=".xlsx" onchange="HubViewsHub.handleUpload(this)"> <span>SUBIR ARCHIVO</span></label>
-            </div>
-          </div>
-          ${hubState.message ? `<div class="message">${esc(hubState.message)}</div>` : ''}
-          <div class="summary-grid">
-            ${[['Total filas', currentImport.totalRows], ['Válidas', currentImport.validRows], ['Inválidas', currentImport.invalidRows], ['Con warning', currentImport.withWarningRows], ['Errores', currentImport.errorsCount], ['Warnings', currentImport.warningsCount], ['Estatus', currentImport.status]]
-              .map(([l, v]) => `<div class="summary-card"><span>${l}</span> <strong>${esc(v)}</strong></div>`).join('')}
-          </div>
-          ${statusBanner.replace('<code>Recetas Omova Hub</code>', '`Recetas Omova Hub`')}
-          <div class="panel">
-            <div class="panel-header">
-              <h2>Corroboración</h2>
-              <div class="table-controls">
-                <div class="filters">${[['all', 'Todas'], ['afz', 'Automotriz (AFZ)'], ['ocf', 'Fibra y Resina (OCF)']].map(([v, l]) => btn(hubState.hubLineFilter === v, l, `HubViewsHub.setHubLineFilter('${v}')`)).join('')}</div>
-                <div class="filters">${[['all', 'Todas'], ['valid', 'Válidas'], ['invalid', 'Inválidas'], ['warning', 'Con warning']].map(([v, l]) => btn(hubState.rowFilter === v, l, `HubViewsHub.setRowFilter('${v}')`)).join('')}</div>
-                <label class="per-page-control">Mostrar ${perPage([25, 50, 100], hubState.rowsPerPage, 'HubViewsHub.setRowsPerPage(this.value)')} filas</label>
-              </div>
-            </div>
-            <table class="data-table">
-              <thead><tr><th>Fila</th><th>ID Omova</th><th>Clasificación</th><th>Transmisión</th><th>${ocfLine ? 'Tejido / Resina' : 'Marca'}</th><th>${ocfLine ? 'Color' : 'Modelo'}</th><th>Precio</th><th>Componentes</th><th>Errores</th><th>Warnings</th><th>Estatus</th></tr></thead>
-              <tbody>${pageRows.map((r) => `<tr class="${sel && sel.rowNumber === r.rowNumber ? 'selected' : ''}" onclick="HubViewsHub.selectRow(${r.rowNumber})">
-                <td>${r.rowNumber}</td><td>${esc(r.idOmova || '—')}</td><td>${esc(r.classification || '—')}</td><td>${esc(r.transmission || '—')}</td><td>${esc(r.brand || '—')}</td>
-                <td>${esc(r.model || '—')}${r.isOcf && size(r) ? `<small class="ocf-size">${size(r)}</small>` : ''}</td>
-                <td>${esc(r.price || '—')}</td><td>${(r.components || []).length}</td><td>${r.errorsCount || 0}</td><td>${r.warningsCount || 0}</td>
-                <td><span class="${r.status === 'OK' ? 'ok' : 'error'}">${r.status === 'OK' ? 'OK' : 'ERROR'}</span></td>
-              </tr>`).join('')}</tbody>
-            </table>
-            ${filteredRows.length ? pager(`Mostrando ${startRow + 1}–${startRow + pageRows.length} de ${filteredRows.length} filas`, hubState.rowsPage, totalRowPages, 'HubViewsHub.setRowsPage') : ''}
-          </div>
-          ${detail}
-          ${(currentImport.issues || []).length ? `<div class="panel">
-            <div class="panel-header"><h2>Issues</h2><div class="filters">${[['all', 'Todos'], ['error', 'Errores'], ['warning', 'Warnings']].map(([v, l]) => btn(hubState.issueFilter === v, l, `HubViewsHub.setIssueFilter('${v}')`)).join('')}</div></div>
-            <table class="data-table">
-              <thead><tr><th>Fila</th><th>Severidad</th><th>Rule</th><th>Campo</th><th>Mensaje</th><th>Valor raw</th></tr></thead>
-              <tbody>${filteredIssues.map((i) => `<tr><td>${i.row || '—'}</td><td><span class="${i.severity === 'warning' ? 'warning' : 'error'}">${esc(String(i.severity).toUpperCase())}</span></td><td>${esc(i.rule || '—')}</td><td>${esc(i.field || '—')}</td><td>${esc(i.message)}</td><td>${esc(i.raw || '—')}</td></tr>`).join('')}</tbody>
-            </table>
-          </div>` : ''}
-          <div class="panel">
-            <div class="panel-header"><h2>Historial de importaciones</h2><label class="per-page-control">Mostrar ${perPage([10, 25, 50, 100], hubState.importsPerPage, 'HubViewsHub.setImportsPerPage(this.value)')} por página</label></div>
-            <table class="data-table">
-              <thead><tr><th>ID</th><th>Archivo</th><th>Estatus</th><th>Válidas</th><th>Inválidas</th><th>Warnings</th><th>Creado</th><th></th></tr></thead>
-              <tbody>${pageImports.map((m) => `<tr><td>${m.id}</td><td>${esc(m.fileName)}</td><td>${esc(m.status)}</td><td>${m.validRows}</td><td>${m.invalidRows}</td><td>${m.withWarningRows || 0}</td><td>${esc(m.createdAt)}</td><td><button type="button" class="link-button" onclick="HubViewsHub.selectImport(${m.id})">Ver</button></td></tr>`).join('')}</tbody>
-            </table>
-            ${imports.length ? pager(`Mostrando ${startImp + 1}–${startImp + pageImports.length} de ${imports.length} importaciones`, hubState.importsPage, totalImpPages, 'HubViewsHub.setImportsPage') : ''}
-          </div>
-        </div>`
-      };
-    }
-
+        <div class="detail-card">
+          <h3>Receta y componentes</h3>
+          <div class="recipe-raw">${esc(sel.recipeRaw || '—')}</div>
+          <table class="inner-table">
+            <thead><tr><th>Slot</th><th>Clave</th><th>Código</th><th>Cantidad</th></tr></thead>
+            <tbody>${(sel.components || []).map((c) => `<tr><td>${slotNumber(c.slot)}.${c.indice || 1}</td><td>${esc(c.clave)}</td><td>${esc(c.codigo || '—')}</td><td>${c.cantidad ? qty3(c.cantidad) : '—'}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
     return {
       scope: 'data-v-51158b52',
       html: `
-        <div class="omova-page">
-          <div class="toolbar">
-            <div class="title-block">
-              <h1>Omova Hub</h1>
-              <p>Carga, valida, corrobora y confirma recetarios masivos.</p>
-            </div>
-            <div class="toolbar-actions">
-              ${(currentImport.issues || []).length ? `<a href="javascript:void(0)" class="secondary-button" onclick="HubViewsHub.downloadIssuesCsv(${currentImport.id})">DESCARGAR ISSUES</a>` : ''}
-              <label class="upload-button">
-                <span>SUBIR ARCHIVO</span>
-                <input type="file" accept=".xlsx,.csv" onchange="HubViewsHub.handleUpload(this)">
-              </label>
+      <div class="omova-page">
+        <div class="toolbar">
+          <div class="title-block"><h1>Omova Hub</h1> <p>Carga, valida, corrobora y confirma recetarios masivos.</p></div>
+          <div class="toolbar-actions">
+            ${(currentImport.issues || []).length ? `<a href="javascript:void(0)" class="secondary-button" onclick="HubViewsHub.downloadIssuesCsv(${currentImport.id})">DESCARGAR ISSUES</a>` : ''}
+            <label class="upload-button"><input type="file" accept=".xlsx" onchange="HubViewsHub.handleUpload(this)"> <span>SUBIR ARCHIVO</span></label>
+          </div>
+        </div>
+        ${hubState.message ? `<div class="message">${esc(hubState.message)}</div>` : ''}
+        <div class="summary-grid">
+          ${[['Total filas', currentImport.totalRows], ['Válidas', currentImport.validRows], ['Inválidas', currentImport.invalidRows], ['Con warning', currentImport.withWarningRows], ['Errores', currentImport.errorsCount], ['Warnings', currentImport.warningsCount], ['Estatus', currentImport.status]]
+            .map(([l, v]) => `<div class="summary-card"><span>${l}</span> <strong>${esc(v)}</strong></div>`).join('')}
+        </div>
+        ${statusBanner.replace('<code>Recetas Omova Hub</code>', '`Recetas Omova Hub`')}
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Corroboración</h2>
+            <div class="table-controls">
+              <div class="filters">${[['all', 'Todas'], ['afz', 'Automotriz (AFZ)'], ['ocf', 'Fibra y Resina (OCF)']].map(([v, l]) => btn(hubState.hubLineFilter === v, l, `HubViewsHub.setHubLineFilter('${v}')`)).join('')}</div>
+              <div class="filters">${[['all', 'Todas'], ['valid', 'Válidas'], ['invalid', 'Inválidas'], ['warning', 'Con warning']].map(([v, l]) => btn(hubState.rowFilter === v, l, `HubViewsHub.setRowFilter('${v}')`)).join('')}</div>
+              <label class="per-page-control">Mostrar ${perPage([25, 50, 100], hubState.rowsPerPage, 'HubViewsHub.setRowsPerPage(this.value)')} filas</label>
             </div>
           </div>
-
-          ${hubState.message ? `<div class="message">${esc(hubState.message)}</div>` : ''}
-
-          <div class="summary-grid">
-            <div class="summary-card"><span>Total filas</span><strong>${currentImport.totalRows}</strong></div>
-            <div class="summary-card"><span>Válidas</span><strong>${currentImport.validRows}</strong></div>
-            <div class="summary-card"><span>Inválidas</span><strong>${currentImport.invalidRows}</strong></div>
-            <div class="summary-card"><span>Con warning</span><strong>${currentImport.withWarningRows}</strong></div>
-            <div class="summary-card"><span>Errores</span><strong>${currentImport.errorsCount}</strong></div>
-            <div class="summary-card"><span>Warnings</span><strong>${currentImport.warningsCount}</strong></div>
-            <div class="summary-card"><span>Estatus</span><strong>${esc(currentImport.status)}</strong></div>
-          </div>
-
-          ${statusBanner}
-
-          ${renderOcfSpecPanel(db)}
-
-          <div class="panel">
-            <div class="panel-header">
-              <h2>Corroboración</h2>
-              <div class="table-controls">
-                <div class="filters">
-                  <button type="button" class="filter-button ${hubState.hubLineFilter === 'all' ? 'active' : ''}" onclick="HubViewsHub.setHubLineFilter('all')">Todas (${allRows.length})</button>
-                  <button type="button" class="filter-button ${hubState.hubLineFilter === 'afz' ? 'active' : ''}" onclick="HubViewsHub.setHubLineFilter('afz')">Automotriz AFZ (${afzRowsCount})</button>
-                  <button type="button" class="filter-button ${hubState.hubLineFilter === 'ocf' ? 'active' : ''}" onclick="HubViewsHub.setHubLineFilter('ocf')">Fibra y Resina OCF (${ocfRowsCount})</button>
-                </div>
-                ${hubState.hubLineFilter === 'ocf'
-                  ? `<select class="ocf-cat-select" onchange="HubViewsHub.setHubOcfCat(this.value)">
-                      <option value="">Todas las categorías OCF</option>
-                      <option value="KIT FIBRA" ${hubState.hubOcfCat === 'KIT FIBRA' ? 'selected' : ''}>KIT FIBRA</option>
-                      <option value="KIT FORRAR" ${hubState.hubOcfCat === 'KIT FORRAR' ? 'selected' : ''}>KIT FORRAR</option>
-                      <option value="FIBRA" ${hubState.hubOcfCat === 'FIBRA' ? 'selected' : ''}>FIBRA</option>
-                      <option value="RESINA" ${hubState.hubOcfCat === 'RESINA' ? 'selected' : ''}>RESINA</option>
-                      <option value="FLAKES" ${hubState.hubOcfCat === 'FLAKES' ? 'selected' : ''}>+ FLAKES (todas)</option>
-                      <option value="KIT FORRAR + FLAKES" ${hubState.hubOcfCat === 'KIT FORRAR + FLAKES' ? 'selected' : ''}>KIT FORRAR + FLAKES</option>
-                      <option value="KIT FIBRA + FLAKES" ${hubState.hubOcfCat === 'KIT FIBRA + FLAKES' ? 'selected' : ''}>KIT FIBRA + FLAKES</option>
-                      <option value="FIBRA + FLAKES" ${hubState.hubOcfCat === 'FIBRA + FLAKES' ? 'selected' : ''}>FIBRA + FLAKES</option>
-                    </select>`
-                  : ''}
-                <div class="filters">
-                  <button type="button" class="filter-button ${hubState.rowFilter === 'all' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('all')">Todas</button>
-                  <button type="button" class="filter-button ${hubState.rowFilter === 'valid' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('valid')">Válidas</button>
-                  <button type="button" class="filter-button ${hubState.rowFilter === 'invalid' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('invalid')">Inválidas</button>
-                  <button type="button" class="filter-button ${hubState.rowFilter === 'warning' ? 'active' : ''}" onclick="HubViewsHub.setRowFilter('warning')">Con warning</button>
-                </div>
-                <label class="per-page-control">
-                  <span>Mostrar</span>
-                  <select onchange="HubViewsHub.setRowsPerPage(this.value)">
-                    <option value="25" ${hubState.rowsPerPage === 25 ? 'selected' : ''}>25</option>
-                    <option value="50" ${hubState.rowsPerPage === 50 ? 'selected' : ''}>50</option>
-                    <option value="100" ${hubState.rowsPerPage === 100 ? 'selected' : ''}>100</option>
-                  </select>
-                  <span>filas</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="omova-table-wrap">
-              <table class="data-table">
-                <thead>
-                  ${hubState.hubLineFilter === 'ocf'
-                    ? `<tr>
-                        <th>Fila</th>
-                        <th>ID Omova</th>
-                        <th>Categoría</th>
-                        <th>Tejido / Resina (O)</th>
-                        <th>Color (P)</th>
-                        <th>Medida (Q × R)</th>
-                        <th>Descuento Fibra</th>
-                        <th>Componentes</th>
-                        <th>Errores</th>
-                        <th>Warnings</th>
-                        <th>Estatus</th>
-                      </tr>`
-                    : `<tr>
-                        <th>Fila</th>
-                        <th>ID Omova</th>
-                        <th>Clasificación</th>
-                        <th>Transmisión</th>
-                        <th>Marca / Tejido</th>
-                        <th>Modelo / Color</th>
-                        <th>Precio</th>
-                        <th>Componentes</th>
-                        <th>Errores</th>
-                        <th>Warnings</th>
-                        <th>Estatus</th>
-                      </tr>`}
-                </thead>
-                <tbody>
-                  ${pageRows.length
-                    ? pageRows
-                        .map((r) =>
-                          hubState.hubLineFilter === 'ocf'
-                            ? `<tr class="${selectedRow && selectedRow.rowNumber === r.rowNumber ? 'selected' : ''}" onclick="HubViewsHub.selectRow(${r.rowNumber})">
-                                <td>${r.rowNumber}</td>
-                                <td><strong>${esc(r.idOmova)}</strong></td>
-                                <td><span class="ocf-cat-badge ${ocf.getOcfCategoryBadgeClass(r.classification)}">${esc(r.classification)}</span></td>
-                                <td>${esc(r.brand || '—')}</td>
-                                <td>${r.isOcfResina ? '—' : esc(r.model || '—')}</td>
-                                <td>${r.isOcfResina ? '—' : (r.largoCm && r.altoCm ? `<strong>${r.largoCm} × ${r.altoCm} cm</strong>` : '—')}</td>
-                                <td>${r.isOcfResina ? '—' : (r.fiberActualCm3 ? `<strong>${ocf.formatNumberSmart(r.fiberActualCm3)} cm³</strong> <span class="ocf-calc-hint">(${r.largoCm}×${r.altoCm})</span>` : '—')}</td>
-                                <td>${(r.components || []).length}</td>
-                                <td>${r.errorsCount}</td>
-                                <td>${r.warningsCount}</td>
-                                <td class="${r.status === 'OK' ? 'ok' : 'error'}">${esc(r.status)}</td>
-                              </tr>`
-                            : `<tr class="${selectedRow && selectedRow.rowNumber === r.rowNumber ? 'selected' : ''}" onclick="HubViewsHub.selectRow(${r.rowNumber})">
-                                <td>${r.rowNumber}</td>
-                                <td><strong>${esc(r.idOmova)}</strong></td>
-                                <td>${r.isOcf ? `<span class="ocf-cat-badge ${ocf.getOcfCategoryBadgeClass(r.classification)}">${esc(r.classification)}</span>` : esc(r.classification)}</td>
-                                <td>${r.isOcf ? (r.isOcfResina ? '<span style="color:#94a3b8;">— (OCF)</span>' : `<span class="ocf-calc-hint">${r.largoCm} × ${r.altoCm} cm</span>`) : esc(r.transmission)}</td>
-                                <td>${esc(r.brand)}</td>
-                                <td>${esc(r.model || '—')}</td>
-                                <td>${money(r.price)}</td>
-                                <td>${(r.components || []).length}</td>
-                                <td>${r.errorsCount}</td>
-                                <td>${r.warningsCount}</td>
-                                <td class="${r.status === 'OK' ? 'ok' : 'error'}">${esc(r.status)}</td>
-                              </tr>`
-                        )
-                        .join('')
-                    : '<tr><td colspan="11" style="text-align:center;color:#6b7280;padding:24px;">Sin filas para este filtro.</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-
-            ${filteredRows.length > 0
-              ? `<div class="pagination">
-                  <span>Mostrando ${startRow + 1}–${Math.min(startRow + pageRows.length, filteredRows.length)} de ${filteredRows.length} filas</span>
-                  <div>
-                    <button type="button" class="secondary-button" ${hubState.rowsPage <= 1 ? 'disabled' : ''} onclick="HubViewsHub.setRowsPage(${hubState.rowsPage - 1})">Anterior</button>
-                    <span>Página ${hubState.rowsPage} de ${totalRowPages}</span>
-                    <button type="button" class="secondary-button" ${hubState.rowsPage >= totalRowPages ? 'disabled' : ''} onclick="HubViewsHub.setRowsPage(${hubState.rowsPage + 1})">Siguiente</button>
-                  </div>
-                </div>`
-              : ''}
-          </div>
-
-          ${detailHtml}
-
-          <div class="panel">
-            <div class="panel-header">
-              <h2>Issues</h2>
-              <div class="filters">
-                <button type="button" class="filter-button ${hubState.issueFilter === 'all' ? 'active' : ''}" onclick="HubViewsHub.setIssueFilter('all')">Todos</button>
-                <button type="button" class="filter-button ${hubState.issueFilter === 'error' ? 'active' : ''}" onclick="HubViewsHub.setIssueFilter('error')">Errores</button>
-                <button type="button" class="filter-button ${hubState.issueFilter === 'warning' ? 'active' : ''}" onclick="HubViewsHub.setIssueFilter('warning')">Warnings</button>
-              </div>
-            </div>
-            <div class="omova-table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Fila</th>
-                    <th>Severidad</th>
-                    <th>Rule</th>
-                    <th>Campo</th>
-                    <th>Mensaje</th>
-                    <th>Valor raw</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${pageIssues.length
-                    ? pageIssues
-                        .map(
-                          (iss) => `<tr>
-                            <td>${iss.row}</td>
-                            <td class="${iss.severity === 'error' ? 'error' : 'warning'}">${esc(iss.severity)}</td>
-                            <td><code>${esc(iss.rule)}</code></td>
-                            <td>${esc(iss.field)}</td>
-                            <td>${esc(iss.message)}</td>
-                            <td>${esc(iss.raw || '—')}</td>
-                          </tr>`
-                        )
-                        .join('')
-                    : '<tr><td colspan="6" style="text-align:center;color:#6b7280;padding:24px;">Sin issues para este filtro.</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-            ${filteredIssues.length > hubState.issuesPerPage
-              ? `<div class="pagination">
-                  <span>Mostrando ${startIssue + 1}–${Math.min(startIssue + pageIssues.length, filteredIssues.length)} de ${filteredIssues.length} issues</span>
-                  <div>
-                    <button type="button" class="secondary-button" ${hubState.issuesPage <= 1 ? 'disabled' : ''} onclick="HubViewsHub.setIssuesPage(${hubState.issuesPage - 1})">Anterior</button>
-                    <span>Página ${hubState.issuesPage} de ${totalIssuePages}</span>
-                    <button type="button" class="secondary-button" ${hubState.issuesPage >= totalIssuePages ? 'disabled' : ''} onclick="HubViewsHub.setIssuesPage(${hubState.issuesPage + 1})">Siguiente</button>
-                  </div>
-                </div>`
-              : ''}
-          </div>
-
-          <div class="panel">
-            <div class="panel-header">
-              <h2>Historial de importaciones</h2>
-              <label class="per-page-control">
-                <span>Mostrar</span>
-                <select onchange="HubViewsHub.setImportsPerPage(this.value)">
-                  <option value="10" ${hubState.importsPerPage === 10 ? 'selected' : ''}>10</option>
-                  <option value="25" ${hubState.importsPerPage === 25 ? 'selected' : ''}>25</option>
-                  <option value="50" ${hubState.importsPerPage === 50 ? 'selected' : ''}>50</option>
-                  <option value="100" ${hubState.importsPerPage === 100 ? 'selected' : ''}>100</option>
-                </select>
-                <span>por página</span>
-              </label>
-            </div>
-            <div class="omova-table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Archivo</th>
-                    <th>Estatus</th>
-                    <th>Válidas</th>
-                    <th>Inválidas</th>
-                    <th>Warnings</th>
-                    <th>Creado</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${pageImports
-                    .map(
-                      (imp) => `<tr class="${imp.id === currentImport.id ? 'selected' : ''}">
-                        <td>${imp.id}</td>
-                        <td><strong>${esc(imp.fileName)}</strong></td>
-                        <td>${esc(imp.status)}</td>
-                        <td>${imp.validRows}</td>
-                        <td>${imp.invalidRows}</td>
-                        <td>${imp.warningsCount}</td>
-                        <td>${esc(imp.createdAt)}</td>
-                        <td><button type="button" class="link-button" onclick="HubViewsHub.selectImport(${imp.id})">Ver</button></td>
-                      </tr>`
-                    )
-                    .join('')}
-                </tbody>
-              </table>
-            </div>
-            <div class="pagination">
-              <span>Mostrando ${startImp + 1}–${Math.min(startImp + pageImports.length, imports.length)} de ${imports.length} importaciones</span>
-              <div>
-                <button type="button" class="secondary-button" ${hubState.importsPage <= 1 ? 'disabled' : ''} onclick="HubViewsHub.setImportsPage(${hubState.importsPage - 1})">Anterior</button>
-                <span>Página ${hubState.importsPage} de ${totalImpPages}</span>
-                <button type="button" class="secondary-button" ${hubState.importsPage >= totalImpPages ? 'disabled' : ''} onclick="HubViewsHub.setImportsPage(${hubState.importsPage + 1})">Siguiente</button>
-              </div>
-            </div>
-          </div>
-        </div>`
+          <table class="data-table">
+            <thead><tr><th>Fila</th><th>ID Omova</th><th>Clasificación</th><th>Transmisión</th><th>${ocfLine ? 'Tejido / Resina' : 'Marca'}</th><th>${ocfLine ? 'Color' : 'Modelo'}</th><th>Precio</th><th>Componentes</th><th>Errores</th><th>Warnings</th><th>Estatus</th></tr></thead>
+            <tbody>${pageRows.map((r) => `<tr class="${sel && sel.rowNumber === r.rowNumber ? 'selected' : ''}" onclick="HubViewsHub.selectRow(${r.rowNumber})">
+              <td>${r.rowNumber}</td><td>${esc(r.idOmova || '—')}</td><td>${esc(r.classification || '—')}</td><td>${esc(r.transmission || '—')}</td><td>${esc(r.brand || '—')}</td>
+              <td>${esc(r.model || '—')}${r.isOcf && size(r) ? `<small class="ocf-size">${size(r)}</small>` : ''}</td>
+              <td>${esc(r.price || '—')}</td><td>${(r.components || []).length}</td><td>${r.errorsCount || 0}</td><td>${r.warningsCount || 0}</td>
+              <td><span class="${r.status === 'OK' ? 'ok' : 'error'}">${r.status === 'OK' ? 'OK' : 'ERROR'}</span></td>
+            </tr>`).join('')}</tbody>
+          </table>
+          ${filteredRows.length ? pager(`Mostrando ${startRow + 1}–${startRow + pageRows.length} de ${filteredRows.length} filas`, hubState.rowsPage, totalRowPages, 'HubViewsHub.setRowsPage') : ''}
+        </div>
+        ${detail}
+        ${(currentImport.issues || []).length ? `<div class="panel">
+          <div class="panel-header"><h2>Issues</h2><div class="filters">${[['all', 'Todos'], ['error', 'Errores'], ['warning', 'Warnings']].map(([v, l]) => btn(hubState.issueFilter === v, l, `HubViewsHub.setIssueFilter('${v}')`)).join('')}</div></div>
+          <table class="data-table">
+            <thead><tr><th>Fila</th><th>Severidad</th><th>Rule</th><th>Campo</th><th>Mensaje</th><th>Valor raw</th></tr></thead>
+            <tbody>${filteredIssues.map((i) => `<tr><td>${i.row || '—'}</td><td><span class="${i.severity === 'warning' ? 'warning' : 'error'}">${esc(String(i.severity).toUpperCase())}</span></td><td>${esc(i.rule || '—')}</td><td>${esc(i.field || '—')}</td><td>${esc(i.message)}</td><td>${esc(i.raw || '—')}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>` : ''}
+        <div class="panel">
+          <div class="panel-header"><h2>Historial de importaciones</h2><label class="per-page-control">Mostrar ${perPage([10, 25, 50, 100], hubState.importsPerPage, 'HubViewsHub.setImportsPerPage(this.value)')} por página</label></div>
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Archivo</th><th>Estatus</th><th>Válidas</th><th>Inválidas</th><th>Warnings</th><th>Creado</th><th></th></tr></thead>
+            <tbody>${pageImports.map((m) => `<tr><td>${m.id}</td><td>${esc(m.fileName)}</td><td>${esc(m.status)}</td><td>${m.validRows}</td><td>${m.invalidRows}</td><td>${m.withWarningRows || 0}</td><td>${esc(m.createdAt)}</td><td><button type="button" class="link-button" onclick="HubViewsHub.selectImport(${m.id})">Ver</button></td></tr>`).join('')}</tbody>
+          </table>
+          ${imports.length ? pager(`Mostrando ${startImp + 1}–${startImp + pageImports.length} de ${imports.length} importaciones`, hubState.importsPage, totalImpPages, 'HubViewsHub.setImportsPage') : ''}
+        </div>
+      </div>`
     };
   }
 
@@ -1329,7 +781,6 @@
       hubState.selectedImportId = id;
       hubState.selectedRowNumber = null;
       hubState.rowsPage = 1;
-      hubState.issuesPage = 1;
       hubState.message = '';
       HubApp.render();
     },
@@ -1360,24 +811,8 @@
     },
     setHubLineFilter(f) {
       hubState.hubLineFilter = f;
-      if (f !== 'ocf') hubState.hubOcfCat = '';
       hubState.rowsPage = 1;
       hubState.selectedRowNumber = null;
-      HubApp.render();
-    },
-    setHubOcfCat(cat) {
-      hubState.hubOcfCat = cat;
-      hubState.rowsPage = 1;
-      hubState.selectedRowNumber = null;
-      HubApp.render();
-    },
-    toggleOcfSpec() {
-      hubState.ocfSpecOpen = !hubState.ocfSpecOpen;
-      HubApp.render();
-    },
-    setOcfSpecTab(tab) {
-      hubState.ocfSpecTab = tab;
-      hubState.ocfSpecOpen = true;
       HubApp.render();
     },
     setRowsPerPage(val) {
@@ -1391,11 +826,6 @@
     },
     setIssueFilter(f) {
       hubState.issueFilter = f;
-      hubState.issuesPage = 1;
-      HubApp.render();
-    },
-    setIssuesPage(p) {
-      hubState.issuesPage = Math.max(1, p);
       HubApp.render();
     },
     setImportsPerPage(val) {

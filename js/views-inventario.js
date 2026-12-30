@@ -701,7 +701,7 @@
     const releases = (db.derived && db.derived.releases) || [];
     const owners = ((db.derived && db.derived.fiscalEntities) || []).filter((o) => o.active);
 
-    const abiertas = orders.filter((o) => o.status === 'ABIERTA' || o.status === 'PARCIAL').length;
+    const abiertas = orders.filter((o) => o.status === 'PREAUTORIZADA' || o.status === 'PARCIAL').length;
     const autorizadas = orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + l.authorized, 0), 0);
     const porPedir = orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + Math.max(0, l.authorized - l.ordered - l.closedShort), 0), 0);
     const montoTotal = orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + l.authorized * l.costMxn, 0), 0);

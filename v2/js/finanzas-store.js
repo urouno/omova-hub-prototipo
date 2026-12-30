@@ -380,7 +380,7 @@
           supplier: 'STUNT MÉXICO S.A.',
           supplierOrigin: 'Nacional',
           owner: 'MOVO9710209P9',
-          status: 'ABIERTA',
+          status: 'PREAUTORIZADA',
           notes: 'Reposición mensual aceite CVT NS-2/NS-3 (20 cajas x 12L)',
           closedReason: '',
           lines: [
@@ -425,7 +425,7 @@
           supplier: 'POWERSTAR AUTO',
           supplierOrigin: 'Internacional',
           owner: 'MOVO9710209P9',
-          status: 'ABIERTA',
+          status: 'PREAUTORIZADA',
           notes: 'Importación filtros y solenoides JF011E (7TH preliminar)',
           closedReason: '',
           lines: [
@@ -469,8 +469,8 @@
           op: '',
           supplier: 'STUNT MÉXICO S.A.',
           supplierOrigin: 'Nacional',
-          owner: 'AAU190722QM4',
-          status: 'ABIERTA',
+          owner: 'MOVO9710209P9',
+          status: 'PREAUTORIZADA',
           notes: 'Borrador de prueba Afinazone (sin compromiso financiero aún)',
           closedReason: '',
           lines: [
@@ -651,7 +651,7 @@
           folio: 'IND-000009',
           category: 'Material indirecto',
           supplier: 'PAQUETEXPRESS LOGÍSTICA',
-          owner: 'AAU190722QM4',
+          owner: 'MOVO9710209P9',
           area: 'Almacén / Empaque',
           requester: 'Arturo Chaires',
           currency: 'MXN',
@@ -704,7 +704,9 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      state = raw ? JSON.parse(raw) : buildSeedState();
+      // Lo guardado antes usaba otro nombre de estado y una empresa que no existe en línea
+      const saved = raw && raw.split('"ABIERTA"').join('"PREAUTORIZADA"').split('AAU190722QM4').join('MOVO9710209P9').split('AFZ210415ABC').join('MOVO9710209P9');
+      state = saved ? JSON.parse(saved) : buildSeedState();
     } catch (e) {
       state = buildSeedState();
     }
@@ -1318,7 +1320,7 @@
         supplier: orderPayload.supplier || 'Sin proveedor previsto',
         supplierOrigin: orderPayload.orderType === 'Importación' ? 'Internacional' : 'Nacional',
         owner: orderPayload.owner,
-        status: 'ABIERTA',
+        status: 'PREAUTORIZADA',
         notes: orderPayload.notes || '',
         closedReason: '',
         amended: false,

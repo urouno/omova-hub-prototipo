@@ -2149,6 +2149,21 @@
         r12: '18'
       });
     }
+    if (!ops.parts.some((p) => String(p.np || '').toUpperCase() === 'OMJ-002.3')) {
+      ops.parts.push({
+        np: 'OMJ-002.3',
+        oem: '31397-1XF0A',
+        desc: 'EMPAQUE CARTER TRANSMISION OMJ-002.3',
+        cat: 'EMPAQUES',
+        unit: 'PZA',
+        purchase_unit: null,
+        purchase_factor: 1,
+        r1: '24',
+        r3: '24',
+        r6: '24',
+        r12: '24'
+      });
+    }
     if (!ops.parts.some((p) => String(p.np || '').toUpperCase() === 'OMAC-NSN-CVT')) {
       ops.parts.push({
         np: 'OMAC-NSN-CVT',
@@ -2543,14 +2558,14 @@
     if (addedOcfRecipes || !Array.isArray(ops.hubImports) || !ops.hubImports.length) {
       ops.hubImports = buildHubImportsFromRecipes(ops.recipes, ops.parts);
     }
-    // Cambio #48: importación demo #342 (OMJ-452.05 con punto + clave inexistente CCF-001)
+    // Cambio #48: importación demo #342 (OMJ-452.05 y OMJ-002.3 con punto + clave inexistente CCF-001)
     if (!ops.hubImports.some((i) => i.id === 342)) {
       const raw342 = [
         {
           ID_Omova: 'KFT-45205',
           Entidad_Fiscal: owner,
           '#_Publicación_ML': '1900452051',
-          Descripción: 'Kit Empaque Cárter CVT Nissan (usa clave válida con punto OMJ-452.05)',
+          Descripción: 'Kit Empaque Cárter CVT Nissan (usa claves con punto OMJ-452.05 y OMJ-002.3)',
           Transmisión: 'JF011E',
           Clasificación_Producto: 'KAT',
           Marca_Auto: 'NISSAN',
@@ -2558,7 +2573,7 @@
           Año_Inicio: '2013',
           Año_Final: '2019',
           Precio_lista: '650',
-          RECETA: 'OMJ-452.05, 1\nOMF-006, 1'
+          RECETA: 'OMJ-452.05, 1\nOMJ-002.3, 1\nOMF-006, 1'
         },
         {
           ID_Omova: 'KFO-CCF01',
@@ -3096,10 +3111,10 @@
         }
       }
 
-      // Validación de códigos de receta (Cambio #48: aceptar claves con punto OMJ-###.## y bloquear inexistentes)
+      // Validación de códigos de receta (Cambio #48: aceptar claves con punto decimal ej. OMJ-002.3 / OMJ-452.05 en todo el HUB y bloquear inexistentes)
       const reqOn = !!(state && state.requestedChangesEnabled);
       const traditionalNp = reqOn
-        ? /^[A-Z]+-[A-Z0-9]+(?:-[A-Z0-9]+)*(?:\.\d{1,2})?$/i
+        ? /^[A-Z]+-[A-Z0-9]+(?:-[A-Z0-9]+)*(?:\.\d+)?$/i
         : /^[A-Z]+-[A-Z0-9]+(?:-[A-Z0-9]+)*$/i;
       const ocfFlakeWrongPrefix = /^CCF-\d+$/i;
       let fiberActualCm3 = 0;
@@ -3138,7 +3153,7 @@
               rule: 'component-code-format',
               field: code.split('-')[0] || 'RECETA',
               message: reqOn
-                ? `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001${isOcf ? ', OCF-###, CFF-### o OM1/CF1/RN1/CN1/OMUV2/CFUV2' : ''}).`
+                ? `Número de parte "${code}" con formato inválido (se espera ej. OMJ-001, OMJ-002.3${isOcf ? ', OCF-###, CFF-### o OM1/CF1/RN1/CN1/OMUV2/CFUV2' : ''}).`
                 : 'El código del componente no sigue el patrón esperado.',
               raw: code
             });
@@ -4931,7 +4946,13 @@
     // 2. Números de parte
     savePart(partData, isEdit) {
       const reqOn = !!state.requestedChangesEnabled;
-      const normalized = { ...partData };
+      const normalized = { ...partData, np: String(partData.np || '').trim().toUpperCase() };
+      if (!normalized.np) {
+        return { ok: false, error: 'Ingresa un número de parte válido.' };
+      }
+      if (!isEdit && !reqOn && /\./.test(normalized.np)) {
+        return { ok: false, error: `En línea el número de parte "${normalized.np}" no admite punto decimal (activa Capa 1 para usar formatos como OMJ-002.3).` };
+      }
       if (reqOn && normalized.cat) {
         normalized.cat = normalizeCategory(normalized.cat);
       }

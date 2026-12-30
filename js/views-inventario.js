@@ -1396,7 +1396,7 @@
               <button type="button" onclick="HubViewsInv.closeModal()">×</button>
             </header>
             <div class="purchase-order-form">
-              <label>Número de parte *<input name="np" required value="${esc(p.np || '')}" ${isEdit ? 'disabled' : ''}></label>
+              <label>Número de parte *<input name="np" required placeholder="${reqOn ? 'Ej. OMJ-002.3 o OMJ-452.05' : 'Ej. OMJ-011'}" value="${esc(p.np || '')}" ${isEdit ? 'disabled' : ''}>${reqOn && !isEdit ? '<small class="unit-hint">Acepta claves con punto decimal (ej. OMJ-002.3, OMJ-452.05) en todo el HUB.</small>' : ''}</label>
               <label>OEM number<input name="oem" value="${esc(p.oem || '')}"></label>
               <label>Descripción *<input name="desc" required value="${esc(p.desc || '')}"></label>
               <label>Categoría${reqOn ? ' (catálogo controlado)' : ''}

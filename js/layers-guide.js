@@ -58,10 +58,12 @@
     {
       id: '48',
       code: '#48',
-      title: 'Validador de Omova Hub: claves con punto, catálogo y bloqueo con errores',
-      summary: 'Acepta claves válidas con punto (OMJ-452.05), valida contra Números de parte que todos los códigos existan (marca error en CCF-001) y bloquea CONFIRMAR IMPORTACIÓN mientras existan filas inválidas.',
+      title: 'Claves de número de parte con punto decimal (ej. OMJ-002.3) en todo el HUB y validador de Omova Hub',
+      summary: 'Acepta nomenclatura con punto decimal en el número de parte (ej. OMJ-002.3, OMJ-452.05) en todo el HUB: Números de parte, Recetario/Omova Hub, Órdenes de compra, Releases, Recepción/Ingresos, Traslados y Ventas/Editar receta. Además valida catálogo en importaciones (marca error en CCF-001) y bloquea CONFIRMAR IMPORTACIÓN mientras existan filas inválidas.',
       actions: [
-        { label: 'Probar importación #342', layer: 1, route: '/omova-hub', before: () => { if (global.HubViewsHub) HubViewsHub.selectImport(342); } }
+        { label: 'Probar importación #342', layer: 1, route: '/omova-hub', before: () => { if (global.HubViewsHub) HubViewsHub.selectImport(342); } },
+        { label: 'Ver OMJ-002.3 en Números de parte', layer: 1, route: '/inventario/numeros-de-parte', secondary: true, before: () => { if (global.HubViewsInv) HubViewsInv.setPartsQuery('OMJ-002.3'); } },
+        { label: 'Probar en Órdenes de compra', layer: 1, route: '/inventario/ordenes-de-compra', secondary: true }
       ]
     },
     {
@@ -86,8 +88,8 @@
     {
       id: '51',
       code: '#51',
-      title: 'Candados en Editar receta (enteros) y + Nuevo traslado (almacén, stock y entidad fiscal)',
-      summary: 'Exige cantidades enteras en Editar receta de venta; en Nuevo traslado bloquea De = A, exige enteros, valida saldo en origen y hace obligatorio el Propietario (entidad fiscal).',
+      title: 'Candados en cantidades enteras (Editar receta) y + Nuevo traslado (almacén, stock y entidad fiscal)',
+      summary: 'Exige cantidades enteras (piezas) en Editar receta de venta —las claves de número de parte con punto como OMJ-002.3 sí se aceptan en todo el HUB (#48)—; en Nuevo traslado bloquea De = A, exige enteros, valida saldo en origen y hace obligatorio el Propietario (entidad fiscal).',
       actions: [
         { label: 'Probar en Traslados', layer: 1, route: '/inventario/traslados' },
         { label: 'Probar en Cargar ventas', layer: 1, route: '/ventas/cargar', secondary: true }

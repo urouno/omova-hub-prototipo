@@ -759,7 +759,7 @@
         <div class="nova-field-row"><label>Marca Auto</label><input id="nc-marca" value="NISSAN" placeholder="Opcional si la categoría es Fibra de carbono"></div>
         <div class="nova-field-row"><label>Modelo Auto</label><input id="nc-modelo" value="SENTRA" placeholder="Opcional si la categoría es Fibra de carbono"></div>
         <div class="nova-field-row"><label>Precio Lista</label><input id="nc-precio" type="number" value="1490"></div>
-        <div class="nova-field-row"><label>Receta (Componentes) *</label><input id="nc-receta" required value="OMF-006, 1 | OMJ-011, 1" placeholder="Ej. OMF-006, 1 | OMJ-011, 1 (Fibra de carbono: OM1, 1 | CF1, 1)"></div>`;
+        <div class="nova-field-row"><label>Receta (Componentes) *</label><input id="nc-receta" required value="OMF-006, 1 | OMJ-011, 1" placeholder="Ej. OMF-006, 1 | OMJ-002.3, 1 (Fibra de carbono: OM1, 1 | CF1, 1)"></div>`;
     } else if (cfg.key === 'users') {
       fieldsHtml = `
         <div class="nova-field-row"><label>Alias *</label><input id="nc-alias" required></div>

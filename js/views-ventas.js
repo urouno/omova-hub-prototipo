@@ -1075,7 +1075,7 @@
       <div class="modal-backdrop" onclick="if(event.target===this) HubViewsVentas.closeRecipeEditor()">
         <section class="recipe-editor-modal">
           <h2>Editar receta · ${esc(ed.idOmova)}</h2>
-          <p>Los cambios aplican <strong>solo a esta venta</strong> y viajan a Panel de surtido y Ver ventas. La receta ${esc(ed.idOmova)} en Omova Hub no se modifica.${reqOn ? ' Las cantidades deben ser <strong>números enteros</strong> (mínimo 1).' : ''}</p>
+          <p>Los cambios aplican <strong>solo a esta venta</strong> y viajan a Panel de surtido y Ver ventas. La receta ${esc(ed.idOmova)} en Omova Hub no se modifica.${reqOn ? ' Las <strong>cantidades</strong> deben ser números enteros (mínimo 1); las claves de número de parte sí admiten punto decimal (ej. <code>OMJ-002.3</code>).' : ''}</p>
           ${ed.error ? `<div style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:0.84rem;font-weight:600;" role="alert">⚠ ${esc(ed.error)}</div>` : ''}
           <div class="recipe-editor-head"><span>NÚMERO DE PARTE</span><span>CANT.</span><span></span></div>
           ${ed.comps

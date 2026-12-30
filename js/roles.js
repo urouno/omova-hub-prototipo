@@ -556,13 +556,20 @@
   function purchaseProfile() {
     if (!config.enabled) return null;
     const { role, name } = activeUser();
+    const perms = Object.fromEntries(Object.entries(purchasePermissions).map(([key, keys]) => [key, allows(keys)]));
+    perms.validateInvCost = ['admin', 'ops', 'planning'].includes(role);
     return {
       label: roles[role], badge: roles[role], person: name, summary: purchaseSummaries[role] || '',
-      perms: Object.fromEntries(Object.entries(purchasePermissions).map(([key, keys]) => [key, allows(keys)]))
+      perms
     };
   }
-  const rolesFor = (purchaseKey) => Object.keys(roles)
-    .filter((role) => purchasePermissions[purchaseKey].some((key) => effective(role, key))).map((role) => roles[role]);
+  const rolesFor = (purchaseKey) => {
+    if (purchaseKey === 'validateInvCost') {
+      return ['admin', 'ops', 'planning'].map((r) => roles[r]);
+    }
+    return Object.keys(roles)
+      .filter((role) => purchasePermissions[purchaseKey].some((key) => effective(role, key))).map((role) => roles[role]);
+  };
   function purchaseMatrix() {
     const keys = ['orderCreate', 'finRequest', 'finAuthorize', 'releaseCreate', 'releaseAdjustConfirm', 'receive', 'ingress', 'orderCost', 'finAdjust', 'finPay', 'finPrices', 'finSummary'];
     const shown = Object.keys(roles).filter((role) => keys.some((key) => effective(role, key)));

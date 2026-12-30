@@ -903,10 +903,32 @@
   function adjustmentsHtml(o) {
     const m = (v) => FinStore.moneyFmt(v, o.currency);
     const diff = +(o.total - o.plannedTotal).toFixed(2);
+    const canValidateInv = FinStore.can('validateInvCost');
+    const pendingInvCount = (o.adjustments || []).filter((a) => a.invCostStatus === 'pending_validation').length;
+    const invStatusCell = (a, idx) => {
+      if (o.source !== 'inventario' || !a.invCostStatus || a.invCostStatus === 'not_applicable') {
+        return '<span style="color:#94a3b8;">Solo CXP</span>';
+      }
+      if (a.invCostStatus === 'approved') {
+        return `<span class="fin-badge ok">✓ Aplicado a inventario</span><small style="display:block;color:#64748b;margin-top:2px;">${esc(a.invCostValidatedBy || '')} (${esc(a.invCostValidatedRole || '')}) · ${esc(a.invCostValidatedAt || '')}</small>`;
+      }
+      if (a.invCostStatus === 'rejected') {
+        return `<span class="fin-badge danger">× Rechazado (solo CXP)</span><small style="display:block;color:#64748b;margin-top:2px;">${esc(a.invCostValidatedBy || '')}: ${esc(a.invCostNote || '')}</small>`;
+      }
+      return `<div>
+        <span class="fin-badge warn">⏳ Pendiente validación</span>
+        <small style="display:block;color:#64748b;margin:2px 0 4px;">Requiere Coordinador de Operaciones o Planeación de Materiales</small>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button type="button" class="fin-btn success" style="padding:3px 7px;font-size:11px;" ${canValidateInv ? '' : 'disabled title="Solo Coordinador de Operaciones, Planeación de Materiales o Administrador"'} onclick="HubViewsFin.approveInvCost('${esc(o.folio)}', ${idx})">✓ Validar y aplicar</button>
+          <button type="button" class="fin-btn danger" style="padding:3px 7px;font-size:11px;" ${canValidateInv ? '' : 'disabled title="Solo Coordinador de Operaciones, Planeación de Materiales o Administrador"'} onclick="HubViewsFin.rejectInvCost('${esc(o.folio)}', ${idx})">× Rechazar</button>
+        </div>
+      </div>`;
+    };
     return `
+      ${pendingInvCount ? `<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:12.5px;"><strong>⏳ Validación de costo en inventario pendiente (${pendingInvCount}):</strong> Cuentas por pagar ya refleja el costo real de factura, pero el cambio en inventario (releases pendientes y entradas PEPS) requiere validación de <strong>Coordinador de Operaciones</strong> o <strong>Planeación de Materiales</strong>.</div>` : ''}
       <div class="fin-exp-summary-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
         <div class="fin-exp-kv"><span>MONTO PLANEADO</span><strong>${m(o.plannedTotal)}</strong></div>
-        <div class="fin-exp-kv"><span>MONTO REAL</span><strong>${m(o.total)}</strong></div>
+        <div class="fin-exp-kv"><span>MONTO REAL (FACTURA)</span><strong>${m(o.total)}</strong></div>
         <div class="fin-exp-kv"><span>DIFERENCIA</span><strong style="color:${diff > 0 ? '#b91c1c' : '#15803d'};">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${m(Math.abs(diff))}</strong></div>
       </div>
       <div class="table-wrap"><table style="width:100%;font-size:12.5px;">
@@ -914,13 +936,29 @@
         <tbody>${itemsOf(o).map((l) => `<tr class="${l.qty !== l.plannedQty || l.cost !== l.plannedCost ? 'fin-row-changed' : ''}"><td><strong>${esc(l.label)}</strong></td><td>${l.plannedQty}</td><td><strong>${l.qty}</strong></td><td>${m(l.plannedCost)}</td><td><strong>${m(l.cost)}</strong></td></tr>`).join('')}</tbody>
       </table></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px;">
-        <strong style="font-size:13px;">Historial de ajustes</strong>
+        <strong style="font-size:13px;">Historial de ajustes reales (validados vs. factura)</strong>
         <button type="button" class="fin-btn primary" onclick="HubViewsFin.openAdjustModal('${esc(o.folio)}')">✎ Ajustar real</button>
       </div>
       <div class="table-wrap"><table style="width:100%;font-size:12.5px;">
-        <thead><tr><th>FECHA</th><th>USUARIO</th><th>MOTIVO</th><th>MONTO ANTES</th><th>MONTO DESPUÉS</th></tr></thead>
-        <tbody>${o.adjustments.length ? o.adjustments.map((a) => `<tr><td>${esc(a.date)}</td><td>${esc(a.user)}</td><td>${esc(a.reason)}</td><td>${m(a.totalBefore)}</td><td><strong>${m(a.totalAfter)}</strong></td></tr>`).join('') : '<tr><td colspan="5" class="empty">Sin ajustes: lo real es igual a lo planeado.</td></tr>'}</tbody>
+        <thead><tr><th>FECHA</th><th>USUARIO</th><th>MOTIVO / FACTURA</th><th>MONTO ANTES</th><th>MONTO DESPUÉS</th><th>COSTO EN INVENTARIO</th></tr></thead>
+        <tbody>${o.adjustments.length ? o.adjustments.map((a, idx) => `<tr><td>${esc(a.date)}</td><td>${esc(a.user)}</td><td>${esc(a.reason)}${a.invoiceRef ? `<small style="display:block;color:#0369a1;">Factura: ${esc(a.invoiceRef)}</small>` : ''}</td><td>${m(a.totalBefore)}</td><td><strong>${m(a.totalAfter)}</strong></td><td>${invStatusCell(a, idx)}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">Sin ajustes: lo real es igual a lo planeado.</td></tr>'}</tbody>
       </table></div>`;
+  }
+
+  function approveInvCost(folio, idx) {
+    const note = window.prompt('Nota de validación para aplicar el costo real al inventario (opcional):', 'Validado contra factura');
+    if (note === null) return;
+    const res = FinStore.actions.approveInventoryCostAdjustment(folio, idx, note);
+    if (!res.ok) alert(res.error);
+    openExpediente(folio, 'ajustes');
+  }
+
+  function rejectInvCost(folio, idx) {
+    const note = window.prompt('Motivo para no modificar el costo en inventario (quedará solo en CXP):', 'Diferencia cambiaria/cargo administrativo');
+    if (note === null) return;
+    const res = FinStore.actions.rejectInventoryCostAdjustment(folio, idx, note);
+    if (!res.ok) alert(res.error);
+    openExpediente(folio, 'ajustes');
   }
 
   function openAdjustModal(folio) {
@@ -937,9 +975,10 @@
     }
     const lock = o.rawOrder && o.rawOrder.status === 'CERRADA' ? 'readonly title="Orden cerrada: las cantidades ya no cambian"' : '';
     HubViews.showModal(
-      `Ajustar información real · ${o.folio}`,
+      `Validar información real vs. factura · ${o.folio}`,
       `<form onsubmit="event.preventDefault(); HubViewsFin.submitAdjustForm(this, '${esc(o.folio)}');">
-        <p style="margin-top:0;font-size:12.5px;color:#475569;">El valor planeado se conserva. Captura lo que realmente ocurrirá (${esc(o.currency)}, sin IVA).</p>
+        <p style="margin-top:0;font-size:12.5px;color:#475569;">El valor planeado se conserva. Registra lo que <strong>realmente se recibió y cuánto costó</strong> según factura (${esc(o.currency)}, sin IVA).</p>
+        ${o.source === 'inventario' ? `<div style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:12px;">ⓘ Cuentas por pagar se actualiza de inmediato. Si cambia el costo unitario, el ajuste al <strong>costo en inventario (PEPS)</strong> quedará <strong>sujeto a validación</strong> del <strong>Coordinador de Operaciones</strong> o <strong>Planeación de Materiales</strong>.</div>` : ''}
         <div class="table-wrap"><table style="width:100%;font-size:12.5px;">
           <thead><tr><th>CONCEPTO / PARTE</th><th>PLANEADO</th><th>CANTIDAD REAL</th><th>COSTO UNIT. REAL</th></tr></thead>
           <tbody>${itemsOf(o).map((l, i) => `<tr>
@@ -951,12 +990,13 @@
         </table></div>
         <div class="fin-form-grid" style="margin-top:12px;">
           <label>Envío y otros cargos reales<input name="extras" type="number" min="0" step="any" required value="${o.shippingCost + o.otherCosts}"></label>
-          <label class="full">Motivo del cambio *<textarea name="reason" required placeholder="Ej. El proveedor subió el precio; flete urgente no presupuestado"></textarea></label>
+          <label>Factura / documento de respaldo<input name="invoiceRef" placeholder="Ej. FAC-A-88412 (validación en etapa Recibida)"></label>
+          <label class="full">Motivo del cambio *<textarea name="reason" required placeholder="Ej. Costo real confirmado en factura del proveedor al recibir mercancía"></textarea></label>
         </div>
         <p style="font-size:11.5px;color:#64748b;">Se registrará como ${esc(FinStore.getRole().person)} con la fecha y hora actuales.</p>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(o.folio)}','ajustes')">Cancelar</button>
-          <button type="submit" class="fin-btn primary">Guardar ajuste</button>
+          <button type="submit" class="fin-btn primary">Guardar ajuste real</button>
         </div>
       </form>`,
       'fin-modal-wide'
@@ -970,6 +1010,7 @@
     const res = FinStore.actions.adjustReal(folio, {
       lines: itemsOf(o).map((l, i) => ({ qty: Number(fd.get('qty_' + i)), unitCost: Number(fd.get('cost_' + i)) })),
       extras: Number(fd.get('extras')),
+      invoiceRef: fd.get('invoiceRef'),
       reason: fd.get('reason')
     });
     if (!res.ok) {
@@ -1005,7 +1046,7 @@
             </select>
           </label>
           <label>Referencia bancaria<input name="reference" placeholder="Ej. SPEI-994021"></label>
-          <label>Comprobante (PDF/JPG)<input name="proof" value="comprobante_${esc(o.folio)}_${FinStore.isoOffset(0)}.pdf"></label>
+          <label>Comprobante de pago (PDF/JPG) *<input name="proof" required value="comprobante_${esc(o.folio)}_${FinStore.isoOffset(0)}.pdf"></label>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
           <button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(o.folio)}','pagos')">Cancelar</button>
@@ -1027,13 +1068,17 @@
       alert(`No se permite sobrepago: el saldo pendiente es ${FinStore.moneyFmt(o.fin.balance, o.currency)} ${o.currency}.`);
       return;
     }
+    if (!String(fd.get('proof') || '').trim()) {
+      alert('El comprobante de pago es obligatorio.');
+      return;
+    }
     FinStore.actions.registerPayment(folio, {
       date: fd.get('date'),
       type: fd.get('type'),
       amount,
       method: fd.get('method'),
       reference: fd.get('reference'),
-      proof: fd.get('proof')
+      proof: String(fd.get('proof') || '').trim()
     });
     openExpediente(folio, 'pagos');
   }
@@ -1045,7 +1090,7 @@
         <div class="fin-form-grid">
           <label class="full">Tipo de documento *
             <select name="tag">
-              ${['Factura PDF/XML', 'Orden firmada', 'Cotización', 'Proforma', 'Pedimento', 'Comprobante de pago', 'Evidencia de recepción'].map((t) => `<option value="${t}">${t}</option>`).join('')}
+              ${['Factura PDF/XML', 'Orden firmada', 'Evidencia de recepción', 'Remisión / acuse', 'Comprobante de pago', 'Cotización', 'Proforma', 'Pedimento'].map((t) => `<option value="${t}">${t}</option>`).join('')}
             </select>
           </label>
           <label class="full">Nombre de archivo (PDF, XML, JPG, PNG máx. 15 MB) *
@@ -1053,9 +1098,12 @@
           </label>
           <label>Fecha del documento<input name="date" type="date" value="${FinStore.isoOffset(0)}"></label>
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-          <button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(folio)}','documentos')">Cancelar</button>
-          <button type="submit" class="fin-btn primary">Guardar en expediente</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;">
+          <button type="button" class="fin-btn" onclick="FinStore.actions.signOrderVirtually('${esc(folio)}'); HubViewsFin.openExpediente('${esc(folio)}','documentos');">✍ Registrar firma virtual</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="fin-btn" onclick="HubViewsFin.openExpediente('${esc(folio)}','documentos')">Cancelar</button>
+            <button type="submit" class="fin-btn primary">Guardar en expediente</button>
+          </div>
         </div>
       </form>`
     );
@@ -1375,6 +1423,8 @@
     openExpediente,
     openAdjustModal,
     submitAdjustForm,
+    approveInvCost,
+    rejectInvCost,
     sortByDate,
     varianceHtml,
     toggleSort() { fState.dir = fState.dir === 'desc' ? 'asc' : 'desc'; HubAppV2.render(); },

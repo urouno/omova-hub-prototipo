@@ -666,6 +666,9 @@
                           ? `<strong>${FinStore.moneyFmt(o.total, o.currency)}</strong><span class="fin-currency-chip">${esc(o.currency)}</span>`
                           : '<span style="color:#94a3b8;">Sin costo</span>'}
                         ${HubViewsFin.varianceHtml(o)}
+                        ${(o.adjustments || []).some((a) => a.invCostStatus === 'pending_validation')
+                          ? `<button type="button" class="fin-badge warn" style="border:0;cursor:pointer;margin-top:3px;" title="Cambio de costo en inventario pendiente de validación por Coordinador de Operaciones o Planeación de Materiales" onclick="HubViewsFin.openExpediente('${esc(o.folio)}','ajustes')">⏳ Costo inv. por validar</button>`
+                          : ''}
                         ${o.fin.paid > 0 ? `<small style="color:#13954d;">Pagado: ${FinStore.moneyFmt(o.fin.paid, o.currency)}</small>` : ''}
                       </td>
                       <td>${opBadge(o.opStatus)}${HubViewsFlujo.resumen(o)}</td>
@@ -1609,7 +1612,7 @@
     HubViews.showModal(
       `Costos · ${ord.folio}`,
       `<form onsubmit="event.preventDefault(); HubViewsInvV2.submitCostsForm(this, '${esc(ord.folio)}');">
-        <p style="margin-top:0;font-size:12.5px;color:#60718a;">Ajusta el costo unitario neto (${esc(ord.currency)}) de cada partida. Los releases que aún no se ingresan usan el costo nuevo.</p>
+        <p style="margin-top:0;font-size:12.5px;color:#60718a;">Puedes editar costos unitarios (${esc(ord.currency)}) antes de autorizar la orden. Al llegar la factura / en etapa <strong>Recibida</strong> se valida lo realmente recibido y cuánto costó mediante <strong>«✎ Ajustar real»</strong>.</p>
         <div class="table-wrap">
           <table style="width:100%;font-size:12.5px;">
             <thead><tr><th>PARTIDA</th><th class="numeric">AUTORIZADAS</th><th class="numeric">COSTO ACTUAL</th><th class="numeric">COSTO NETO (${esc(ord.currency)}) *</th></tr></thead>

@@ -20,6 +20,7 @@
         authorizeOrder: true,
         createRelease: false,
         adjustReal: true,
+        validateInvCost: false,
         receiveIngress: false,
         registerPayment: true,
         uploadFiscalDoc: true,
@@ -42,6 +43,7 @@
         authorizeOrder: true,
         createRelease: false,
         adjustReal: true,
+        validateInvCost: true,
         receiveIngress: false,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -64,6 +66,7 @@
         authorizeOrder: true,
         createRelease: false,
         adjustReal: true,
+        validateInvCost: false,
         receiveIngress: false,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -86,6 +89,7 @@
         authorizeOrder: false,
         createRelease: true,
         adjustReal: false,
+        validateInvCost: true,
         receiveIngress: false,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -108,6 +112,7 @@
         authorizeOrder: false,
         createRelease: false,
         adjustReal: false,
+        validateInvCost: false,
         receiveIngress: true,
         registerPayment: false,
         uploadFiscalDoc: false,
@@ -1146,7 +1151,7 @@
       if (!o) return false;
       const res = global.HubViewsFlujo.evaluar(o, nextStatus);
       if (!res.ok) {
-        global.HubViewsFlujo.mostrarBloqueo(o, nextStatus, res.motivos);
+        global.HubViewsFlujo.mostrarBloqueo(o, nextStatus, res.motivos, res.requisitos);
         return false;
       }
       const t = getMutableTarget(folio);
@@ -1159,6 +1164,31 @@
       });
       saveState();
       return true;
+    },
+    signOrderVirtually(folio, note) {
+      const o = findUnifiedByFolio(global.HubDB.state, folio);
+      if (!o) return { ok: false, error: 'Orden no encontrada.' };
+      const t = getMutableTarget(folio);
+      t.meta.documents = t.meta.documents || [];
+      const role = getRole();
+      const stamp = nowStamp();
+      const fileName = `${folio}_firma_virtual_${isoOffset(0)}.pdf`;
+      t.meta.documents.push({
+        id: 'DOC-' + (++state.seq.doc),
+        name: fileName,
+        tag: 'Orden firmada',
+        date: isoOffset(0),
+        by: `${role.person} (firma virtual)`,
+        size: 'Firma virtual'
+      });
+      t.meta.logs = t.meta.logs || [];
+      t.meta.logs.unshift({
+        date: stamp,
+        user: role.person,
+        action: `Registró firma virtual en la orden (${fileName})${note ? ` · ${note}` : ''}.`
+      });
+      saveState();
+      return { ok: true };
     },
     // Congela el planeado antes del primer cambio posterior a la autorización.
     freezePlanned(folio) {
@@ -1179,7 +1209,7 @@
         history: []
       };
     },
-    adjustReal(folio, { lines, extras, reason }) {
+    adjustReal(folio, { lines, extras, reason, invoiceRef }) {
       const before = findUnifiedByFolio(global.HubDB.state, folio);
       if (!before) return { ok: false, error: 'Orden no encontrada.' };
       if (!can('adjustReal')) return { ok: false, error: 'Tu rol no puede ajustar la información real.' };
@@ -1196,9 +1226,32 @@
         src.some((l, i) => lines[i].qty !== (before.source === 'inventario' ? l.authorized : l.qty) || lines[i].unitCost !== (before.source === 'inventario' ? l.unitCost : l.unitPrice));
       if (!changed) return { ok: false, error: 'No hay ningún cambio que registrar.' };
 
+      const costChanged = before.source === 'inventario' && src.some((l, i) => Number(lines[i].unitCost) !== Number(l.unitCost));
+      const fx = Number(before.exchangeRateMxn || 1) || 1;
+      const costMapMxn = {};
+      if (costChanged) {
+        src.forEach((l, i) => {
+          costMapMxn[l.np] = +(Number(lines[i].unitCost || 0) * (before.currency === 'MXN' ? 1 : fx)).toFixed(4);
+        });
+      }
+
       const had = !!getAdjust(folio);
       actions.freezePlanned(folio);
-      const entry = { date: nowStamp(), user: getRole().person, reason: String(reason).trim(), lines, extras, totalBefore: before.total };
+      const entry = {
+        date: nowStamp(),
+        user: getRole().person,
+        reason: String(reason).trim(),
+        invoiceRef: String(invoiceRef || '').trim(),
+        lines,
+        extras,
+        totalBefore: before.total,
+        invCostStatus: costChanged ? 'pending_validation' : 'not_applicable',
+        costMapMxn: costChanged ? costMapMxn : null,
+        invCostValidatedBy: null,
+        invCostValidatedRole: null,
+        invCostValidatedAt: null,
+        invCostNote: ''
+      };
       state.adjustments[folio].history.unshift(entry);
       const after = findUnifiedByFolio(global.HubDB.state, folio);
       if (after.total + 0.01 < after.fin.paid) {
@@ -1212,7 +1265,72 @@
       t.meta.logs.unshift({
         date: entry.date,
         user: entry.user,
-        action: `Ajustó información real: ${moneyFmt(before.total, before.currency)} → ${moneyFmt(after.total, after.currency)} ${after.currency}. Motivo: ${entry.reason}.`
+        action: `Ajustó información real${entry.invoiceRef ? ` (Factura: ${entry.invoiceRef})` : ''}: ${moneyFmt(before.total, before.currency)} → ${moneyFmt(after.total, after.currency)} ${after.currency}. Motivo: ${entry.reason}.${costChanged ? ' Cambio de costo en inventario pendiente de validación por Coordinador de Operaciones o Planeación de Materiales.' : ''}`
+      });
+      saveState();
+      return { ok: true, pendingInvCostValidation: costChanged };
+    },
+    approveInventoryCostAdjustment(folio, adjIndex, note) {
+      if (!can('validateInvCost')) {
+        return { ok: false, error: 'Solo Coordinador de Operaciones, Planeación de Materiales o Administrador puede validar el cambio de costo en inventario.' };
+      }
+      const adj = getAdjust(folio);
+      const entry = adj && adj.history && adj.history[adjIndex];
+      if (!entry || entry.invCostStatus !== 'pending_validation') {
+        return { ok: false, error: 'Este ajuste no está pendiente de validación de costo en inventario.' };
+      }
+      const o = findUnifiedByFolio(global.HubDB.state, folio);
+      if (!o || o.source !== 'inventario') {
+        return { ok: false, error: 'La orden no corresponde a inventario.' };
+      }
+      const costMap = entry.costMapMxn || {};
+      if (o.rawOrder && global.HubDB && HubDB.actions && HubDB.actions.updateOrderCosts) {
+        HubDB.actions.updateOrderCosts(o.rawOrder.id, costMap, true, true);
+      } else {
+        const extra = (state.extraInvOrders || []).find((x) => x.oc === folio);
+        if (extra) {
+          (extra.lines || []).forEach((l) => {
+            if (costMap[l.np] !== undefined) l.costMxn = costMap[l.np];
+          });
+        }
+      }
+      const role = getRole();
+      entry.invCostStatus = 'approved';
+      entry.invCostValidatedBy = role.person;
+      entry.invCostValidatedRole = role.label;
+      entry.invCostValidatedAt = nowStamp();
+      entry.invCostNote = String(note || '').trim();
+      const t = getMutableTarget(folio);
+      t.meta.logs = t.meta.logs || [];
+      t.meta.logs.unshift({
+        date: entry.invCostValidatedAt,
+        user: role.person,
+        action: `Validó (${role.label}) y aplicó el costo real al inventario (releases pendientes y entradas PEPS de ${folio})${entry.invCostNote ? ` · ${entry.invCostNote}` : ''}.`
+      });
+      saveState();
+      return { ok: true };
+    },
+    rejectInventoryCostAdjustment(folio, adjIndex, note) {
+      if (!can('validateInvCost')) {
+        return { ok: false, error: 'Solo Coordinador de Operaciones, Planeación de Materiales o Administrador puede resolver esta validación.' };
+      }
+      const adj = getAdjust(folio);
+      const entry = adj && adj.history && adj.history[adjIndex];
+      if (!entry || entry.invCostStatus !== 'pending_validation') {
+        return { ok: false, error: 'Este ajuste no está pendiente de validación de costo en inventario.' };
+      }
+      const role = getRole();
+      entry.invCostStatus = 'rejected';
+      entry.invCostValidatedBy = role.person;
+      entry.invCostValidatedRole = role.label;
+      entry.invCostValidatedAt = nowStamp();
+      entry.invCostNote = String(note || '').trim() || 'Mantiene costo previo en inventario; solo aplica a CXP.';
+      const t = getMutableTarget(folio);
+      t.meta.logs = t.meta.logs || [];
+      t.meta.logs.unshift({
+        date: entry.invCostValidatedAt,
+        user: role.person,
+        action: `Rechazó (${role.label}) aplicar el ajuste de costo al inventario PEPS (se mantiene solo en CXP) · ${entry.invCostNote}.`
       });
       saveState();
       return { ok: true };

@@ -262,6 +262,16 @@
         { label: 'Ver Precios y comparador', layer: 3, route: '/finanzas/precios' },
         { label: 'Ver Facturación (2C)', layer: 3, route: '/finanzas/facturacion', secondary: true }
       ]
+    },
+    {
+      id: 'C3-15',
+      code: 'C3-15',
+      title: 'Reglas de Finanzas confirmadas por Perla: documentos por etapa, sin retroceso y costo PEPS validado',
+      summary: 'Exige orden firmada (física o virtual) para Autorizar, factura/acuse de recepción y comprobante de pago para Recibida; bloquea retrocesos (si no se cumple, se cancela y se genera nueva orden); valida cantidad y costo real contra factura en Recibida; y actualiza el costo en inventario (PEPS) sujeto a validación de Coordinador de Operaciones o Planeación de Materiales.',
+      actions: [
+        { label: 'Probar en Órdenes (ODC)', layer: 3, route: '/inventario/ordenes-de-compra' },
+        { label: 'Probar en Órdenes de pago (ODP)', layer: 3, route: '/finanzas/ordenes-de-pago', secondary: true }
+      ]
     }
   ];
 

@@ -551,7 +551,7 @@
       : 'Estado: <strong>Capas 1 + 2 + 3 activas</strong>.';
 
     HubViews.showModal(
-      `Cambios por capa e historial (${pendTotal} pendientes · ${hist.length} publicados)`,
+      `Cambios por capa e historial (${remainingPendingCount()} pendientes · ${hist.length} publicados)`,
       `<p style="margin:0 0 8px;font-size:12.5px;color:#475569;">
         Las capas se suman en orden (<strong>1 → 1</strong>, <strong>2 → 1+2</strong>, <strong>3 → 1+2+3</strong>). Marca con la casilla cada cambio que ya quede listo en línea; el historial de los ${hist.length} cambios anteriores sigue disponible en su pestaña.
       </p>

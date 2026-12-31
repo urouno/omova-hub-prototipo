@@ -279,7 +279,7 @@
   ];
 
   const ALL_LAYERS = {
-    1: { label: 'Capa 1 · Ajustes', short: 'Capa 1', items: LAYER_1_ITEMS, note: `Activa únicamente la Capa 1 (${LAYER_1_ITEMS.length} ajustes). Los marcados como Listo ya están en línea en Omova HUB desde el 31 de diciembre de 2026; solo falta el #36, que depende de las dudas D23 y D24.` },
+    1: { label: 'Capa 1 · Ajustes', short: 'Capa 1', items: LAYER_1_ITEMS, note: `Activa únicamente la Capa 1 (${LAYER_1_ITEMS.length} ajustes). Los marcados como Listo ya están en línea en Omova HUB desde el 31 de diciembre de 2026; solo falta el #36, cuyas dudas D23 y D24 ya fueron confirmadas.` },
     2: { label: 'Capa 2 · Roles', short: 'Capa 2', items: LAYER_2_ITEMS, note: 'Suma Roles y permisos encima de Capa 1 (activa Capa 1 + Capa 2).' },
     3: { label: 'Capa 3 · Compras', short: 'Capa 3', items: LAYER_3_ITEMS, note: 'Suma Compras y Finanzas encima de Roles y Ajustes (activa Capa 1 + Capa 2 + Capa 3).' }
   };
@@ -491,7 +491,7 @@
     let contentHtml = '';
 
     if (activeTab === 'history') {
-      tabNote = 'Cambios anteriores (#1–#30, #32–#35, #37–#41, #44–#45) ya publicados y verificados en Omova HUB v3.32.0, junto con las dudas confirmadas D1–D22 y las que faltan por contestar (D23–D35). Se conservan aquí como referencia histórica y puedes expandir o marcar cualquiera.';
+      tabNote = 'Cambios anteriores (#1–#30, #32–#35, #37–#41, #44–#45) ya publicados y verificados en Omova HUB v3.32.0, junto con las dudas confirmadas D1–D35. Se conservan aquí como referencia histórica y puedes expandir o marcar cualquiera.';
       const questionsHtml = (global.HubHistory && typeof global.HubHistory.renderClientQuestions === 'function')
         ? `<div style="margin-bottom:10px;">${global.HubHistory.renderClientQuestions()}</div>`
         : '';

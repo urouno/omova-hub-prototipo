@@ -237,32 +237,25 @@ Confirmadas el **28 de diciembre de 2026**. Ya están precargadas en el prototip
 | D21 | 40 | ¿Quién confirma el ajuste a la baja de un release? | **a) Solo Coordinación** | Planeación solicita el ajuste a la baja y únicamente **Coordinación** (además de Superadministrador) puede confirmarlo o rechazarlo, validando en el servidor que el usuario en sesión que confirma sea distinto al que solicitó. |
 | D22 | 43 | ¿Dónde se corrige un pedimento dañado (`E+14`) y quién puede hacerlo? | **a) Con un botón para editar el pedimento en Ingresos** | Habilitar edición del pedimento en *Ingresos* únicamente para **Coordinación** y **Finanzas** (además de Superadministrador), validando 15 dígitos completos como texto sin notación científica (`E+`) y guardando registro en bitácora del valor anterior y nuevo. |
 
-# Dudas por confirmar D23 a D26 · cambios 36, 43 y 52
+# Dudas confirmadas D23 a D35 · cambios 36, 43, 46, 52 y Capa 3 Finanzas
 
-Agregadas el **31 de diciembre de 2026**. Se contestan en el prototipo (**ⓘ → Historial publicados → Dudas para confirmar antes de publicar**).
+Confirmadas el **31 de diciembre de 2026**. Ya están precargadas en el prototipo (**ⓘ → Historial publicados → Dudas para confirmar antes de publicar**).
 
-| # | Cambio | Duda | Por qué importa |
-|---|---|---|---|
-| D23 | 36 | ¿Las existencias de fibra y resina ya están en `cm²` y `g`? | Si ya lo están, solo se corrige la unidad. Convertirlas otra vez las multiplicaría por 10,000 o 1,000. |
-| D24 | 36 | `OMV2` tiene existencia de 80: ¿son gramos, kilos o es la misma resina que `OMUV2`? | No se parece a las demás resinas, que tienen miles de gramos. |
-| D25 | 52 | ¿A qué categoría oficial pasa cada una de las 29 que no están en la lista? | La tabla sugerida está en el prototipo. |
-| D26 | 43 | ¿El pedimento de importación lleva exactamente 15 dígitos al capturarlo? | Hoy solo se exige al corregirlo. Los folios nacionales no cambian. |
-
-# Dudas por confirmar D27 a D35 · roles y Finanzas
-
-Agregadas el **31 de diciembre de 2026**. Se contestan en el mismo lugar que D23 a D26.
-
-| # | Cambio | Duda | Por qué importa |
-|---|---|---|---|
-| D27 | 46 | ¿Qué rol lleva cada usuario de Omova HUB? | Sin la lista no se pueden encender los roles. |
-| D28 | 46 | Lo que se asignó por lógica al Coordinador de Operaciones, ¿es correcto? | `DECISIONES.md` dice que se asignó sin que ustedes lo indicaran. |
-| D29 | 52 | ¿Quién puede editar la lista de Categorías de Listados base? | La matriz y el cambio 52 no dicen lo mismo. |
-| D30 | C3-15 | ¿BIZOP también puede validar un cambio de costo en el inventario? | BIZOP tiene casi todo lo demás del HUB. |
-| D31 | C3-08 | Las órdenes que ya existen, ¿deben aparecer como deuda al encender Finanzas? | Define el saldo inicial de Cuentas por pagar. |
-| D32 | C3-10 | Al ingresar material comprado en otra moneda, ¿qué tipo de cambio se usa para su costo en pesos? | De él depende el costo PEPS de cada entrada. |
-| D33 | C3-06 | Si una orden ya está Autorizada y se quiere ampliar, ¿cómo debe ser? | La matriz da Ampliar a Operaciones, pero ampliar aumenta lo autorizado. |
-| D34 | C3-08 | Si se cierra una orden con faltante y ya se había pagado de más, ¿qué se hace con la diferencia? | Hoy no hay una regla para el saldo a favor. |
-| D35 | C3-06 | ¿Hay un monto desde el que solo BIZOP o el Administrador puedan autorizar una orden? | El tope ya se puede configurar; falta saber si se usa. |
+| # | Cambio | Duda | Respuesta confirmada | Detalle / regla |
+|---|---|---|---|---|
+| D23 | 36 | ¿Las existencias de fibra y resina ya están en `cm²` y `g`? | **a) Sí, todas ya están en cm² y g: cambiar solo la unidad** | Los valores existentes (`OCF-001`, `OM1`, `CF1`, etc.) ya están en `cm²` y `g`. El cambio 36 solo corrige la unidad en catálogo sin volver a multiplicar las cantidades (excepto el ajuste puntual de `OMV2` en D24). |
+| D24 | 36 | `OMV2` tiene existencia de 80: ¿son gramos, kilos o es la misma resina que `OMUV2`? | **c) Es la misma resina que OMUV2: hay que dejar una sola clave** | Los `80` de `OMV2` corresponden a **80 kg (`80,000 g`)**. Dejar una sola clave (`OMUV2`) con la existencia correcta en gramos (`80,000 g` correspondientes a esos 80 kg). |
+| D25 | 52 | ¿A qué categoría oficial pasa cada una de las 29 que no están en la lista? | **a) Sí, unirlas como dice la sugerencia y dejar las demás** | Aplicar las 13 equivalencias sugeridas (fibra, resina/catalizador, flakes, lubricante, sensores/solenoides, sellos, radiador, filtro cuerpo válvulas, junta de cárter, cárter) y conservar las 16 categorías restantes sin equivalente claro. |
+| D26 | 43 | ¿El pedimento de importación lleva exactamente 15 dígitos al capturarlo? | **a) Sí, exactamente 15 dígitos en importaciones** | Validar exactamente 15 dígitos numéricos desde la captura en pedimentos de importación (sin letras ni `E+`). Los folios de proveedores nacionales no cambian. |
+| D27 | 46 | ¿Qué rol lleva cada usuario de Omova HUB? | **b) La lista está en el comentario, pero esperen nuestro aviso para encenderlos** | **Administrador:** GOD, Luis Erick, MASTER, Omar Montoya · **BIZOP:** Iris · **Finanzas:** Perla Morales (y auxiliar de contabilidad si usa HUB) · **Planeación de Materiales:** Armando Lara · **Coordinador de Operaciones:** Arturo Chaires (solamente) · **Almacén Surtido:** Braulio Loy · **Almacén Ventas:** Marco González · **Gestión de Plataformas:** Daniel. Asignar roles primero y esperar aviso para encenderlos. |
+| D28 | 46 | Lo que se asignó por lógica al Coordinador de Operaciones, ¿es correcto? | **a) Sí, así está bien** | Se confirman órdenes, recepción, ingresos, traslados, excepciones y cancelación/eliminación de ventas canceladas para Coordinador de Operaciones (Arturo Chaires), respetando la restricción de D33 para órdenes ya autorizadas. |
+| D29 | 52 | ¿Quién puede editar la lista de Categorías de Listados base? | **a) Planeación, BIZOP y Administrador** | Planeación de Materiales gestiona Números de parte y requiere mantener sus categorías junto con BIZOP y Administrador. |
+| D30 | C3-15 | ¿BIZOP también puede validar un cambio de costo en el inventario? | **b) Sí, también BIZOP** | BIZOP también puede validar cambios de costo PEPS en inventario (junto con Planeación, Coordinador de Operaciones y Administrador), siempre validando alguien distinto a quien hizo el ajuste. |
+| D31 | C3-08 | Las órdenes que ya existen, ¿deben aparecer como deuda al encender Finanzas? | **a) No: empezar en cero, solo cuentan las órdenes nuevas** | Arrancar Cuentas por pagar en cero solo con órdenes nuevas a partir del encendido de Finanzas, para no inflar deuda con órdenes anteriores ya pagadas. |
+| D32 | C3-10 | Al ingresar material comprado en otra moneda, ¿qué tipo de cambio se usa para su costo en pesos? | **a) El del pedimento** | Usar el tipo de cambio del pedimento como criterio estándar para costo PEPS en pesos (manteniendo el campo editable en cada entrada para compras en moneda extranjera sin pedimento). |
+| D33 | C3-06 | Si una orden ya está Autorizada y se quiere ampliar, ¿cómo debe ser? | **a) Así está bien** | Solo la amplía alguien con permiso para autorizar órdenes y distinto a quien la solicitó; así se respeta la regla de no retroceder estatus y el control financiero. |
+| D34 | C3-08 | Si se cierra una orden con faltante y ya se había pagado de más, ¿qué se hace con la diferencia? | **a) Mostrarlo como saldo a favor del proveedor** | Mantener el pago registrado, dejar el saldo de la orden en cero y mostrar la diferencia pagada de más como saldo a favor del proveedor para aplicarlo después o registrar devolución. |
+| D35 | C3-06 | ¿Hay un monto desde el que solo BIZOP o el Administrador puedan autorizar una orden? | **a) No, sin tope** | Sin tope por ahora; Finanzas puede autorizar cualquier monto siempre que no haya solicitado la misma orden. El parámetro queda configurable si Dirección define un umbral después. |
 
 ---
 

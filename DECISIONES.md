@@ -248,6 +248,22 @@ Agregadas el **31 de diciembre de 2026**. Se contestan en el prototipo (**ⓘ �
 | D25 | 52 | ¿A qué categoría oficial pasa cada una de las 29 que no están en la lista? | La tabla sugerida está en el prototipo. |
 | D26 | 43 | ¿El pedimento de importación lleva exactamente 15 dígitos al capturarlo? | Hoy solo se exige al corregirlo. Los folios nacionales no cambian. |
 
+# Dudas por confirmar D27 a D35 · roles y Finanzas
+
+Agregadas el **31 de diciembre de 2026**. Se contestan en el mismo lugar que D23 a D26.
+
+| # | Cambio | Duda | Por qué importa |
+|---|---|---|---|
+| D27 | 46 | ¿Qué rol lleva cada usuario de Omova HUB? | Sin la lista no se pueden encender los roles. |
+| D28 | 46 | Lo que se asignó por lógica al Coordinador de Operaciones, ¿es correcto? | `DECISIONES.md` dice que se asignó sin que ustedes lo indicaran. |
+| D29 | 52 | ¿Quién puede editar la lista de Categorías de Listados base? | La matriz y el cambio 52 no dicen lo mismo. |
+| D30 | C3-15 | ¿BIZOP también puede validar un cambio de costo en el inventario? | BIZOP tiene casi todo lo demás del HUB. |
+| D31 | C3-08 | Las órdenes que ya existen, ¿deben aparecer como deuda al encender Finanzas? | Define el saldo inicial de Cuentas por pagar. |
+| D32 | C3-10 | Al ingresar material comprado en otra moneda, ¿qué tipo de cambio se usa para su costo en pesos? | De él depende el costo PEPS de cada entrada. |
+| D33 | C3-06 | Si una orden ya está Autorizada y se quiere ampliar, ¿cómo debe ser? | La matriz da Ampliar a Operaciones, pero ampliar aumenta lo autorizado. |
+| D34 | C3-08 | Si se cierra una orden con faltante y ya se había pagado de más, ¿qué se hace con la diferencia? | Hoy no hay una regla para el saldo a favor. |
+| D35 | C3-06 | ¿Hay un monto desde el que solo BIZOP o el Administrador puedan autorizar una orden? | El tope ya se puede configurar; falta saber si se usa. |
+
 ---
 
 # Cambio 47 · Ajuste a la baja de existencias por diferencia (29 de diciembre de 2026)

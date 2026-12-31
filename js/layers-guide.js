@@ -6,6 +6,9 @@
 
   const DONE_STORAGE_KEY = 'omova-hub-changes-done-20261229';
 
+  // Changes already live in Omova HUB (31 Dec 2026); they start as done.
+  const LIVE_ITEMS = ['31', '42', '43', '47', '48', '49', '50', '51', '52', '54', '56', '57'];
+
   const LAYER_1_ITEMS = [
     {
       id: '47',
@@ -276,7 +279,7 @@
   ];
 
   const ALL_LAYERS = {
-    1: { label: 'Capa 1 · Ajustes', short: 'Capa 1', items: LAYER_1_ITEMS, note: `Activa únicamente la Capa 1 (${LAYER_1_ITEMS.length} ajustes menores pendientes sobre el HUB en línea v3.32.0).` },
+    1: { label: 'Capa 1 · Ajustes', short: 'Capa 1', items: LAYER_1_ITEMS, note: `Activa únicamente la Capa 1 (${LAYER_1_ITEMS.length} ajustes). Los marcados como Listo ya están en línea en Omova HUB desde el 31 de diciembre de 2026; solo falta el #36, que depende de las dudas D23 y D24.` },
     2: { label: 'Capa 2 · Roles', short: 'Capa 2', items: LAYER_2_ITEMS, note: 'Suma Roles y permisos encima de Capa 1 (activa Capa 1 + Capa 2).' },
     3: { label: 'Capa 3 · Compras', short: 'Capa 3', items: LAYER_3_ITEMS, note: 'Suma Compras y Finanzas encima de Roles y Ajustes (activa Capa 1 + Capa 2 + Capa 3).' }
   };
@@ -290,6 +293,7 @@
 
   function getDoneMap() {
     const base = {};
+    LIVE_ITEMS.forEach((id) => { base[id] = true; });
     getHistoryItems().forEach((h) => { base[String(h.num)] = true; });
     try {
       const saved = JSON.parse(localStorage.getItem(DONE_STORAGE_KEY) || 'null');
@@ -487,7 +491,7 @@
     let contentHtml = '';
 
     if (activeTab === 'history') {
-      tabNote = 'Cambios anteriores (#1–#30, #32–#35, #37–#41, #44–#45) ya publicados y verificados en Omova HUB v3.32.0, junto con las dudas confirmadas D1–D22 y las que faltan por contestar (D23–D26). Se conservan aquí como referencia histórica y puedes expandir o marcar cualquiera.';
+      tabNote = 'Cambios anteriores (#1–#30, #32–#35, #37–#41, #44–#45) ya publicados y verificados en Omova HUB v3.32.0, junto con las dudas confirmadas D1–D22 y las que faltan por contestar (D23–D35). Se conservan aquí como referencia histórica y puedes expandir o marcar cualquiera.';
       const questionsHtml = (global.HubHistory && typeof global.HubHistory.renderClientQuestions === 'function')
         ? `<div style="margin-bottom:10px;">${global.HubHistory.renderClientQuestions()}</div>`
         : '';

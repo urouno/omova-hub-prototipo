@@ -259,6 +259,19 @@ Confirmadas el **31 de diciembre de 2026**. Ya están precargadas en el prototip
 
 ---
 
+# Faltantes al 31 de diciembre de 2026
+
+Las tres capas ya están programadas y publicadas en Omova HUB. Roles y Finanzas siguen apagados.
+
+| # | Falta | Quién | Dónde |
+|---|---|---|---|
+| 1 | Confirmar el ajuste a la baja de `OMV2` (80, almacén AZ, duplicada con `OMUV2`). La solicitud ya está registrada. | Un administrador distinto a quien la solicitó | HUB · Existencias |
+| 2 | Crear el usuario de Omar Montoya y ponerle el rol de Administrador (`god`). | Un administrador | HUB · Usuarios |
+| 3 | Decidir qué rol lleva Ivan y asignarlo. Hoy entra igual que siempre, pero sin rol perdería el acceso al HUB cuando se enciendan. | Arturo decide, un administrador lo asigna | HUB · Usuarios |
+| 4 | Encender los roles. | Arturo avisa, Luis los enciende | Servidor |
+| 5 | Probar la subida de archivos de más de 4 MB de Finanzas. | Luis | Servidor |
+| 6 | Encender Finanzas. | Arturo y Perla avisan, Luis la enciende | Servidor |
+
 # Cambio 47 · Ajuste a la baja de existencias por diferencia (29 de diciembre de 2026)
 
 Reglas confirmadas por Arturo el **29 de diciembre de 2026**:

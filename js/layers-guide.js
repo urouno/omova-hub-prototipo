@@ -7,7 +7,7 @@
   const DONE_STORAGE_KEY = 'omova-hub-changes-done-20261229';
 
   // Changes already live in Omova HUB (31 Dec 2026); they start as done.
-  const LIVE_ITEMS = ['31', '42', '43', '47', '48', '49', '50', '51', '52', '54', '56', '57'];
+  const LIVE_ITEMS = ['31', '36', '42', '43', '47', '48', '49', '50', '51', '52', '54', '56', '57'];
 
   const LAYER_1_ITEMS = [
     {
@@ -279,9 +279,9 @@
   ];
 
   const ALL_LAYERS = {
-    1: { label: 'Capa 1 · Ajustes', short: 'Capa 1', items: LAYER_1_ITEMS, note: `Activa únicamente la Capa 1 (${LAYER_1_ITEMS.length} ajustes). Los marcados como Listo ya están en línea en Omova HUB desde el 31 de diciembre de 2026; solo falta el #36, cuyas dudas D23 y D24 ya fueron confirmadas.` },
-    2: { label: 'Capa 2 · Roles', short: 'Capa 2', items: LAYER_2_ITEMS, note: 'Suma Roles y permisos encima de Capa 1 (activa Capa 1 + Capa 2).' },
-    3: { label: 'Capa 3 · Compras', short: 'Capa 3', items: LAYER_3_ITEMS, note: 'Suma Compras y Finanzas encima de Roles y Ajustes (activa Capa 1 + Capa 2 + Capa 3).' }
+    1: { label: 'Capa 1 · Ajustes', short: 'Capa 1', items: LAYER_1_ITEMS, note: `Activa únicamente la Capa 1 (${LAYER_1_ITEMS.length} ajustes). Todos ya están en línea en Omova HUB desde el 31 de diciembre de 2026. Falta un paso, desde el HUB: otro administrador debe confirmar en Existencias el ajuste de OMV2 (80, duplicada con OMUV2).` },
+    2: { label: 'Capa 2 · Roles', short: 'Capa 2', items: LAYER_2_ITEMS, note: 'Suma Roles y permisos encima de Capa 1 (activa Capa 1 + Capa 2). Ya está programada y con los roles asignados en Omova HUB, pero apagada. Falta, desde el HUB: crear el usuario de Omar Montoya y decidir el rol de Ivan (sin rol perdería el acceso). Después, avisar a Luis para encenderla.' },
+    3: { label: 'Capa 3 · Compras', short: 'Capa 3', items: LAYER_3_ITEMS, note: 'Suma Compras y Finanzas encima de Roles y Ajustes (activa Capa 1 + Capa 2 + Capa 3). Ya está programada en Omova HUB, pero apagada. Falta que Luis pruebe la subida de archivos de más de 4 MB y que le avisen para encenderla.' }
   };
 
   let activeTab = 1; // 1 | 2 | 3 | 'history'

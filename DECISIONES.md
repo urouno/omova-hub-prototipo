@@ -237,6 +237,17 @@ Confirmadas el **28 de diciembre de 2026**. Ya están precargadas en el prototip
 | D21 | 40 | ¿Quién confirma el ajuste a la baja de un release? | **a) Solo Coordinación** | Planeación solicita el ajuste a la baja y únicamente **Coordinación** (además de Superadministrador) puede confirmarlo o rechazarlo, validando en el servidor que el usuario en sesión que confirma sea distinto al que solicitó. |
 | D22 | 43 | ¿Dónde se corrige un pedimento dañado (`E+14`) y quién puede hacerlo? | **a) Con un botón para editar el pedimento en Ingresos** | Habilitar edición del pedimento en *Ingresos* únicamente para **Coordinación** y **Finanzas** (además de Superadministrador), validando 15 dígitos completos como texto sin notación científica (`E+`) y guardando registro en bitácora del valor anterior y nuevo. |
 
+# Dudas por confirmar D23 a D26 · cambios 36, 43 y 52
+
+Agregadas el **31 de diciembre de 2026**. Se contestan en el prototipo (**ⓘ → Historial publicados → Dudas para confirmar antes de publicar**).
+
+| # | Cambio | Duda | Por qué importa |
+|---|---|---|---|
+| D23 | 36 | ¿Las existencias de fibra y resina ya están en `cm²` y `g`? | Si ya lo están, solo se corrige la unidad. Convertirlas otra vez las multiplicaría por 10,000 o 1,000. |
+| D24 | 36 | `OMV2` tiene existencia de 80: ¿son gramos, kilos o es la misma resina que `OMUV2`? | No se parece a las demás resinas, que tienen miles de gramos. |
+| D25 | 52 | ¿A qué categoría oficial pasa cada una de las 29 que no están en la lista? | La tabla sugerida está en el prototipo. |
+| D26 | 43 | ¿El pedimento de importación lleva exactamente 15 dígitos al capturarlo? | Hoy solo se exige al corregirlo. Los folios nacionales no cambian. |
+
 ---
 
 # Cambio 47 · Ajuste a la baja de existencias por diferencia (29 de diciembre de 2026)

@@ -487,7 +487,7 @@
     let contentHtml = '';
 
     if (activeTab === 'history') {
-      tabNote = 'Cambios anteriores (#1–#30, #32–#35, #37–#41, #44–#45) ya publicados y verificados en Omova HUB v3.32.0, junto con las dudas confirmadas D1–D22. Se conservan aquí como referencia histórica y puedes expandir o marcar cualquiera.';
+      tabNote = 'Cambios anteriores (#1–#30, #32–#35, #37–#41, #44–#45) ya publicados y verificados en Omova HUB v3.32.0, junto con las dudas confirmadas D1–D22 y las que faltan por contestar (D23–D26). Se conservan aquí como referencia histórica y puedes expandir o marcar cualquiera.';
       const questionsHtml = (global.HubHistory && typeof global.HubHistory.renderClientQuestions === 'function')
         ? `<div style="margin-bottom:10px;">${global.HubHistory.renderClientQuestions()}</div>`
         : '';

@@ -465,6 +465,58 @@
           D22: {
             option: 'Con un botón para editar el pedimento en Ingresos',
             note: 'Permitir corregir el pedimento en Ingresos únicamente a Coordinación y Finanzas (además de Superadministrador), validando dígitos completos como texto sin notación científica (E+) y guardando registro en bitácora del valor anterior y nuevo.'
+          },
+          D23: {
+            option: 'Sí, todas ya están en cm² y g: cambiar solo la unidad',
+            note: 'Las cantidades actuales ya están en cm² y g; cambiar únicamente la unidad sin volver a multiplicar, con excepción del ajuste puntual de OMV2 indicado en D24.'
+          },
+          D24: {
+            option: 'Es la misma resina que OMUV2: hay que dejar una sola clave (indicar en comentario la cantidad correcta)',
+            note: 'Los 80 de OMV2 corresponden a 80 kg = 80,000 g. Es la misma resina que OMUV2; dejar una sola clave (OMUV2) con los 80 convertidos a 80,000 g.'
+          },
+          D25: {
+            option: 'Sí, unirlas como dice la sugerencia y dejar las demás',
+            note: 'Aplicar las 13 unificaciones sugeridas y conservar las 16 categorías sin equivalente claro.'
+          },
+          D26: {
+            option: 'Sí, exactamente 15 dígitos en importaciones',
+            note: 'Exigir 15 dígitos numéricos desde la captura en pedimentos de importación; los folios nacionales siguen igual.'
+          },
+          D27: {
+            option: 'La lista está en el comentario, pero esperen nuestro aviso para encenderlos',
+            note: 'Administrador: GOD, Luis Erick, MASTER, Omar Montoya | BIZOP: Iris | Finanzas: Perla Morales (y auxiliar de contabilidad si usa HUB) | Planeación de Materiales: Armando Lara | Coordinador de Operaciones: Arturo Chaires (solamente) | Almacén Surtido: Braulio Loy | Almacén Ventas: Marco González | Gestión de Plataformas: Daniel. Asignar primero y esperar aviso para encender roles.'
+          },
+          D28: {
+            option: 'Sí, así está bien',
+            note: 'Confirmado para Coordinador de Operaciones (Arturo Chaires), respetando D33 en órdenes ya autorizadas.'
+          },
+          D29: {
+            option: 'Planeación, BIZOP y Administrador',
+            note: 'Planeación gestiona Números de parte y requiere poder administrar sus categorías junto con BIZOP y Administrador.'
+          },
+          D30: {
+            option: 'Sí, también BIZOP',
+            note: 'BIZOP también puede validar cambios de costo PEPS en inventario, siempre siendo distinto a quien realizó el ajuste.'
+          },
+          D31: {
+            option: 'No: empezar en cero, solo cuentan las órdenes nuevas',
+            note: 'Empezar Cuentas por pagar en cero solo con órdenes nuevas al encender Finanzas para no generar deuda falsa de órdenes ya pagadas.'
+          },
+          D32: {
+            option: 'El del pedimento',
+            note: 'Usar el tipo de cambio del pedimento para costo PEPS en importaciones; mantener el campo editable por entrada para compras en moneda extranjera sin pedimento.'
+          },
+          D33: {
+            option: 'Así está bien',
+            note: 'Solo amplía quien puede autorizar órdenes y no la solicitó; respeta la regla de no retroceder estatus.'
+          },
+          D34: {
+            option: 'Mostrarlo como saldo a favor del proveedor',
+            note: 'Dejar el pago registrado, saldo de la orden en cero y mostrar la diferencia pagada de más como saldo a favor del proveedor.'
+          },
+          D35: {
+            option: 'No, sin tope',
+            note: 'Arrancar sin tope; Finanzas autoriza cualquier monto si no solicitó la orden. Queda configurable si Dirección define un umbral después.'
           }
         },
         getClientAnswers() {
@@ -523,7 +575,7 @@
                 <button type="button" class="hub-btn-sm primary" onclick="event.preventDefault(); event.stopPropagation(); HubHistory.copyClientAnswers(this)">Copiar respuestas</button>
               </summary>
               <div class="hub-questions-body">
-                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026), D13–D14 (22 de diciembre de 2026) y <strong>D15–D22 (28 de diciembre de 2026)</strong>, ya precargadas y guardadas en <code>DECISIONES.md</code>. <strong>Faltan por contestar D23–D35 (31 de diciembre de 2026)</strong>, que aparecen primero. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
+                <p style="margin:8px 0 8px;font-size:0.84rem;color:#78350f;">Respuestas confirmadas: D1–D7 (16 de diciembre de 2026), D8–D12 (17 de diciembre de 2026), D13–D14 (22 de diciembre de 2026), D15–D22 (28 de diciembre de 2026) y <strong>D23–D35 (31 de diciembre de 2026)</strong>, ya precargadas y guardadas en <code>DECISIONES.md</code>. Si deseas ajustar alguna o agregar un comentario, presiona <strong>Copiar respuestas</strong> para compartirlo.</p>
                 <div style="display:grid;gap:8px;">${items}</div>
               </div>
             </details>`;
